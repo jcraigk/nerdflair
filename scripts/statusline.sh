@@ -736,7 +736,6 @@ fi
 
 
 # ── Context usage segment ───────────────────────────────────────
-ctx_segment=""
 ctx_total=200000  # default context window size
 total_used=0
 pct=0
@@ -816,18 +815,6 @@ _vis_len() {
   local stripped
   stripped=$(printf '%b' "$1" | sed $'s/\033\\[[0-9;]*m//g')
   printf '%s' "$stripped" | wc -m | tr -d ' '
-}
-
-# ── Helper: join parts with separator ────────────────────────────
-_join_parts() {
-  local result="\033[0m"
-  local i=0
-  for part in "$@"; do
-    (( i > 0 )) && result+="${SEP}"
-    result+="$part"
-    (( i++ ))
-  done
-  printf '%s' "$result"
 }
 
 # ── Helper: build justified row (left parts | padding | right parts)
@@ -1149,7 +1136,6 @@ fi
 # ── Build time + cost segments for row 3 ─────────────────────────
 time_segment=""
 cost_icon=$'\xef\x85\x95'       # U+F155 dollar
-time_icon=$'\xef\x80\x97'       # U+F017 clock
 
 TIME_COLOR="$MAUVE"
 api_fmt=""
@@ -1692,12 +1678,10 @@ _render_bar() {
       continue
     fi
 
-    # Per-cell smooth gradient colors from pre-computed cache
+    # Per-cell smooth gradient color from pre-computed cache
     local _cell_bg="$_FILL_BG"
-    local _cell_fg="$_FILL_FG"
     if (( _body_i < _filled )); then
       _cell_bg="${_cell_bg_cache[$_body_i]}"
-      _cell_fg="${_cell_fg_cache[$_body_i]}"
     fi
 
     if (( _vis >= _label_start && _vis < _label_end )); then
