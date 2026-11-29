@@ -51,22 +51,6 @@ _nf_require_jq() {
   fi
 }
 
-# ── Read a single field from the state file ──────────────────────
-# Usage: _nf_read_field <field_name> [default_value]
-# Returns the value via stdout. Handles missing file/field gracefully.
-_nf_read_field() {
-  local field="$1" default="${2:-}"
-  if [[ -f "$NF_STATE_FILE" ]]; then
-    local val
-    val=$(jq -r ".$field // empty" "$NF_STATE_FILE" 2>/dev/null)
-    if [[ -n "$val" ]]; then
-      printf '%s' "$val"
-      return
-    fi
-  fi
-  printf '%s' "$default"
-}
-
 # ── Read the chime_recent_styles array as comma-separated ────────
 _nf_read_recent_styles() {
   if [[ -f "$NF_STATE_FILE" ]]; then

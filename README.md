@@ -45,8 +45,8 @@ Restart Claude Code after install for the changes to take effect.
 - **Project folder display:** always shows the launch directory, not the current subdirectory Claude may have navigated to
 - Git branch, files edited, and lines added/removed
 - **Multi-repo folders and worktrees:** launched in a folder that wraps several repos, the branch segment shows each repo that is off `main` as `repo:branch` (collapsing to "N branches", or "N repos" when all are on `main`); linked worktrees get a tree icon
-- Model name with indicators for output style, reasoning effort, extended thinking, and fast mode
-- Active MCP servers
+- Model name, followed by reasoning effort, extended thinking and fast mode (`xhigh~think~fast`) and the output style (`explain`), which condense to icons and then hide on narrow terminals
+- Active MCP servers, including those from plugins and claude.ai connectors
 - Session cost, API duration, and token throughput
 - Chime style label (shown for the random style before any cost is incurred)
 
@@ -75,11 +75,11 @@ Installing only puts the font files on disk; your terminal won't use it until yo
 
 | Terminal | Where to set the font |
 |----------|----------------------|
-| **iTerm2** | Settings -> Profiles -> Text -> Font -> select "JetBrainsMono Nerd Font" |
-| **Terminal.app** | Settings -> Profiles -> (your profile) -> Font -> Change -> select "JetBrainsMono Nerd Font" |
-| **Warp** | Settings -> Appearance -> Terminal font -> select "JetBrainsMono Nerd Font" |
+| **iTerm2** | In Settings, open Profiles, then Text, and pick "JetBrainsMono Nerd Font" under Font |
+| **Terminal.app** | In Settings, open Profiles, select your profile, click Change under Font, and pick "JetBrainsMono Nerd Font" |
+| **Warp** | In Settings, open Appearance and set Terminal font to "JetBrainsMono Nerd Font" |
 | **Ghostty** | Add `font-family = JetBrainsMono Nerd Font` to `~/.config/ghostty/config` |
-| **VS Code terminal** | Settings -> search "terminal font" -> set Terminal > Integrated: Font Family to `JetBrainsMono Nerd Font` |
+| **VS Code terminal** | In Settings, search "terminal font" and set Terminal: Integrated: Font Family to `JetBrainsMono Nerd Font` |
 
 </details>
 
@@ -110,70 +110,7 @@ Use the `/nerdflair` command to configure the statusline:
 </details>
 
 
-## Cursor / VS Code Extension
-
-A lightweight extension brings NerdFlair's audio chimes to Cursor (or VS Code). It reuses the same 20 chime styles from the Claude Code plugin.
-
-### What's included
-
-- **Random style per session** — one of 20 chime styles is chosen at random each time the editor opens
-- **Audio chimes via [Cursor hooks](https://docs.cursor.com/agent/hooks)** — SessionStart, Stop, and SessionEnd sounds
-- **Status bar** — shows the current style; click to cycle through all 20
-
-### Install
-
-Clone the repo and symlink the extension into your editor's extensions directory:
-
-```bash
-git clone https://github.com/jcraigk/nerdflair.git ~/nerdflair
-
-# Cursor
-ln -s ~/nerdflair/cursor-extension ~/.cursor/extensions/nerdflair-chimes
-
-# VS Code (if using VS Code instead)
-ln -s ~/nerdflair/cursor-extension ~/.vscode/extensions/nerdflair-chimes
-```
-
-Then add the hooks config at `~/.cursor/hooks.json` (adjust the path if you cloned elsewhere):
-
-```json
-{
-  "version": 1,
-  "hooks": {
-    "sessionStart": [
-      {
-        "command": "bash ~/nerdflair/cursor-extension/play-chime.sh SessionStart"
-      }
-    ],
-    "stop": [
-      {
-        "command": "bash ~/nerdflair/cursor-extension/play-chime.sh Stop"
-      }
-    ],
-    "sessionEnd": [
-      {
-        "command": "bash ~/nerdflair/cursor-extension/play-chime.sh SessionEnd"
-      }
-    ]
-  }
-}
-```
-
-Restart the editor. You should hear a startup chime and see the style name in the status bar.
-
-### Settings
-
-Search "nerdflair" in Settings to configure:
-
-| Setting | Default | Description |
-|---------|---------|-------------|
-| `nerdflair-chimes.volume` | `1.0` | Playback volume (0–1) |
-| `nerdflair-chimes.audioDirectory` | auto-detect | Override path to `assets/audio` |
-
-> **Note:** The extension requires `jq` and `afplay` (macOS) or `paplay` (Linux) for audio playback.
-
-
-## How It Works (Claude Code)
+## How It Works
 
 Three bash scripts, a shared library (`scripts/lib.sh`), and one JSON state file.
 

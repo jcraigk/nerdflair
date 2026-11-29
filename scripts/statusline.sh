@@ -191,22 +191,96 @@ if [[ -n "$project_dir" && -f "$_claude_json" ]]; then
     fi
   done < <(jq -r --arg p "$project_dir" '[.projects[$p].mcpServers // {} | to_entries[] | select(.value.disabled != true) | .key] | sort[]' "$_claude_json" 2>/dev/null)
 fi
+# Plugin-provided servers. Plugins come from installed_plugins.json (active
+# when settings.json enabledPlugins marks them true) and from org-synced
+# plugins under plugins/synced (active unless enabledPlugins marks them false).
+# A plugin declares servers in .mcp.json or in plugin.json's mcpServers, which
+# is either an inline object or a path to a JSON file. Claude Code names these
+# servers "plugin:<plugin>:<server>", which is what disabledMcpServers holds;
+# the statusline shows the bare server name.
+_plugins_dir="$HOME/.claude/plugins"
+_plugin_list=()  # "name<TAB>root" pairs
+if [[ -f "$_plugins_dir/installed_plugins.json" ]]; then
+  while IFS= read -r _line; do
+    [[ -n "$_line" ]] && _plugin_list+=("$_line")
+  done < <(jq -r --slurpfile s <(cat "$NF_SETTINGS_FILE" 2>/dev/null || echo '{}') '
+    ($s[0].enabledPlugins // {}) as $en
+    | .plugins // {} | to_entries[]
+    | select($en[.key] == true)
+    | (.value | if type == "array" then .[0] else . end | .installPath // empty) as $root
+    | "\(.key | split("@")[0])\t\($root)"' "$_plugins_dir/installed_plugins.json" 2>/dev/null)
+fi
+for _meta in "$_plugins_dir"/synced/*/*.meta.json; do
+  [[ -f "$_meta" ]] || continue
+  _pname=$(basename "$_meta" .meta.json)
+  _proot="${_meta%.meta.json}"
+  [[ -d "$_proot" ]] || continue
+  _pmkt=$(jq -r '.marketplace_name // ""' "$_meta" 2>/dev/null)
+  if [[ -f "$NF_SETTINGS_FILE" ]] && [[ "$(jq -r --arg k "${_pname}@${_pmkt}" '.enabledPlugins[$k] // ""' "$NF_SETTINGS_FILE" 2>/dev/null)" == "false" ]]; then
+    continue
+  fi
+  _plugin_list+=("${_pname}"$'\t'"${_proot}")
+done
+for _entry in ${_plugin_list[@]+"${_plugin_list[@]}"}; do
+  _pname="${_entry%%$'\t'*}"
+  _proot="${_entry#*$'\t'}"
+  [[ -d "$_proot" ]] || continue
+  _pjson="$_proot/.claude-plugin/plugin.json"
+  _pmcp_files=("$_proot/.mcp.json")
+  if [[ -f "$_pjson" ]]; then
+    _pref=$(jq -r 'if (.mcpServers | type) == "string" then .mcpServers else "" end' "$_pjson" 2>/dev/null)
+    if [[ -n "$_pref" ]]; then
+      _pmcp_files+=("$_proot/${_pref#./}")
+    else
+      _pmcp_files+=("$_pjson")
+    fi
+  fi
+  for _pf in "${_pmcp_files[@]}"; do
+    [[ -f "$_pf" ]] || continue
+    while IFS= read -r _name; do
+      [[ -n "$_name" ]] || continue
+      _is_proj_disabled "plugin:${_pname}:${_name}" && continue
+      mcp_names+=("$(_sanitize "$_name")")
+    done < <(jq -r '(if (.mcpServers | type) == "object" then .mcpServers
+                     elif has("mcpServers") or has("name") then {}
+                     else . end)
+                    | to_entries[] | select(.value | type == "object") | select(.value.disabled != true) | .key' "$_pf" 2>/dev/null)
+  done
+done
+# claude.ai connectors live server-side; ~/.claude.json records the ones this
+# machine has connected, as "claude.ai <name>". Claude in Chrome is built in
+# and recorded as a flag.
+if [[ -f "$_claude_json" ]]; then
+  while IFS= read -r _name; do
+    [[ -n "$_name" ]] || continue
+    _is_proj_disabled "$_name" && continue
+    mcp_names+=("$(_sanitize "${_name#claude.ai }")")
+  done < <(jq -r '.claudeAiMcpEverConnected // [] | .[] | strings' "$_claude_json" 2>/dev/null)
+  if [[ "$(jq -r '.claudeInChromeDefaultEnabled // false' "$_claude_json" 2>/dev/null)" == "true" ]] \
+     && ! _is_proj_disabled "claude-in-chrome"; then
+    mcp_names+=("claude-in-chrome")
+  fi
+fi
 # Sort names alphabetically (handles names from multiple files).
 # Guard the empty case: bash 3.2 + set -u rejects "${arr[@]}" on an empty
 # array, and printf would still emit one blank line for sort to return.
 mcp_names_sorted=()
 if (( ${#mcp_names[@]} > 0 )); then
-  while IFS= read -r _mn; do mcp_names_sorted+=("$_mn"); done < <(printf "%s\n" "${mcp_names[@]}" | sort -f)
+  # -u: the same server can be declared in more than one place.
+  while IFS= read -r _mn; do mcp_names_sorted+=("$_mn"); done < <(printf "%s\n" "${mcp_names[@]}" | sort -fu)
 fi
+mcp_enabled=${#mcp_names_sorted[@]}
 
 # ── Colors (4-color palette + brand) ──────────────────────────────────
 # Primary: workspace identity
 BLUE="\033[38;2;95;179;255m"
 MAGENTA="\033[38;2;198;120;221m"
 CYAN="\033[38;2;86;182;194m"
-# Model-state suffixes (effort, thinking, style, fast)
+# Model-state modes segment (effort, thinking, fast)
 STATE_COLOR="\033[38;2;72;200;170m"
-# Muted: secondary info (mode, timing)
+# Output style segment: a softer sibling of STATE_COLOR
+STYLE_COLOR="\033[38;2;140;200;180m"
+# Muted: secondary info (timing, chime)
 MAUVE="\033[38;2;145;130;155m"
 # MCP tool list
 MCP_COLOR="\033[38;2;195;130;140m"
@@ -231,6 +305,7 @@ if [[ "$_SL_COLOR_MODE" == "mono" ]]; then
   MAGENTA="\033[38;2;170;170;170m"
   CYAN="\033[38;2;180;180;180m"
   STATE_COLOR="\033[38;2;150;150;150m"
+  STYLE_COLOR="\033[38;2;150;150;150m"
   MAUVE="\033[38;2;140;140;140m"
   MCP_COLOR="\033[38;2;170;170;170m"
   MUSTARD="\033[38;2;185;185;185m"
@@ -244,6 +319,7 @@ elif [[ "$_SL_COLOR_MODE" == "muted" ]]; then
   MAGENTA="\033[38;2;170;145;185m"
   CYAN="\033[38;2;130;165;170m"
   STATE_COLOR="\033[38;2;95;175;150m"
+  STYLE_COLOR="\033[38;2;140;175;162m"
   MAUVE="\033[38;2;140;135;150m"
   MCP_COLOR="\033[38;2;170;138;142m"
   MUSTARD="\033[38;2;185;170;115m"
@@ -255,9 +331,6 @@ fi
 
 SEP="  "
 BULLET="${DIM} · ${RESET}"
-# Separator before the state-suffix run. No trailing space. The first
-# suffix supplies it, so it reads like BULLET but spans 2 columns.
-OPT_BULLET="${DIM} ·${RESET}"
 
 # ── Detect effective git repo (current dir or one level deep) ────
 # Sets one of: git_dir (cwd is a repo, or wraps exactly one), or
@@ -663,7 +736,6 @@ fi
 
 
 # ── Context usage segment ───────────────────────────────────────
-ctx_segment=""
 ctx_total=200000  # default context window size
 total_used=0
 pct=0
@@ -745,18 +817,6 @@ _vis_len() {
   printf '%s' "$stripped" | wc -m | tr -d ' '
 }
 
-# ── Helper: join parts with separator ────────────────────────────
-_join_parts() {
-  local result="\033[0m"
-  local i=0
-  for part in "$@"; do
-    (( i > 0 )) && result+="${SEP}"
-    result+="$part"
-    (( i++ ))
-  done
-  printf '%s' "$result"
-}
-
 # ── Helper: build justified row (left parts | padding | right parts)
 # Usage: _justified_row max_width left_parts_str right_parts_str
 _justified_row() {
@@ -816,54 +876,70 @@ left_budget=$(( ROW_WIDTH - right_width - 3 - _extra_reserve ))
 # Without branch: 2 + folder_name + 3 + 2 + model_text = 7 + text
 model_icon=$'\xef\x94\x9b'  # U+F51B
 
-# Build model text (may include style icon)
-model_text="$model"
-style_suffix=""  # icon suffix appended after model_text in the segment
-if [[ -n "$output_style" && "$output_style" != "default" ]]; then
-  # Match on the full name, not the first letter: a custom style starting with
-  # e/l/p/c would otherwise render a built-in's icon. Unknown styles still fall
-  # back to their capitalized initial.
-  _style_lower="$(tr '[:upper:]' '[:lower:]' <<< "$output_style")"
-  case "$_style_lower" in
-    explanatory) style_suffix=" "$'\xef\x81\x9a' ;;    # U+F05A nf-fa-info_circle
-    learning)    style_suffix=" "$'\xef\x81\x99' ;;    # U+F059 nf-fa-question_circle
-    concise)     style_suffix=" "$'\xef\x81\x96' ;;    # U+F056 nf-fa-minus_circle
-    proactive)   style_suffix=" "$'\xf3\xb0\xb7\xb8' ;;  # U+F0DF8 nf-md-rocket_launch
-    *) style_suffix=" $(tr '[:lower:]' '[:upper:]' <<< "${_style_lower:0:1}")" ;;
+# Print the circled-letter glyph for a lowercase letter: nf-md-alpha_<x>_circle
+# (filled) or, with outline=1, nf-md-alpha_<x>_circle_outline. Filled glyphs
+# run U+F0BEC (a) to U+F0C37 (z) in steps of 3; each outline is filled + 1.
+# Non a-z input prints the plain uppercased character. Builds the UTF-8 bytes
+# by hand because macOS bash 3.2 printf has no \U escape.
+_alpha_circle_glyph() {
+  local c="$1" outline="${2:-0}" ord cp esc
+  case "$c" in
+    [a-z]) ;;
+    *) tr '[:lower:]' '[:upper:]' <<< "$c" | tr -d '\n'; return ;;
   esac
-fi
+  printf -v ord '%d' "'$c"
+  cp=$(( 0xF0BEC + (ord - 97) * 3 + outline ))
+  printf -v esc '\\x%02x\\x%02x\\x%02x\\x%02x' \
+    $(( 0xF0 | (cp >> 18) )) $(( 0x80 | ((cp >> 12) & 0x3F) )) \
+    $(( 0x80 | ((cp >> 6) & 0x3F) )) $(( 0x80 | (cp & 0x3F) ))
+  printf "$esc"
+}
 
-# ── Model-state suffixes: effort, thinking, style, fast mode ──────
-# Each suffix exists in two forms: a plain-text form (measured for width
-# budgeting and dropped when the model segment is truncated) and a colored
-# form (used only at final assembly). Display order is effort, thinking,
-# style icon, then fast mode last. Drop priority when space is tight:
-# effort first, then thinking/fast glyphs, finally the style icon — mirroring
-# the existing "drop suffix before truncating the name" behavior.
-effort_suffix=""          # plain text, e.g. " xhigh"
-effort_suffix_colored=""
-if [[ -n "$effort_level" ]]; then
-  effort_suffix=" ${effort_level}"
-  effort_suffix_colored=" ${STATE_COLOR}${effort_level}${RESET}"
-fi
+model_text="$model"
 
-# Thinking glyph (single nerd-font icon, plain length 2 because of the
-# leading space).
-state_suffix=""           # plain text holding the thinking glyph
-state_suffix_colored=""
+# ── Model-state segments: modes (effort/thinking/fast) and output style ──
+# Both trail the model as their own bullet-separated segments, and each has
+# three forms: words, icons, or hidden, with the mode words joined by
+# tildes ("xhigh~think~fast") and the mode icons by spaces. When row 1 is tight they condense
+# in this order, before the model name truncates:
+#   1. style words -> style icon
+#   2. modes words -> modes icons
+#   3. style hidden
+#   4. modes hidden
+# Every form is plain text (measured for width); color is applied at assembly.
+_think_icon=$'\xf3\xb0\x9f\x83'  # U+F07C3 nf-md-dots_horizontal_circle (thinking)
+_fast_icon=$'\xf3\xb0\xa0\xa0'   # U+F0820 nf-md-lightning_bolt_circle (fast)
+modes_words="$effort_level"      # e.g. "xhigh~think~fast"
+modes_icons="$effort_level"      # e.g. "xhigh <think-icon> <fast-icon>"
 if [[ "$thinking_enabled" == "true" ]]; then
-  _think_icon=$'\xf3\xb0\xa0\xa0'  # U+F0820 (thinking)
-  state_suffix+=" ${_think_icon}"
-  state_suffix_colored+=" ${STATE_COLOR}${_think_icon}${RESET}"
+  modes_words+="${modes_words:+~}think"
+  modes_icons+="${modes_icons:+ }${_think_icon}"
 fi
-# Fast mode glyph — rendered last (after the style icon) so it always sits
-# at the very end of the model segment. Plain length 2 with leading space.
-fast_suffix=""
-fast_suffix_colored=""
 if [[ "$fast_mode" == "true" ]]; then
-  _fast_icon=$'\xf3\xb1\xa0\x87'   # U+F1807 (fast)
-  fast_suffix=" ${_fast_icon}"
-  fast_suffix_colored=" ${STATE_COLOR}${_fast_icon}${RESET}"
+  modes_words+="${modes_words:+~}fast"
+  modes_icons+="${modes_icons:+ }${_fast_icon}"
+fi
+
+# Style words are short names for the built-ins; a custom style shows its own
+# name, lowercased and capped at STYLE_WORD_MAX. The icon is the initial in a
+# circle: filled for built-ins, outline for custom styles (so a custom style
+# starting with e/l/c/p never looks like a built-in).
+STYLE_WORD_MAX=10
+style_words=""
+style_icon=""
+if [[ -n "$output_style" && "$output_style" != "default" ]]; then
+  _style_lower="$(tr '[:upper:]' '[:lower:]' <<< "$output_style")"
+  _style_outline=0
+  case "$_style_lower" in
+    explanatory) style_words="explain" ;;
+    learning)    style_words="learn" ;;
+    concise|proactive) style_words="$_style_lower" ;;
+    *) style_words="$_style_lower"; _style_outline=1 ;;
+  esac
+  if (( ${#style_words} > STYLE_WORD_MAX )); then
+    style_words="${style_words:0:$((STYLE_WORD_MAX - 1))}${ELLIPSIS}"
+  fi
+  style_icon=$(_alpha_circle_glyph "${_style_lower:0:1}" "$_style_outline")
 fi
 
 # Chrome: folder or home icon(2) + bullet(3) + model_icon(2); a branch adds bullet(3) + branch_icon(2)
@@ -874,18 +950,21 @@ chrome=7
 text_budget=$(( left_budget - chrome ))
 (( text_budget < 10 )) && text_budget=10
 
-# Allocate: path/branch get priority, model gets the remainder
-style_suffix_len=${#style_suffix}
-effort_suffix_len=${#effort_suffix}
-state_suffix_len=${#state_suffix}
-fast_suffix_len=${#fast_suffix}
-# OPT_BULLET sits between the name and the suffix run, costing 2 columns,
-# but only when at least one suffix is present. Recomputed by the drop
-# logic below so the budget stays honest as suffixes fall away.
-_opt_bullet_width() {
-  (( style_suffix_len + effort_suffix_len + state_suffix_len + fast_suffix_len > 0 )) && echo 2 || echo 0
+# Width of a trailing segment: its text plus the leading BULLET (3 cols), or 0
+# when the text is empty. Sets the variable named by $1 (no subshell).
+_seg_width() {
+  local n=${#2}
+  (( n > 0 )) && n=$(( n + 3 ))
+  printf -v "$1" '%d' "$n"
 }
-model_text_len=$(( ${#model_text} + style_suffix_len + effort_suffix_len + state_suffix_len + fast_suffix_len + $(_opt_bullet_width) ))
+_seg_width modes_words_w "$modes_words"
+_seg_width modes_icons_w "$modes_icons"
+_seg_width style_words_w "$style_words"
+_seg_width style_icon_w "$style_icon"
+
+# Allocate: path/branch get priority, model (with its trailing segments) gets
+# the remainder. Start from the widest form; the ladder below condenses it.
+model_text_len=$(( ${#model_text} + modes_words_w + style_words_w ))
 path_len=${#folder_name}
 # Visible width, not byte count: bullet/ELLIPSIS glyphs are multibyte but one
 # column, so ${#branch} would overcount and distort the budget.
@@ -894,19 +973,18 @@ path_branch_len=$(( path_len + branch_len ))
 
 # Model needs at least 10 chars so "icon + name" stays readable (e.g. " Opus 4.6")
 min_model=10
-# Reserve room for the effort label when a long single-repo branch can absorb
-# the cost. The branch yields down to MIN_BRANCH_FIT to keep effort visible;
-# only if it's already at/below that floor does effort drop (via the priority
-# logic below). Multi-repo lists have their own fitting path and are excluded.
+# Reserve room for the modes segment (in its icon form) when a long
+# single-repo branch can absorb the cost. The branch yields down to
+# MIN_BRANCH_FIT to keep modes visible; only if it's already at/below that
+# floor do modes drop (via the ladder below). Multi-repo lists have their own
+# fitting path and are excluded.
 effort_floor=$min_model
-if [[ -n "$branch" ]] && (( _branch_is_multi == 0 )) && (( effort_suffix_len > 0 )); then
-  # Cost of showing effort: the label plus the OPT_BULLET separator (2 cols).
-  _effort_cost=$(( effort_suffix_len + 2 ))
+if [[ -n "$branch" ]] && (( _branch_is_multi == 0 )) && (( modes_icons_w > 0 )); then
   # Slack the branch can give up before hitting its floor.
   _branch_slack=$(( branch_len - MIN_BRANCH_FIT ))
   (( _branch_slack < 0 )) && _branch_slack=0
-  if (( _branch_slack >= _effort_cost )); then
-    effort_floor=$(( min_model + _effort_cost ))
+  if (( _branch_slack >= modes_icons_w )); then
+    effort_floor=$(( min_model + modes_icons_w ))
   fi
 fi
 model_budget=$(( text_budget - path_branch_len ))
@@ -925,13 +1003,13 @@ fi
 # terms afterward since the model may reclaim freed space.
 if (( _branch_is_multi == 1 )) && (( path_len + branch_len > pb_budget )); then
   _multi_min=$(( _MULTI_SIDE_MIN + 1 + _MULTI_SIDE_MIN ))  # one minimal entry
-  # Prefer reserving room for the effort label: shrink the list further to keep
-  # effort visible, but only if it still fits after giving up that width. If the
+  # Prefer reserving room for the modes segment: shrink the list further to keep
+  # modes visible, but only if it still fits after giving up that width. If the
   # reserved target would force a collapse to "N branches", fall back to the
-  # plain min_model target so we keep the list rather than the effort label.
+  # plain min_model target so we keep the list rather than the modes segment.
   _model_reserve=$min_model
-  if (( effort_suffix_len > 0 )); then
-    _reserve_with_effort=$(( min_model + effort_suffix_len + 2 ))  # + OPT_BULLET
+  if (( modes_icons_w > 0 )); then
+    _reserve_with_effort=$(( min_model + modes_icons_w ))
     _target_effort=$(( text_budget - path_len - _reserve_with_effort ))
     (( _target_effort < _multi_min )) && _target_effort=$_multi_min
     [[ -n "$(_fit_multi_branches "$_target_effort")" ]] && _model_reserve=$_reserve_with_effort
@@ -990,32 +1068,25 @@ if (( path_branch_len > pb_budget )); then
   fi
 fi
 
-# Truncate model text if needed. Drop suffixes in priority order before
-# truncating the name: effort label, then thinking/fast glyphs, then the
-# style icon. Re-check the budget after each drop so we keep what fits.
+# Condense the trailing segments in ladder order (see the modes/style block
+# above) until the model fits, then truncate the name as a last resort.
+modes_text="$modes_words"
+style_text="$style_words"
 if (( model_text_len > model_budget )); then
-  # Step 1: drop the effort label
-  effort_suffix=""
-  effort_suffix_colored=""
-  effort_suffix_len=0
-  model_text_len=$(( ${#model_text} + style_suffix_len + state_suffix_len + fast_suffix_len + $(_opt_bullet_width) ))
-  # Step 2: drop thinking + fast glyphs
-  if (( model_text_len > model_budget )); then
-    state_suffix=""
-    state_suffix_colored=""
-    state_suffix_len=0
-    fast_suffix=""
-    fast_suffix_colored=""
-    fast_suffix_len=0
-    model_text_len=$(( ${#model_text} + style_suffix_len + $(_opt_bullet_width) ))
-  fi
-  # Step 3: drop the style icon
-  if (( model_text_len > model_budget )); then
-    style_suffix=""
-    style_suffix_len=0
-    model_text_len=${#model_text}
-  fi
-  # Step 4: truncate model name if still too long
+  _name_len=${#model_text}
+  for _step in 1 2 3 4; do
+    case $_step in
+      1) style_text="$style_icon"
+         model_text_len=$(( _name_len + modes_words_w + style_icon_w )) ;;
+      2) modes_text="$modes_icons"
+         model_text_len=$(( _name_len + modes_icons_w + style_icon_w )) ;;
+      3) style_text=""
+         model_text_len=$(( _name_len + modes_icons_w )) ;;
+      4) modes_text=""
+         model_text_len=$_name_len ;;
+    esac
+    (( model_text_len <= model_budget )) && break
+  done
   if (( model_text_len > model_budget )); then
     model_text="${model_text:0:$((model_budget - 1))}${ELLIPSIS}"
   fi
@@ -1038,14 +1109,14 @@ elif [[ -n "$folder_name" ]]; then
   fi
 fi
 
-# Assemble model segment: icon + name + bullet + effort + thinking + style icon + fast.
-# Fast mode is rendered last so it always trails the segment. Suffixes use
-# their colored forms; the plain forms above were only for width.
+# Assemble model segment: icon + name, then the modes and style segments,
+# each behind its own BULLET. Modes use STATE_COLOR (live per-turn state);
+# the style uses STYLE_COLOR, a softer shade of it, since it's a standing preference.
 model_segment=""
 if [[ -n "$model_text" ]]; then
   model_segment="${CYAN}${model_icon} ${model_text}${RESET}"
-  [[ -n "$effort_suffix$state_suffix$style_suffix$fast_suffix" ]] && model_segment+="${OPT_BULLET}"
-  model_segment+="${effort_suffix_colored}${state_suffix_colored}${STATE_COLOR}${style_suffix}${RESET}${fast_suffix_colored}"
+  [[ -n "$modes_text" ]] && model_segment+="${BULLET}${STATE_COLOR}${modes_text}${RESET}"
+  [[ -n "$style_text" ]] && model_segment+="${BULLET}${STYLE_COLOR}${style_text}${RESET}"
 fi
 
 # Build row 1 left
@@ -1065,7 +1136,6 @@ fi
 # ── Build time + cost segments for row 3 ─────────────────────────
 time_segment=""
 cost_icon=$'\xef\x85\x95'       # U+F155 dollar
-time_icon=$'\xef\x80\x97'       # U+F017 clock
 
 TIME_COLOR="$MAUVE"
 api_fmt=""
@@ -1608,12 +1678,10 @@ _render_bar() {
       continue
     fi
 
-    # Per-cell smooth gradient colors from pre-computed cache
+    # Per-cell smooth gradient color from pre-computed cache
     local _cell_bg="$_FILL_BG"
-    local _cell_fg="$_FILL_FG"
     if (( _body_i < _filled )); then
       _cell_bg="${_cell_bg_cache[$_body_i]}"
-      _cell_fg="${_cell_fg_cache[$_body_i]}"
     fi
 
     if (( _vis >= _label_start && _vis < _label_end )); then

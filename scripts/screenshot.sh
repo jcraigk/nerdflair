@@ -7,9 +7,9 @@
 #   (2) Compact layout (vibrant)
 #   (3) Minimal layout (vibrant)
 #
-# The model segment includes the xhigh effort label, the thinking glyph,
-# the explanatory style icon, and the fast-mode glyph so the gallery
-# exercises all of the model-state suffixes.
+# The model is followed by the modes segment (xhigh effort, thinking, and
+# fast mode) and the explanatory style segment so the gallery exercises
+# every model-state segment.
 #
 # Usage:
 #   ./scripts/screenshot.sh              # render to terminal
@@ -26,7 +26,8 @@ RENDERER="$SCRIPT_DIR/statusline.sh"
 # ── Configurable dummy values ────────────────────────────────────
 FOLDER="todos-app"
 BRANCH="feature/reminders"
-MODEL_ID="us.anthropic.claude-fable-5-1-v1"
+# Use a current frontier model so the previews look up to date.
+MODEL_ID="us.anthropic.claude-opus-5-5-v1"
 OUTPUT_STYLE="explanatory"
 SESSION_ID="screenshot-session-fixed-id-0001"
 COST_USD="12.83"
@@ -82,9 +83,9 @@ mkdir -p "$FAKE_CWD"
   done
 ) >/dev/null 2>&1
 
-# Write MCP config (Glean, Gmail, Slack)
+# Write MCP config (Linear, Notion, Slack)
 cat > "$FAKE_HOME/.claude.json" << 'MCPEOF'
-{"mcpServers":{"Glean":{},"Gmail":{},"Slack":{}}}
+{"mcpServers":{"Linear":{},"Notion":{},"Slack":{}}}
 MCPEOF
 
 

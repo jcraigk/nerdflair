@@ -278,6 +278,59 @@ test_renderer_shows_model_name() {
   _teardown
 }
 
+# Modes (effort+thinking, fast) render as tilde-joined words and the output
+# style as a word, each in its own bullet-separated segment. Built-in styles get short names; custom styles
+# show their lowercased name, capped at 10 columns.
+test_renderer_model_state_words() {
+  _setup
+  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local base input output style expected pair
+  base=$(_make_input 42 5.00)
+  for pair in "explanatory|explain" "learning|learn" "concise|concise" \
+              "proactive|proactive" "Elegant|elegant" "My Custom Style|my custom"$'\xe2\x80\xa6'; do
+    style="${pair%%|*}" expected="${pair#*|}"
+    input=$(jq --arg s "$style" '.output_style.name = $s | .effort.level = "xhigh" | .thinking.enabled = true | .fast_mode = true' <<< "$base")
+    output=$(_render "$state" "$input" | _strip_ansi | head -1)
+    assert_contains "modes and style words for $style" "$output" "Opus 4.6 · xhigh~think~fast · $expected"
+  done
+  # "@" separates filter from expected text, since jq filters contain "|".
+  for pair in '.effort.level = "high"@· high' '.thinking.enabled = true@· think' \
+              '.fast_mode = true@· fast' '.thinking.enabled = true | .fast_mode = true@· think~fast'; do
+    input=$(jq "${pair%%@*}" <<< "$base")
+    output=$(_render "$state" "$input" | _strip_ansi | head -1)
+    assert_contains "modes words for ${pair%%@*}" "$output" "Opus 4.6 ${pair#*@}"
+  done
+  output=$(_render "$state" "$base" | _strip_ansi | head -1)
+  assert_not_contains "no trailing bullet without modes or style" "$output" "Opus 4.6 ·"
+  _teardown
+}
+
+# As row 1 narrows, the trailing segments condense in order: style to its
+# icon, modes to icons, style hidden, modes hidden. The model name stays whole.
+test_renderer_model_state_condenses() {
+  _setup
+  local think=$'\xf3\xb0\x9f\x83' fast=$'\xf3\xb0\xa0\xa0' e_icon=$'\xf3\xb0\xaf\xb8'
+  local input row w stage last="" seq=""
+  input=$(jq '.output_style.name = "explanatory" | .effort.level = "xhigh" | .thinking.enabled = true | .fast_mode = true' <<< "$(_make_input 42 5.00)")
+  for (( w = 120; w >= 30; w-- )); do
+    row=$(_render "{\"mode\": \"full\", \"width\": \"$w\", \"terminal_bell\": \"off\", \"chime_volume\": \"0\", \"chime_style\": \"random\", \"chime_events\": \"\", \"color\": \"vibrant\"}" "$input" | _strip_ansi | head -1)
+    case "$row" in
+      *"xhigh~think~fast"*) stage="w" ;;
+      *"xhigh $think $fast"*) stage="i" ;;
+      *) stage="n" ;;
+    esac
+    case "$row" in
+      *" · explain"*) stage+="w" ;;
+      *" · $e_icon"*) stage+="i" ;;
+      *) stage+="n" ;;
+    esac
+    [[ "$stage" != "$last" ]] && seq+="${seq:+ }$stage" && last="$stage"
+    assert_contains "model name intact at width $w" "$row" "Opus 4.6"
+  done
+  assert_equals "condense order" "$seq" "ww wi ii in nn"
+  _teardown
+}
+
 test_renderer_shows_sonnet_model() {
   _setup
   local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
@@ -605,6 +658,35 @@ EOF
   local output
   output=$(_render "$state" "$(_make_input)" | _strip_ansi)
   assert_contains "MCP servers in output" "$output" "Glean"
+  _teardown
+}
+
+# Servers from plugins, claude.ai connectors and Claude in Chrome are not in
+# any mcpServers block of ~/.claude.json, so each source is read separately.
+test_renderer_mcp_servers_from_plugins_and_connectors() {
+  _setup
+  local state='{"mode": "full", "width": "200", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local pd="$FAKE_HOME/.claude/plugins"
+  # Installed plugin: server via plugin.json path reference; one enabled, one not
+  mkdir -p "$pd/cache/m/on/1/.claude-plugin" "$pd/cache/m/off/1"
+  echo '{"name":"on","mcpServers":"./servers.json"}' > "$pd/cache/m/on/1/.claude-plugin/plugin.json"
+  echo '{"mcpServers":{"inst-srv":{"type":"http"}}}' > "$pd/cache/m/on/1/servers.json"
+  echo '{"mcpServers":{"off-srv":{"type":"http"}}}' > "$pd/cache/m/off/1/.mcp.json"
+  jq -n --arg a "$pd/cache/m/on/1" --arg b "$pd/cache/m/off/1" \
+    '{version:2, plugins:{"on@m":[{installPath:$a}], "off@m":[{installPath:$b}]}}' > "$pd/installed_plugins.json"
+  echo '{"enabledPlugins":{"on@m":true,"off@m":false}}' > "$FAKE_HOME/.claude/settings.json"
+  # Org-synced plugin with two servers in a bare .mcp.json; one disabled per project
+  mkdir -p "$pd/synced/org/corp"
+  echo '{"marketplace_name":"Corp"}' > "$pd/synced/org/corp.meta.json"
+  echo '{"sync-a":{"type":"http"},"sync-b":{"type":"http"}}' > "$pd/synced/org/corp/.mcp.json"
+  local p; p=$(cd "$FAKE_CWD" && pwd -P)
+  jq -n --arg p "$p" '{claudeAiMcpEverConnected:["claude.ai Linear"], claudeInChromeDefaultEnabled:true,
+    projects:{($p):{disabledMcpServers:["plugin:corp:sync-b"]}}}' > "$FAKE_HOME/.claude.json"
+  local output
+  output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
+  assert_contains "plugin, connector and chrome servers listed" "$output" "claude-in-chrome, inst-srv, Linear, sync-a"
+  assert_not_contains "disabled plugin's server hidden" "$output" "off-srv"
+  assert_not_contains "project-disabled plugin server hidden" "$output" "sync-b"
   _teardown
 }
 
