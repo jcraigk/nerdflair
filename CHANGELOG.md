@@ -2,11 +2,16 @@
 
 ## Unreleased
 
+### Changed
+- Effort, thinking and fast mode show as words in their own segment after the model (`xhigh~think~fast`), and the output style gets a segment of its own (`explain`, `learn`, `concise`, `proactive`, or a custom style's name)
+- When row 1 is tight these segments condense to icons (thinking "···", fast lightning bolt, style initial in a circle, outlined for custom styles), then hide, before the model name truncates
+
 ### Fixed
 - Numbers over 999 (lines added/removed, cost, dirty files) now show thousands separators regardless of locale
 - Statusline caches moved from `/tmp` to `~/.claude/nerdflair/cache` and validated before use
 - `chime-style` and `chime-session` no longer crash on macOS `/bin/bash` 3.2; `layout` rejects invalid names instead of corrupting state
 - MCP servers from a project `.mcp.json` were listed twice; they now also honour Claude Code approval
+- The MCP segment now also lists servers from plugins (installed and org-synced), connected claude.ai connectors, and Claude in Chrome
 - Fractional `used_percentage`, escape bytes in server/folder names, and a missing `LANG` no longer break rendering or width
 - Auto width rows are exactly `$COLUMNS` wide; the worktree icon survives a repo without `origin`
 - State fields are read with a delimiter that preserves empty values; state writes are locked and atomic

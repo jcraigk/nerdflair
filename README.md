@@ -45,7 +45,7 @@ Restart Claude Code after install for the changes to take effect.
 - **Project folder display:** always shows the launch directory, not the current subdirectory Claude may have navigated to
 - Git branch, files edited, and lines added/removed
 - **Multi-repo folders and worktrees:** launched in a folder that wraps several repos, the branch segment shows each repo that is off `main` as `repo:branch` (collapsing to "N branches", or "N repos" when all are on `main`); linked worktrees get a tree icon
-- Model name with indicators for output style, reasoning effort, extended thinking, and fast mode
+- Model name, followed by reasoning effort, extended thinking and fast mode (`xhigh~think~fast`) and the output style (`explain`), which condense to icons and then hide on narrow terminals
 - Active MCP servers
 - Session cost, API duration, and token throughput
 - Chime style label (shown for the random style before any cost is incurred)
