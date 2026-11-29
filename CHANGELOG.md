@@ -6,6 +6,9 @@
 - Effort, thinking and fast mode show as words in their own segment after the model (`xhigh~think~fast`), and the output style gets a segment of its own (`explain`, `learn`, `concise`, `proactive`, or a custom style's name)
 - When row 1 is tight these segments condense to icons (thinking "···", fast lightning bolt, style initial in a circle, outlined for custom styles), then hide, before the model name truncates
 
+### Removed
+- The Cursor / VS Code chimes extension; NerdFlair now targets Claude Code only
+
 ### Fixed
 - Numbers over 999 (lines added/removed, cost, dirty files) now show thousands separators regardless of locale
 - Statusline caches moved from `/tmp` to `~/.claude/nerdflair/cache` and validated before use
