@@ -292,8 +292,42 @@ if [[ -f "$_claude_json" ]]; then
     mcp_names+=("${MCP_SRC_BUILTIN}"$'\t'"Chrome")
   fi
 fi
-# User overrides from `nerdflair mcp-alias` / `mcp-hide`, keyed by the default
-# display name. A null or empty value hides the server (and it is not counted).
+# Built-in display names. Servers are usually declared in lowercase
+# ("slack"), so well-known ones get their brand spelling; only an exact
+# lowercase match is changed, so a name the user cased themselves is kept.
+# Long connector names get a short form. Sets _mcp_display (no subshell).
+_mcp_builtin_display() {
+  case "$1" in
+    asana)         _mcp_display="Asana" ;;
+    atlassian)     _mcp_display="Atlassian" ;;
+    confluence)    _mcp_display="Confluence" ;;
+    context7)      _mcp_display="Context7" ;;
+    discord)       _mcp_display="Discord" ;;
+    figma)         _mcp_display="Figma" ;;
+    firebase)      _mcp_display="Firebase" ;;
+    github)        _mcp_display="GitHub" ;;
+    gitlab)        _mcp_display="GitLab" ;;
+    imessage)      _mcp_display="iMessage" ;;
+    jira)          _mcp_display="Jira" ;;
+    laravel-boost) _mcp_display="Laravel Boost" ;;
+    linear)        _mcp_display="Linear" ;;
+    notion)        _mcp_display="Notion" ;;
+    playwright)    _mcp_display="Playwright" ;;
+    sentry)        _mcp_display="Sentry" ;;
+    serena)        _mcp_display="Serena" ;;
+    slack)         _mcp_display="Slack" ;;
+    stripe)        _mcp_display="Stripe" ;;
+    supabase)      _mcp_display="Supabase" ;;
+    telegram)      _mcp_display="Telegram" ;;
+    terraform)     _mcp_display="Terraform" ;;
+    vercel)        _mcp_display="Vercel" ;;
+    Calendar)      _mcp_display="Cal" ;;
+    *)             _mcp_display="$1" ;;
+  esac
+}
+# User overrides from `nerdflair mcp-alias` / `mcp-hide`. A key matches the
+# server's configured name or its displayed name, ignoring case. A null or
+# empty value hides the server (and it is not counted).
 _mcp_override_keys=()
 _mcp_override_vals=()
 if [[ -f "$NF_STATE_FILE" ]]; then
@@ -304,22 +338,26 @@ if [[ -f "$NF_STATE_FILE" ]]; then
   done < <(jq -r '.mcp_aliases // {} | if type == "object" then to_entries[] else empty end
                   | "\(.key | gsub("\t"; " "))\t\(.value // "" | tostring | gsub("\t"; " "))"' "$NF_STATE_FILE" 2>/dev/null)
 fi
-if (( ${#_mcp_override_keys[@]} > 0 && ${#mcp_names[@]} > 0 )); then
+if (( ${#mcp_names[@]} > 0 )); then
   _mcp_kept=()
   for _entry in "${mcp_names[@]}"; do
     _mn="${_entry#*$'\t'}"
+    # Case-sensitive on purpose: only exact lowercase names are rebranded.
+    _mcp_builtin_display "$_mn"
     _hidden=false
+    shopt -s nocasematch
     for (( _oi = 0; _oi < ${#_mcp_override_keys[@]}; _oi++ )); do
-      if [[ "${_mcp_override_keys[$_oi]}" == "$_mn" ]]; then
+      if [[ "${_mcp_override_keys[$_oi]}" == "$_mn" || "${_mcp_override_keys[$_oi]}" == "$_mcp_display" ]]; then
         if [[ -z "${_mcp_override_vals[$_oi]}" ]]; then
           _hidden=true
         else
-          _entry="${_entry%%$'\t'*}"$'\t'"$(_sanitize "${_mcp_override_vals[$_oi]}")"
+          _mcp_display=$(_sanitize "${_mcp_override_vals[$_oi]}")
         fi
         break
       fi
     done
-    [[ "$_hidden" == "true" ]] || _mcp_kept+=("$_entry")
+    shopt -u nocasematch
+    [[ "$_hidden" == "true" ]] || _mcp_kept+=("${_entry%%$'\t'*}"$'\t'"$_mcp_display")
   done
   mcp_names=(${_mcp_kept[@]+"${_mcp_kept[@]}"})
 fi

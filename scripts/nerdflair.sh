@@ -19,9 +19,9 @@ set -euo pipefail
 #   nerdflair spinner-verbs enable  # enable nerdflair spinner verbs
 #   nerdflair spinner-verbs disable # disable (restore Claude Code defaults)
 #   nerdflair mcp-alias            # list MCP display overrides
-#   nerdflair mcp-alias Calendar Cal  # show the "Calendar" MCP server as "Cal"
+#   nerdflair mcp-alias Expedia Trips # show the "Expedia" MCP server as "Trips"
 #   nerdflair mcp-hide "Gusto DEMO"   # leave a server out of the MCP list
-#   nerdflair mcp-show Calendar    # remove an alias or hide, restoring the default
+#   nerdflair mcp-show Expedia     # remove an alias or hide, restoring the default
 #   nerdflair info                 # show current settings without changing anything
 #
 # State is persisted in ~/.claude/nerdflair/state.json

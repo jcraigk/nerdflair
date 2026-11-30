@@ -294,12 +294,13 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" spinner-verbs disable
 - **mcp-alias <name> <display>**: show a server under another name
 - **mcp-hide <name>**: leave a server out of the list (and its count)
 - **mcp-show <name>**: remove the alias or hide
-- `<name>` is the name the statusline shows by default (e.g. `Calendar`, `Chrome`, `Gusto DEMO`). Quote names with spaces.
+- `<name>` is the server's configured name or the name the statusline shows, in any case (e.g. `slack`, `Cal`, `Chrome`, `Gusto DEMO`). Quote names with spaces.
+- Well-known servers declared in lowercase show their brand spelling by default (`slack` as Slack, `github` as GitHub), and Google Calendar shows as Cal; an alias overrides that.
 
 ```bash
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" mcp-alias Calendar Cal
+bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" mcp-alias Expedia Trips
 bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" mcp-hide "Gusto DEMO"
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" mcp-show Calendar
+bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" mcp-show Expedia
 ```
 
 ### Uninstall

@@ -840,6 +840,40 @@ test_renderer_mcp_user_overrides() {
   _teardown
 }
 
+# Well-known servers declared in lowercase get their brand spelling, and
+# Calendar shortens to Cal. Names a user cased themselves are left alone.
+test_renderer_mcp_builtin_display_names() {
+  _setup
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  jq -n '{mcpServers:{github:{}, "laravel-boost":{}, gitLab:{}, zeta:{}},
+    claudeAiMcpEverConnected:["claude.ai Google Calendar"]}' > "$FAKE_HOME/.claude.json"
+  local pd="$FAKE_HOME/.claude/plugins"
+  mkdir -p "$pd/cache/m/sl/1"
+  echo '{"mcpServers":{"slack":{"type":"http"}}}' > "$pd/cache/m/sl/1/.mcp.json"
+  jq -n --arg a "$pd/cache/m/sl/1" '{version:2, plugins:{"sl@m":[{installPath:$a}]}}' > "$pd/installed_plugins.json"
+  echo '{"enabledPlugins":{"sl@m":true}}' > "$FAKE_HOME/.claude/settings.json"
+  local output
+  output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
+  assert_contains "brand casing for local servers" "$output" "GitHub, gitLab, Laravel Boost, zeta"
+  assert_contains "brand casing for plugin servers" "$output" "Slack"
+  assert_contains "Calendar shortened" "$output" " Cal"
+  assert_not_contains "Calendar long form gone" "$output" "Calendar"
+  _teardown
+}
+
+# An override can name a server by its configured or its displayed spelling,
+# in any case, so `mcp-alias slack slack` restores the lowercase name.
+test_renderer_mcp_override_matches_configured_name() {
+  _setup
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_aliases": {"github": "gh", "CAL": "Calendar"}}'
+  jq -n '{mcpServers:{github:{}}, claudeAiMcpEverConnected:["claude.ai Google Calendar"]}' > "$FAKE_HOME/.claude.json"
+  local output
+  output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
+  assert_contains "configured name matched" "$output" " gh "
+  assert_contains "displayed name matched case-insensitively" "$output" "Calendar"
+  _teardown
+}
+
 test_renderer_no_state_file_uses_defaults() {
   _setup
   rm -f "$FAKE_HOME/.claude/nerdflair/state.json"
