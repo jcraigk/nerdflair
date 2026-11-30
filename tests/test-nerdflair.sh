@@ -754,7 +754,7 @@ test_renderer_mcp_ordered_by_source() {
     > "$FAKE_HOME/.claude.json"
   local output
   output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
-  local plug=$'\xee\xaa\x85' puzzle=$'\xee\xac\xad' cloud=$'\xef\x92\xac' globe=$'\xf3\xb0\xb3\xbe'
+  local plug=$'\xee\xaa\x85' puzzle=$'\xef\x92\x92' cloud=$'\xef\x92\xac' globe=$'\xf3\xb0\xb3\xbe'
   assert_contains "grouped in source order with a glyph each" "$output" \
     "$plug zeta  $puzzle mid-srv  $cloud Asana  $globe Chrome"
   _teardown
