@@ -14,7 +14,7 @@
 **Goal**: Each source rendered as its own group with its own glyph, groups joined by " · "
 **Success Criteria**: Expanded and truncated variants both grouped; a fully hidden group shows no glyph
 **Tests**: test_renderer_mcp_grouped_by_source, test_renderer_mcp_truncation_keeps_groups
-**Status**: In Progress
+**Status**: Complete
 
 ## Stage 4: Connector staleness
 **Goal**: Connectors from claudeAiMcpEverConnected shown in a way that does not claim they are live

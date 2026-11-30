@@ -721,37 +721,51 @@ _fmt_duration() {
 }
 
 # ── MCP servers segment ─────────────────────────────────────────
+# Servers are shown in groups by source, each with its own glyph, so a
+# connector or built-in is not mistaken for a server this project configured:
+#   plug local · puzzle plugin · cloud claude.ai connector · globe built-in
 mcp_segment=""
 mcp_segment_expanded=""
-if (( mcp_enabled > 0 )); then
-  mcp_icon=$'\xef\x87\xa6'  # U+F1E6
-  mcp_segment="${MCP_COLOR}${mcp_icon} ${mcp_enabled} MCP${RESET}"
-  # Build expanded form with sorted names: "MCP proxy, slack" (list only, no count)
-  # Also build truncated variants: "Slack, Glean, 4 more"
-  if (( ${#mcp_names_sorted[@]} > 0 )); then
-    _mcp_name_list=""
-    for _mn in "${mcp_names_sorted[@]}"; do
-      [[ -n "$_mcp_name_list" ]] && _mcp_name_list+=", "
-      _mcp_name_list+="$_mn"
-    done
-    mcp_segment_expanded="${MCP_COLOR}${mcp_icon} ${_mcp_name_list}${RESET}"
-
-    # Build truncated variants showing first N names + ", X more"
-    _mcp_count=${#mcp_names_sorted[@]}
-    mcp_segments_truncated=()
-    if (( _mcp_count > 1 )); then
-      for (( _i = _mcp_count - 1; _i >= 1; _i-- )); do
-        _partial=""
-        for (( _j = 0; _j < _i; _j++ )); do
-          [[ -n "$_partial" ]] && _partial+=", "
-          _partial+="${mcp_names_sorted[$_j]}"
-        done
-        _remaining=$(( _mcp_count - _i ))
-        _partial+=", ${_remaining} more"
-        mcp_segments_truncated+=("${MCP_COLOR}${mcp_icon} ${_partial}${RESET}")
-      done
+mcp_segments_truncated=()
+MCP_ICON_LOCAL=$'\xef\x87\xa6'      # U+F1E6 plug
+MCP_ICON_PLUGIN=$'\xef\x84\xae'     # U+F12E puzzle piece
+MCP_ICON_CONNECTOR=$'\xef\x83\x82'  # U+F0C2 cloud
+MCP_ICON_BUILTIN=$'\xef\x82\xac'    # U+F0AC globe
+# Sets _mcp_rendered to the first $1 servers, grouped by source, with
+# ", N more" after the last group when servers are left out. A group with no
+# servers shown is omitted along with its glyph. Writes a variable instead of
+# printing so the per-variant loop below forks no subshells.
+_mcp_render_first() {
+  local _shown=$1 _prev="" _k _icon
+  _mcp_rendered=""
+  for (( _k = 0; _k < _shown; _k++ )); do
+    if [[ "${mcp_sources_sorted[$_k]}" != "$_prev" ]]; then
+      _prev="${mcp_sources_sorted[$_k]}"
+      case "$_prev" in
+        "$MCP_SRC_PLUGIN")    _icon="$MCP_ICON_PLUGIN" ;;
+        "$MCP_SRC_CONNECTOR") _icon="$MCP_ICON_CONNECTOR" ;;
+        "$MCP_SRC_BUILTIN")   _icon="$MCP_ICON_BUILTIN" ;;
+        *)                    _icon="$MCP_ICON_LOCAL" ;;
+      esac
+      [[ -n "$_mcp_rendered" ]] && _mcp_rendered+="${RESET}${BULLET}"
+      _mcp_rendered+="${MCP_COLOR}${_icon} "
+    else
+      _mcp_rendered+=", "
     fi
-  fi
+    _mcp_rendered+="${mcp_names_sorted[$_k]}"
+  done
+  (( _shown < mcp_enabled )) && _mcp_rendered+=", $(( mcp_enabled - _shown )) more"
+  _mcp_rendered+="${RESET}"
+}
+if (( mcp_enabled > 0 )); then
+  mcp_segment="${MCP_COLOR}${MCP_ICON_LOCAL} ${mcp_enabled} MCP${RESET}"
+  _mcp_render_first "$mcp_enabled"
+  mcp_segment_expanded="$_mcp_rendered"
+  # Truncated variants, most servers first: "plug zeta · cloud Docs, 4 more"
+  for (( _i = mcp_enabled - 1; _i >= 1; _i-- )); do
+    _mcp_render_first "$_i"
+    mcp_segments_truncated+=("$_mcp_rendered")
+  done
 fi
 
 

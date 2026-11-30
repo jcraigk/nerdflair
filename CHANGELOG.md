@@ -5,6 +5,8 @@
 ### Changed
 - Effort, thinking and fast mode show as words in their own segment after the model (`xhigh~think~fast`), and the output style gets a segment of its own (`explain`, `learn`, `concise`, `proactive`, or a custom style's name)
 - When row 1 is tight these segments condense to icons (thinking "···", fast lightning bolt, style initial in a circle, outlined for custom styles), then hide, before the model name truncates
+- MCP servers are grouped by source, each group with its own glyph (local, plugin, claude.ai connector, built-in), and ordered so local servers are the last to be truncated
+- Connector names drop their "Google " / "Claude " prefix and Claude in Chrome shows as "Chrome"
 
 ### Removed
 - The Cursor / VS Code chimes extension; NerdFlair now targets Claude Code only

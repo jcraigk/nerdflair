@@ -684,7 +684,9 @@ test_renderer_mcp_servers_from_plugins_and_connectors() {
     projects:{($p):{disabledMcpServers:["plugin:corp:sync-b"]}}}' > "$FAKE_HOME/.claude.json"
   local output
   output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
-  assert_contains "plugin, connector and chrome servers listed" "$output" "inst-srv, sync-a, Linear, Chrome"
+  assert_contains "plugin servers listed" "$output" "inst-srv, sync-a"
+  assert_contains "connector listed" "$output" "Linear"
+  assert_contains "chrome listed" "$output" "Chrome"
   assert_not_contains "disabled plugin's server hidden" "$output" "off-srv"
   assert_not_contains "project-disabled plugin server hidden" "$output" "sync-b"
   _teardown
@@ -724,7 +726,25 @@ test_renderer_mcp_ordered_by_source() {
     > "$FAKE_HOME/.claude.json"
   local output
   output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
-  assert_contains "local, plugin, connector, built-in order" "$output" "zeta, mid-srv, Asana, Chrome"
+  local plug=$'\xef\x87\xa6' puzzle=$'\xef\x84\xae' cloud=$'\xef\x83\x82' globe=$'\xef\x82\xac'
+  assert_contains "grouped in source order with a glyph each" "$output" \
+    "$plug zeta · $puzzle mid-srv · $cloud Asana · $globe Chrome"
+  _teardown
+}
+
+# A truncated list keeps the grouping; a source with nothing shown loses its
+# glyph, and the hidden count follows the last group shown.
+test_renderer_mcp_truncation_keeps_groups() {
+  _setup
+  local state='{"mode": "full", "width": "40", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Asana","claude.ai Basecamp","claude.ai Confluence","claude.ai Dropbox"],
+    claudeInChromeDefaultEnabled:true}' > "$FAKE_HOME/.claude.json"
+  local output
+  output=$(_render "$state" "$(_make_input 42 0)" | _strip_ansi)
+  local plug=$'\xef\x87\xa6' cloud=$'\xef\x83\x82' globe=$'\xef\x82\xac'
+  assert_contains "truncated list stays grouped" "$output" "$plug zeta · $cloud Asana, Basecamp"
+  assert_contains "hidden count after last group" "$output" "more"
+  assert_not_contains "fully hidden group has no glyph" "$output" "$globe"
   _teardown
 }
 
