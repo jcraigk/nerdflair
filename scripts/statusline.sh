@@ -777,6 +777,9 @@ _fmt_duration() {
 #   plug local, puzzle plugin, cloud claude.ai connector, globe built-in.
 # Connectors needing re-auth come last as a dimmed cloud group, shown only
 # when the whole list fits; otherwise they are dropped and not counted.
+# When the row is tight every other source stays visible: groups shrink to
+# one name each, then to "icon +N", last source first, before the segment
+# falls back to a plain count.
 mcp_segment=""
 mcp_segment_expanded=""
 mcp_segments_truncated=()
@@ -785,45 +788,91 @@ MCP_ICON_PLUGIN=$'\xef\x84\xae'     # U+F12E puzzle piece
 MCP_ICON_CONNECTOR=$'\xef\x83\x82'  # U+F0C2 cloud
 MCP_ICON_BUILTIN=$'\xef\x82\xac'    # U+F0AC globe
 MCP_GROUP_SEP="  "
-# Sets _mcp_rendered to the first $1 servers, grouped by source, with
-# ", N more" after the last group when working servers are left out. A group
-# with no servers shown is omitted along with its glyph. Writes a variable
-# instead of printing so the per-variant loop below forks no subshells.
-_mcp_render_first() {
-  local _shown=$1 _prev="" _k _icon _color
+# One entry per source group: its rank, first index into mcp_names_sorted,
+# and size. _mcp_group_show holds how many names each group shows: -1 omits
+# the group, 0 shows only "icon +N".
+_mcp_group_src=()
+_mcp_group_start=()
+_mcp_group_size=()
+_mcp_group_show=()
+for (( _k = 0; _k < mcp_enabled; _k++ )); do
+  _g=$(( ${#_mcp_group_src[@]} - 1 ))
+  if (( _g < 0 )) || [[ "${_mcp_group_src[$_g]}" != "${mcp_sources_sorted[$_k]}" ]]; then
+    _mcp_group_src+=("${mcp_sources_sorted[$_k]}")
+    _mcp_group_start+=("$_k")
+    _mcp_group_size+=(1)
+    _mcp_group_show+=(1)
+  else
+    _mcp_group_size[$_g]=$(( ${_mcp_group_size[$_g]} + 1 ))
+    _mcp_group_show[$_g]=${_mcp_group_size[$_g]}
+  fi
+done
+_mcp_groups=${#_mcp_group_src[@]}
+# Sets _mcp_rendered from _mcp_group_show. Writes a variable instead of
+# printing so the per-variant loop below forks no subshells.
+_mcp_render_groups() {
+  local _g _k _shown _hidden _icon _color _start
   _mcp_rendered=""
-  for (( _k = 0; _k < _shown; _k++ )); do
-    if [[ "${mcp_sources_sorted[$_k]}" != "$_prev" ]]; then
-      _prev="${mcp_sources_sorted[$_k]}"
-      _color="$MCP_COLOR"
-      case "$_prev" in
-        "$MCP_SRC_PLUGIN")     _icon="$MCP_ICON_PLUGIN" ;;
-        "$MCP_SRC_CONNECTOR")  _icon="$MCP_ICON_CONNECTOR" ;;
-        "$MCP_SRC_BUILTIN")    _icon="$MCP_ICON_BUILTIN" ;;
-        "$MCP_SRC_NEEDS_AUTH") _icon="$MCP_ICON_CONNECTOR"; _color="$DIM" ;;
-        *)                     _icon="$MCP_ICON_LOCAL" ;;
-      esac
-      [[ -n "$_mcp_rendered" ]] && _mcp_rendered+="${RESET}${MCP_GROUP_SEP}"
-      _mcp_rendered+="${_color}${_icon} "
-    else
-      _mcp_rendered+=", "
+  for (( _g = 0; _g < _mcp_groups; _g++ )); do
+    _shown=${_mcp_group_show[$_g]}
+    (( _shown < 0 )) && continue
+    _color="$MCP_COLOR"
+    case "${_mcp_group_src[$_g]}" in
+      "$MCP_SRC_PLUGIN")     _icon="$MCP_ICON_PLUGIN" ;;
+      "$MCP_SRC_CONNECTOR")  _icon="$MCP_ICON_CONNECTOR" ;;
+      "$MCP_SRC_BUILTIN")    _icon="$MCP_ICON_BUILTIN" ;;
+      "$MCP_SRC_NEEDS_AUTH") _icon="$MCP_ICON_CONNECTOR"; _color="$DIM" ;;
+      *)                     _icon="$MCP_ICON_LOCAL" ;;
+    esac
+    [[ -n "$_mcp_rendered" ]] && _mcp_rendered+="${MCP_GROUP_SEP}"
+    _mcp_rendered+="${_color}${_icon} "
+    _start=${_mcp_group_start[$_g]}
+    for (( _k = 0; _k < _shown; _k++ )); do
+      (( _k > 0 )) && _mcp_rendered+=", "
+      _mcp_rendered+="${mcp_names_sorted[$(( _start + _k ))]}"
+    done
+    _hidden=$(( ${_mcp_group_size[$_g]} - _shown ))
+    if (( _hidden > 0 )); then
+      (( _shown > 0 )) && _mcp_rendered+=" "
+      _mcp_rendered+="+${_hidden}"
     fi
-    _mcp_rendered+="${mcp_names_sorted[$_k]}"
+    _mcp_rendered+="${RESET}"
   done
-  (( _shown < mcp_active )) && _mcp_rendered+=", $(( mcp_active - _shown )) more"
-  _mcp_rendered+="${RESET}"
+}
+_mcp_add_variant() {
+  _mcp_render_groups
+  [[ -n "$_mcp_rendered" ]] && mcp_segments_truncated+=("$_mcp_rendered")
 }
 if (( mcp_enabled > 0 )); then
   (( mcp_active > 0 )) && mcp_segment="${MCP_COLOR}${MCP_ICON_LOCAL} ${mcp_active} MCP${RESET}"
-  _mcp_render_first "$mcp_enabled"
+  _mcp_render_groups
   mcp_segment_expanded="$_mcp_rendered"
-  # Truncated variants, most servers first: "plug zeta  cloud Docs, 4 more".
-  # The first drops only the needs-auth group, when there is one.
-  _i=$mcp_active
-  (( mcp_active == mcp_enabled )) && _i=$(( mcp_enabled - 1 ))
-  for (( ; _i >= 1; _i-- )); do
-    _mcp_render_first "$_i"
-    mcp_segments_truncated+=("$_mcp_rendered")
+  # Truncated variants, most shown first.
+  # 1. Drop the needs-auth group (always the last group when present).
+  _g=$(( _mcp_groups - 1 ))
+  if [[ "${_mcp_group_src[$_g]}" == "$MCP_SRC_NEEDS_AUTH" ]]; then
+    _mcp_group_show[$_g]=-1
+    _mcp_add_variant
+  fi
+  # 2. Shrink groups one name at a time, last source first, down to one name.
+  while :; do
+    _shrunk=false
+    for (( _g = _mcp_groups - 1; _g >= 0; _g-- )); do
+      if (( ${_mcp_group_show[$_g]} > 1 )); then
+        _mcp_group_show[$_g]=$(( ${_mcp_group_show[$_g]} - 1 ))
+        _shrunk=true
+        break
+      fi
+    done
+    [[ "$_shrunk" == "true" ]] || break
+    _mcp_add_variant
+  done
+  # 3. Collapse groups to "icon +N", last source first.
+  for (( _g = _mcp_groups - 1; _g >= 0; _g-- )); do
+    if (( ${_mcp_group_show[$_g]} == 1 )); then
+      _mcp_group_show[$_g]=0
+      _mcp_add_variant
+    fi
   done
 fi
 

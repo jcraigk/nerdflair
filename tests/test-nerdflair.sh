@@ -732,8 +732,8 @@ test_renderer_mcp_ordered_by_source() {
   _teardown
 }
 
-# A truncated list keeps the grouping; a source with nothing shown loses its
-# glyph, and the hidden count follows the last group shown.
+# A truncated list keeps every source visible: groups shrink to one name each
+# (last source first), each with its own "+N" hidden count.
 test_renderer_mcp_truncation_keeps_groups() {
   _setup
   local state='{"mode": "full", "width": "40", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
@@ -742,9 +742,25 @@ test_renderer_mcp_truncation_keeps_groups() {
   local output
   output=$(_render "$state" "$(_make_input 42 0)" | _strip_ansi)
   local plug=$'\xef\x87\xa6' cloud=$'\xef\x83\x82' globe=$'\xef\x82\xac'
-  assert_contains "truncated list stays grouped" "$output" "$plug zeta  $cloud Asana, Basecamp"
-  assert_contains "hidden count after last group" "$output" "more"
-  assert_not_contains "fully hidden group has no glyph" "$output" "$globe"
+  assert_contains "truncated group keeps first name" "$output" "$plug zeta  $cloud Asana"
+  assert_contains "hidden count on the truncated group" "$output" " +"
+  assert_contains "later source still shown" "$output" "$globe Chrome"
+  assert_not_contains "old wording gone" "$output" "more"
+  _teardown
+}
+
+# When even one name per source does not fit, sources collapse to "icon +N",
+# last source first, so every tool type stays on the row.
+test_renderer_mcp_groups_collapse_to_counts() {
+  _setup
+  local state='{"mode": "full", "width": "50", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  jq -n '{mcpServers:{zeta:{}},
+    claudeAiMcpEverConnected:["claude.ai Asana Enterprise Workspace","claude.ai Basecamp Enterprise Workspace"],
+    claudeInChromeDefaultEnabled:true}' > "$FAKE_HOME/.claude.json"
+  local output
+  output=$(_render "$state" "$(_make_input 42 0)" | _strip_ansi)
+  local plug=$'\xef\x87\xa6' cloud=$'\xef\x83\x82' globe=$'\xef\x82\xac'
+  assert_contains "every source shown, long one as a count" "$output" "$plug zeta  $cloud +2  $globe"
   _teardown
 }
 
@@ -776,7 +792,7 @@ test_renderer_mcp_needs_auth_connector_dropped_first() {
   local plug=$'\xef\x87\xa6' cloud=$'\xef\x83\x82'
   assert_contains "working servers kept" "$output" "$plug zeta  $cloud Asana"
   assert_not_contains "needs-auth connector dropped" "$output" "Gusto"
-  assert_not_contains "dropped connector not counted" "$output" "more"
+  assert_not_contains "dropped connector not counted" "$output" "Asana +"
   _teardown
 }
 
@@ -792,7 +808,7 @@ test_renderer_mcp_user_overrides() {
   local plug=$'\xef\x87\xa6' cloud=$'\xef\x83\x82'
   assert_contains "aliases applied and sorted by alias" "$output" "$plug Zed  $cloud Asana, Cal"
   assert_not_contains "hidden server gone" "$output" "Gusto"
-  assert_not_contains "hidden server not counted" "$output" "more"
+  assert_not_contains "hidden server not counted" "$output" "Cal +"
   _teardown
 }
 
