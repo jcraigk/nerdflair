@@ -11,15 +11,16 @@
 **Status**: Complete
 
 ## Stage 3: Group by source with glyphs
-**Goal**: Each source rendered as its own group with its own glyph, groups joined by " · "
+**Goal**: Each source rendered as its own group with its own glyph, groups separated by two spaces
 **Success Criteria**: Expanded and truncated variants both grouped; a fully hidden group shows no glyph
 **Tests**: test_renderer_mcp_grouped_by_source, test_renderer_mcp_truncation_keeps_groups
 **Status**: Complete
 
 ## Stage 4: Connector staleness
-**Goal**: Connectors from claudeAiMcpEverConnected shown in a way that does not claim they are live
-**Status**: Not Started
+**Goal**: Connectors listed in ~/.claude/mcp-needs-auth-cache.json shown dimmed at the end when the list fits, dropped (uncounted) first when it does not
+**Tests**: test_renderer_mcp_needs_auth_connector_dimmed_when_room, test_renderer_mcp_needs_auth_connector_dropped_first
+**Status**: Complete
 
 ## Stage 5: User aliases and hide list
-**Goal**: NerdFlair setting mapping server names to display names, or to null to hide them
-**Status**: Not Started
+**Goal**: `mcp-alias <name> <display>`, `mcp-hide <name>`, `mcp-show <name>` configurator commands stored in state.json
+**Status**: In Progress

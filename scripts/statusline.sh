@@ -116,6 +116,7 @@ MCP_SRC_LOCAL=1
 MCP_SRC_PLUGIN=2
 MCP_SRC_CONNECTOR=3
 MCP_SRC_BUILTIN=4
+MCP_SRC_NEEDS_AUTH=5  # connectors Claude Code has flagged as needing re-auth
 mcp_enabled=0
 mcp_names=()
 _claude_json="$HOME/.claude.json"
@@ -266,11 +267,25 @@ _connector_display_name() {
   esac
   printf '%s' "$_n"
 }
+# Claude Code records connectors waiting on re-authentication in an
+# undocumented cache keyed by the same "claude.ai <name>" string. They rank
+# last so they are the first dropped when space is short.
+_needs_auth_names=()
+while IFS= read -r _name; do
+  [[ -n "$_name" ]] && _needs_auth_names+=("$_name")
+done < <(jq -r 'if type == "object" then keys[] else empty end' "$HOME/.claude/mcp-needs-auth-cache.json" 2>/dev/null)
+_needs_auth() {
+  local _e
+  for _e in ${_needs_auth_names[@]+"${_needs_auth_names[@]}"}; do [[ "$_e" == "$1" ]] && return 0; done
+  return 1
+}
 if [[ -f "$_claude_json" ]]; then
   while IFS= read -r _name; do
     [[ -n "$_name" ]] || continue
     _is_proj_disabled "$_name" && continue
-    mcp_names+=("${MCP_SRC_CONNECTOR}"$'\t'"$(_sanitize "$(_connector_display_name "${_name#claude.ai }")")")
+    _src="$MCP_SRC_CONNECTOR"
+    _needs_auth "$_name" && _src="$MCP_SRC_NEEDS_AUTH"
+    mcp_names+=("${_src}"$'\t'"$(_sanitize "$(_connector_display_name "${_name#claude.ai }")")")
   done < <(jq -r '.claudeAiMcpEverConnected // [] | .[] | strings' "$_claude_json" 2>/dev/null)
   if [[ "$(jq -r '.claudeInChromeDefaultEnabled // false' "$_claude_json" 2>/dev/null)" == "true" ]] \
      && ! _is_proj_disabled "claude-in-chrome"; then
@@ -290,6 +305,11 @@ if (( ${#mcp_names[@]} > 0 )); then
   done < <(printf "%s\n" "${mcp_names[@]}" | sort -t$'\t' -k1,1n -k2,2f | awk -F'\t' '!seen[tolower($2)]++')
 fi
 mcp_enabled=${#mcp_names_sorted[@]}
+# Servers that are usable now; needs-auth connectors sort after all of them.
+mcp_active=0
+for _ms in ${mcp_sources_sorted[@]+"${mcp_sources_sorted[@]}"}; do
+  (( _ms < MCP_SRC_NEEDS_AUTH )) && (( mcp_active++ ))
+done
 
 # ── Colors (4-color palette + brand) ──────────────────────────────────
 # Primary: workspace identity
@@ -723,7 +743,9 @@ _fmt_duration() {
 # ── MCP servers segment ─────────────────────────────────────────
 # Servers are shown in groups by source, each with its own glyph, so a
 # connector or built-in is not mistaken for a server this project configured:
-#   plug local · puzzle plugin · cloud claude.ai connector · globe built-in
+#   plug local, puzzle plugin, cloud claude.ai connector, globe built-in.
+# Connectors needing re-auth come last as a dimmed cloud group, shown only
+# when the whole list fits; otherwise they are dropped and not counted.
 mcp_segment=""
 mcp_segment_expanded=""
 mcp_segments_truncated=()
@@ -731,38 +753,44 @@ MCP_ICON_LOCAL=$'\xef\x87\xa6'      # U+F1E6 plug
 MCP_ICON_PLUGIN=$'\xef\x84\xae'     # U+F12E puzzle piece
 MCP_ICON_CONNECTOR=$'\xef\x83\x82'  # U+F0C2 cloud
 MCP_ICON_BUILTIN=$'\xef\x82\xac'    # U+F0AC globe
+MCP_GROUP_SEP="  "
 # Sets _mcp_rendered to the first $1 servers, grouped by source, with
-# ", N more" after the last group when servers are left out. A group with no
-# servers shown is omitted along with its glyph. Writes a variable instead of
-# printing so the per-variant loop below forks no subshells.
+# ", N more" after the last group when working servers are left out. A group
+# with no servers shown is omitted along with its glyph. Writes a variable
+# instead of printing so the per-variant loop below forks no subshells.
 _mcp_render_first() {
-  local _shown=$1 _prev="" _k _icon
+  local _shown=$1 _prev="" _k _icon _color
   _mcp_rendered=""
   for (( _k = 0; _k < _shown; _k++ )); do
     if [[ "${mcp_sources_sorted[$_k]}" != "$_prev" ]]; then
       _prev="${mcp_sources_sorted[$_k]}"
+      _color="$MCP_COLOR"
       case "$_prev" in
-        "$MCP_SRC_PLUGIN")    _icon="$MCP_ICON_PLUGIN" ;;
-        "$MCP_SRC_CONNECTOR") _icon="$MCP_ICON_CONNECTOR" ;;
-        "$MCP_SRC_BUILTIN")   _icon="$MCP_ICON_BUILTIN" ;;
-        *)                    _icon="$MCP_ICON_LOCAL" ;;
+        "$MCP_SRC_PLUGIN")     _icon="$MCP_ICON_PLUGIN" ;;
+        "$MCP_SRC_CONNECTOR")  _icon="$MCP_ICON_CONNECTOR" ;;
+        "$MCP_SRC_BUILTIN")    _icon="$MCP_ICON_BUILTIN" ;;
+        "$MCP_SRC_NEEDS_AUTH") _icon="$MCP_ICON_CONNECTOR"; _color="$DIM" ;;
+        *)                     _icon="$MCP_ICON_LOCAL" ;;
       esac
-      [[ -n "$_mcp_rendered" ]] && _mcp_rendered+="${RESET}${BULLET}"
-      _mcp_rendered+="${MCP_COLOR}${_icon} "
+      [[ -n "$_mcp_rendered" ]] && _mcp_rendered+="${RESET}${MCP_GROUP_SEP}"
+      _mcp_rendered+="${_color}${_icon} "
     else
       _mcp_rendered+=", "
     fi
     _mcp_rendered+="${mcp_names_sorted[$_k]}"
   done
-  (( _shown < mcp_enabled )) && _mcp_rendered+=", $(( mcp_enabled - _shown )) more"
+  (( _shown < mcp_active )) && _mcp_rendered+=", $(( mcp_active - _shown )) more"
   _mcp_rendered+="${RESET}"
 }
 if (( mcp_enabled > 0 )); then
-  mcp_segment="${MCP_COLOR}${MCP_ICON_LOCAL} ${mcp_enabled} MCP${RESET}"
+  (( mcp_active > 0 )) && mcp_segment="${MCP_COLOR}${MCP_ICON_LOCAL} ${mcp_active} MCP${RESET}"
   _mcp_render_first "$mcp_enabled"
   mcp_segment_expanded="$_mcp_rendered"
-  # Truncated variants, most servers first: "plug zeta · cloud Docs, 4 more"
-  for (( _i = mcp_enabled - 1; _i >= 1; _i-- )); do
+  # Truncated variants, most servers first: "plug zeta  cloud Docs, 4 more".
+  # The first drops only the needs-auth group, when there is one.
+  _i=$mcp_active
+  (( mcp_active == mcp_enabled )) && _i=$(( mcp_enabled - 1 ))
+  for (( ; _i >= 1; _i-- )); do
     _mcp_render_first "$_i"
     mcp_segments_truncated+=("$_mcp_rendered")
   done
@@ -1262,7 +1290,7 @@ _row3_right_len=$(_vis_len "$row3_right")
 # Determine which MCP segment variant to use.
 # Priority: expanded names if they fit, otherwise short count.
 _mcp_to_use=""
-if [[ -n "$mcp_segment" ]]; then
+if (( mcp_enabled > 0 )); then
   _mcp_to_use="$mcp_segment"
 
   _row3_fits() {

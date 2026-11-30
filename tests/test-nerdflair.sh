@@ -728,7 +728,7 @@ test_renderer_mcp_ordered_by_source() {
   output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
   local plug=$'\xef\x87\xa6' puzzle=$'\xef\x84\xae' cloud=$'\xef\x83\x82' globe=$'\xef\x82\xac'
   assert_contains "grouped in source order with a glyph each" "$output" \
-    "$plug zeta · $puzzle mid-srv · $cloud Asana · $globe Chrome"
+    "$plug zeta  $puzzle mid-srv  $cloud Asana  $globe Chrome"
   _teardown
 }
 
@@ -742,9 +742,41 @@ test_renderer_mcp_truncation_keeps_groups() {
   local output
   output=$(_render "$state" "$(_make_input 42 0)" | _strip_ansi)
   local plug=$'\xef\x87\xa6' cloud=$'\xef\x83\x82' globe=$'\xef\x82\xac'
-  assert_contains "truncated list stays grouped" "$output" "$plug zeta · $cloud Asana, Basecamp"
+  assert_contains "truncated list stays grouped" "$output" "$plug zeta  $cloud Asana, Basecamp"
   assert_contains "hidden count after last group" "$output" "more"
   assert_not_contains "fully hidden group has no glyph" "$output" "$globe"
+  _teardown
+}
+
+# Connectors Claude Code has flagged as needing re-auth are shown dimmed at
+# the end when there is room, and dropped first (uncounted) when there is not.
+test_renderer_mcp_needs_auth_connector_dimmed_when_room() {
+  _setup
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Asana","claude.ai Gusto"], claudeInChromeDefaultEnabled:true}' \
+    > "$FAKE_HOME/.claude.json"
+  echo '{"claude.ai Gusto":{"timestamp":1}}' > "$FAKE_HOME/.claude/mcp-needs-auth-cache.json"
+  local raw output
+  raw=$(_render "$state" "$(_make_input 42 5.00)")
+  output=$(printf '%s' "$raw" | _strip_ansi)
+  local cloud=$'\xef\x83\x82' globe=$'\xef\x82\xac'
+  assert_contains "needs-auth connector last, in its own group" "$output" "$cloud Asana  $globe Chrome  $cloud Gusto"
+  assert_contains "needs-auth connector dimmed" "$raw" $'\033[38;2;85;90;100m'"$cloud Gusto"
+  _teardown
+}
+
+test_renderer_mcp_needs_auth_connector_dropped_first() {
+  _setup
+  local state='{"mode": "full", "width": "40", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Asana","claude.ai Gusto Payroll Demo Sandbox Account"]}' \
+    > "$FAKE_HOME/.claude.json"
+  echo '{"claude.ai Gusto Payroll Demo Sandbox Account":{"timestamp":1}}' > "$FAKE_HOME/.claude/mcp-needs-auth-cache.json"
+  local output
+  output=$(_render "$state" "$(_make_input 42 0)" | _strip_ansi)
+  local plug=$'\xef\x87\xa6' cloud=$'\xef\x83\x82'
+  assert_contains "working servers kept" "$output" "$plug zeta  $cloud Asana"
+  assert_not_contains "needs-auth connector dropped" "$output" "Gusto"
+  assert_not_contains "dropped connector not counted" "$output" "more"
   _teardown
 }
 
