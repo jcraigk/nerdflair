@@ -876,6 +876,97 @@ test_renderer_mcp_override_matches_configured_name() {
   _teardown
 }
 
+# Claude Code logs tool-list changes to the session transcript as
+# deferred_tools_delta attachments. Appends one with the given tool names;
+# a name starting with "-" is logged as removed.
+_transcript_delta() {
+  local file="$1" added=() removed=() n
+  shift
+  for n in "$@"; do
+    if [[ "$n" == -* ]]; then removed+=("${n#-}"); else added+=("$n"); fi
+  done
+  # "--" stops jq reading the "-"-prefixed names as options.
+  jq -cn '$ARGS.positional as $all
+    | {type: "attachment", attachment: {type: "deferred_tools_delta",
+        addedNames: [$all[] | select(startswith("+")) | .[1:]],
+        removedNames: [$all[] | select(startswith("-")) | .[1:]]}}' \
+    --args -- ${added[@]+"${added[@]/#/+}"} ${removed[@]+"${removed[@]/#/-}"} >> "$file"
+}
+
+_connector_state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+
+# ~/.claude.json lists every connector ever connected; the transcript says
+# which ones this session actually has, so removed connectors drop out.
+test_renderer_connectors_follow_transcript() {
+  _setup
+  jq -n '{claudeAiMcpEverConnected:["claude.ai Gmail","claude.ai Claude Docs","claude.ai Gusto DEMO","claude.ai Expedia"]}' \
+    > "$FAKE_HOME/.claude.json"
+  local t="$TMPDIR_ROOT/session.jsonl"
+  echo '{"type":"user","message":"hi"}' > "$t"
+  _transcript_delta "$t" mcp__claude_ai_Gmail__search_threads mcp__claude_ai_Gmail__send_message \
+    mcp__claude_ai_Claude_Docs__create mcp__claude_ai_Expedia__search_flights mcp__other__tool
+  _transcript_delta "$t" -mcp__claude_ai_Expedia__search_flights
+  local input output
+  input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
+  output=$(_render "$_connector_state" "$input" | _strip_ansi)
+  assert_contains "live connectors shown" "$output" "Docs, Mail"
+  assert_not_contains "never-live connector hidden" "$output" "Gusto"
+  assert_not_contains "disconnected connector hidden" "$output" "Expedia"
+  _teardown
+}
+
+# A connector whose only tools are the authentication pair needs re-auth.
+test_renderer_connector_with_only_auth_tools_needs_auth() {
+  _setup
+  jq -n '{claudeAiMcpEverConnected:["claude.ai Gmail","claude.ai Google Calendar"]}' > "$FAKE_HOME/.claude.json"
+  local t="$TMPDIR_ROOT/session.jsonl"
+  _transcript_delta "$t" mcp__claude_ai_Gmail__search_threads \
+    mcp__claude_ai_Google_Calendar__authenticate mcp__claude_ai_Google_Calendar__complete_authentication
+  local input raw
+  input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
+  raw=$(_render "$_connector_state" "$input")
+  assert_contains "needs-auth connector dimmed at the end" "$raw" $'\033[38;2;85;90;100m\xef\x92\xac Cal'
+  _teardown
+}
+
+# Without any tool-list deltas (tool search off, or an older transcript) the
+# ever-connected list is used as before.
+test_renderer_connectors_without_transcript_deltas() {
+  _setup
+  jq -n '{claudeAiMcpEverConnected:["claude.ai Gmail","claude.ai Gusto DEMO"]}' > "$FAKE_HOME/.claude.json"
+  local t="$TMPDIR_ROOT/session.jsonl"
+  echo '{"type":"user","message":"hi"}' > "$t"
+  local input output
+  input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
+  output=$(_render "$_connector_state" "$input" | _strip_ansi)
+  assert_contains "falls back to ever-connected" "$output" "Gusto DEMO, Mail"
+  _teardown
+}
+
+# Later renders read only what was appended since the last one, and a
+# half-written last line is left for the next render.
+test_renderer_connectors_read_incrementally() {
+  _setup
+  jq -n '{claudeAiMcpEverConnected:["claude.ai Gmail","claude.ai Expedia"]}' > "$FAKE_HOME/.claude.json"
+  local t="$TMPDIR_ROOT/session.jsonl"
+  _transcript_delta "$t" mcp__claude_ai_Gmail__search_threads
+  local input output err="$TMPDIR_ROOT/err"
+  input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
+  output=$(_render "$_connector_state" "$input" | _strip_ansi)
+  assert_not_contains "Expedia not yet live" "$output" "Expedia"
+  printf '{"type":"attachment","attachment":{"type":"deferred_tools_delta","addedNames":["mcp__claude_ai_Exp' >> "$t"
+  output=$(_render "$_connector_state" "$input" 2>"$err" | _strip_ansi)
+  assert_equals "partial line causes no error" "" "$(cat "$err")"
+  assert_not_contains "partial line not applied" "$output" "Expedia"
+  printf 'edia__search_flights"],"removedNames":[]}}\n' >> "$t"
+  output=$(_render "$_connector_state" "$input" | _strip_ansi)
+  assert_contains "completed line applied" "$output" "Expedia, Mail"
+  _transcript_delta "$t" -mcp__claude_ai_Gmail__search_threads
+  output=$(_render "$_connector_state" "$input" | _strip_ansi)
+  assert_not_contains "later removal applied" "$output" "Mail"
+  _teardown
+}
+
 test_renderer_no_state_file_uses_defaults() {
   _setup
   rm -f "$FAKE_HOME/.claude/nerdflair/state.json"

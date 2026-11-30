@@ -267,6 +267,87 @@ _connector_display_name() {
   esac
   printf '%s' "$_n"
 }
+# Live claude.ai connectors. claudeAiMcpEverConnected never forgets a
+# connector, so a removed one would stay listed. Claude Code logs every change
+# to the session's tool list in the transcript (an undocumented
+# "deferred_tools_delta" attachment), naming connector tools
+# "mcp__claude_ai_<Name>__<tool>". The live tool set is kept in a per-session
+# cache with the byte offset read so far, so each render reads only new lines.
+# If the transcript has no such entries (tool search off, or the format
+# changed), _live_known stays false and the ever-connected list is used as is.
+_live_known=false
+_live_tools=()
+if [[ -n "$transcript" && -f "$transcript" && -n "$session_id" ]]; then
+  mkdir -p "$NF_CACHE_DIR" 2>/dev/null
+  _lc_file="$NF_CACHE_DIR/connectors-${session_id}"
+  _lc_offset=0
+  _lc_seen=0
+  _lc_prev=()
+  if [[ -f "$_lc_file" ]]; then
+    {
+      IFS= read -r _lc_offset
+      IFS= read -r _lc_seen
+      while IFS= read -r _lc_line; do
+        [[ "$_lc_line" =~ ^mcp__claude_ai_[A-Za-z0-9_-]+$ ]] && _lc_prev+=("$_lc_line")
+      done
+    } < "$_lc_file"
+    [[ "$_lc_offset" =~ ^[0-9]+$ ]] || _lc_offset=0
+    [[ "$_lc_seen" == "1" ]] || _lc_seen=0
+  fi
+  _lc_size=$(wc -c < "$transcript" 2>/dev/null | tr -d ' ')
+  [[ "$_lc_size" =~ ^[0-9]+$ ]] || _lc_size=0
+  # A shorter file is a new transcript: start over.
+  if (( _lc_size < _lc_offset )); then
+    _lc_offset=0; _lc_seen=0; _lc_prev=()
+  fi
+  # Stop at the last complete line; a half-written one is read next time.
+  _lc_end=$_lc_size
+  if (( _lc_size > _lc_offset )) && [[ -n "$(tail -c 1 "$transcript")" ]]; then
+    _lc_end=$(( _lc_size - $(tail -n 1 "$transcript" | wc -c | tr -d ' ') ))
+  fi
+  if (( _lc_end > _lc_offset )); then
+    _lc_changes=$(tail -c +$(( _lc_offset + 1 )) "$transcript" | head -c $(( _lc_end - _lc_offset )) \
+      | grep -F '"deferred_tools_delta"' \
+      | jq -r 'select(.type == "attachment" and .attachment.type == "deferred_tools_delta")
+               | "seen",
+                 ((.attachment.addedNames // [])[] | strings | select(startswith("mcp__claude_ai_")) | "+" + .),
+                 ((.attachment.removedNames // [])[] | strings | select(startswith("mcp__claude_ai_")) | "-" + .)' 2>/dev/null)
+    [[ "$_lc_changes" == *seen* ]] && _lc_seen=1
+    _lc_new=()
+    while IFS= read -r _lc_line; do
+      [[ -n "$_lc_line" ]] && _lc_new+=("$_lc_line")
+    done < <({ for _lc_t in ${_lc_prev[@]+"${_lc_prev[@]}"}; do printf '+%s\n' "$_lc_t"; done
+               printf '%s\n' "$_lc_changes"; } \
+             | awk '/^\+/ { s[substr($0, 2)] = 1 } /^-/ { delete s[substr($0, 2)] } END { for (k in s) print k }')
+    _lc_prev=(${_lc_new[@]+"${_lc_new[@]}"})
+    _lc_tmp="${_lc_file}.tmp.$$"
+    { printf '%s\n%s\n' "$_lc_end" "$_lc_seen"
+      for _lc_t in ${_lc_prev[@]+"${_lc_prev[@]}"}; do printf '%s\n' "$_lc_t"; done
+    } > "$_lc_tmp" 2>/dev/null && mv "$_lc_tmp" "$_lc_file" 2>/dev/null
+  fi
+  if [[ "$_lc_seen" == "1" ]]; then
+    _live_known=true
+    _live_tools=(${_lc_prev[@]+"${_lc_prev[@]}"})
+  fi
+fi
+# Connector state from the live tool set: "live", "auth" (only the
+# authenticate tools, so it is waiting on re-authentication) or "gone".
+# Tool names replace characters outside [A-Za-z0-9_-] with "_". Sets
+# _connector_state.
+_live_connector_state() {
+  local _prefix="mcp__claude_ai_${1//[^A-Za-z0-9_-]/_}__" _t _tool _any=false
+  _connector_state="gone"
+  for _t in ${_live_tools[@]+"${_live_tools[@]}"}; do
+    [[ "$_t" == "$_prefix"* ]] || continue
+    _any=true
+    _tool="${_t#"$_prefix"}"
+    if [[ "$_tool" != "authenticate" && "$_tool" != "complete_authentication" ]]; then
+      _connector_state="live"
+      return
+    fi
+  done
+  [[ "$_any" == "true" ]] && _connector_state="auth"
+}
 # Claude Code records connectors waiting on re-authentication in an
 # undocumented cache keyed by the same "claude.ai <name>" string. They rank
 # last so they are the first dropped when space is short.
@@ -284,7 +365,13 @@ if [[ -f "$_claude_json" ]]; then
     [[ -n "$_name" ]] || continue
     _is_proj_disabled "$_name" && continue
     _src="$MCP_SRC_CONNECTOR"
-    _needs_auth "$_name" && _src="$MCP_SRC_NEEDS_AUTH"
+    if [[ "$_live_known" == "true" ]]; then
+      _live_connector_state "${_name#claude.ai }"
+      [[ "$_connector_state" == "gone" ]] && continue
+      [[ "$_connector_state" == "auth" ]] && _src="$MCP_SRC_NEEDS_AUTH"
+    else
+      _needs_auth "$_name" && _src="$MCP_SRC_NEEDS_AUTH"
+    fi
     mcp_names+=("${_src}"$'\t'"$(_sanitize "$(_connector_display_name "${_name#claude.ai }")")")
   done < <(jq -r '.claudeAiMcpEverConnected // [] | .[] | strings' "$_claude_json" 2>/dev/null)
   if [[ "$(jq -r '.claudeInChromeDefaultEnabled // false' "$_claude_json" 2>/dev/null)" == "true" ]] \
