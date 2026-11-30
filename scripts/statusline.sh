@@ -770,7 +770,7 @@ _fmt_duration() {
 # ── MCP servers segment ─────────────────────────────────────────
 # Servers are shown in groups by source, each with its own glyph, so a
 # connector or built-in is not mistaken for a server this project configured:
-#   plug local, extensions plugin, cloud claude.ai connector, browser built-in.
+#   plug local, package plugin, cloud claude.ai connector, cursor built-in.
 # Connectors needing re-auth come last as a dimmed cloud group, shown only
 # when the whole list fits; otherwise they are dropped and not counted.
 # When the row is tight every other source stays visible: groups shrink to
@@ -780,9 +780,9 @@ mcp_segment=""
 mcp_segment_expanded=""
 mcp_segments_truncated=()
 MCP_ICON_LOCAL=$'\xee\xac\xad'      # U+EB2D codicon plug
-MCP_ICON_PLUGIN=$'\xee\xab\xa6'     # U+EAE6 codicon extensions
+MCP_ICON_PLUGIN=$'\xee\xac\xa9'     # U+EB29 codicon package
 MCP_ICON_CONNECTOR=$'\xee\xae\xaa'  # U+EBAA codicon cloud
-MCP_ICON_BUILTIN=$'\xee\xaa\xae'    # U+EAAE codicon browser
+MCP_ICON_BUILTIN=$'\xee\xb1\x9c'    # U+EC5C codicon cursor
 MCP_GROUP_SEP="  "
 # One entry per source group: its rank, first index into mcp_names_sorted,
 # and size. _mcp_group_show holds how many names each group shows: -1 omits

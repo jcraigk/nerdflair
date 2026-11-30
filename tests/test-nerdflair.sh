@@ -738,7 +738,7 @@ test_renderer_mcp_ordered_by_source() {
     > "$FAKE_HOME/.claude.json"
   local output
   output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
-  local plug=$'\xee\xac\xad' puzzle=$'\xee\xab\xa6' cloud=$'\xee\xae\xaa' globe=$'\xee\xaa\xae'
+  local plug=$'\xee\xac\xad' puzzle=$'\xee\xac\xa9' cloud=$'\xee\xae\xaa' globe=$'\xee\xb1\x9c'
   assert_contains "grouped in source order with a glyph each" "$output" \
     "$plug zeta  $puzzle mid-srv  $cloud Asana  $globe Chrome"
   _teardown
@@ -753,7 +753,7 @@ test_renderer_mcp_truncation_keeps_groups() {
     claudeInChromeDefaultEnabled:true}' > "$FAKE_HOME/.claude.json"
   local output
   output=$(_render "$state" "$(_make_input 42 0)" | _strip_ansi)
-  local plug=$'\xee\xac\xad' cloud=$'\xee\xae\xaa' globe=$'\xee\xaa\xae'
+  local plug=$'\xee\xac\xad' cloud=$'\xee\xae\xaa' globe=$'\xee\xb1\x9c'
   assert_contains "truncated group keeps first name" "$output" "$plug zeta  $cloud Asana"
   assert_contains "hidden count on the truncated group" "$output" " +"
   assert_contains "later source still shown" "$output" "$globe Chrome"
@@ -771,7 +771,7 @@ test_renderer_mcp_groups_collapse_to_counts() {
     claudeInChromeDefaultEnabled:true}' > "$FAKE_HOME/.claude.json"
   local output
   output=$(_render "$state" "$(_make_input 42 0)" | _strip_ansi)
-  local plug=$'\xee\xac\xad' cloud=$'\xee\xae\xaa' globe=$'\xee\xaa\xae'
+  local plug=$'\xee\xac\xad' cloud=$'\xee\xae\xaa' globe=$'\xee\xb1\x9c'
   assert_contains "every source shown, long one as a count" "$output" "$plug zeta  $cloud +2  $globe"
   _teardown
 }
@@ -787,7 +787,7 @@ test_renderer_mcp_needs_auth_connector_dimmed_when_room() {
   local raw output
   raw=$(_render "$state" "$(_make_input 42 5.00)")
   output=$(printf '%s' "$raw" | _strip_ansi)
-  local cloud=$'\xee\xae\xaa' globe=$'\xee\xaa\xae'
+  local cloud=$'\xee\xae\xaa' globe=$'\xee\xb1\x9c'
   assert_contains "needs-auth connector last, in its own group" "$output" "$cloud Asana  $globe Chrome  $cloud Gusto"
   assert_contains "needs-auth connector dimmed" "$raw" $'\033[38;2;85;90;100m'"$cloud Gusto"
   _teardown
