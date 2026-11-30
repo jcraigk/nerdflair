@@ -347,10 +347,8 @@ done
 BLUE="\033[38;2;95;179;255m"
 MAGENTA="\033[38;2;198;120;221m"
 CYAN="\033[38;2;86;182;194m"
-# Model-state modes segment (effort, thinking, fast)
+# Output style segment (effort, thinking and fast share the model's color)
 STATE_COLOR="\033[38;2;72;200;170m"
-# Output style segment: a softer sibling of STATE_COLOR
-STYLE_COLOR="\033[38;2;140;200;180m"
 # Muted: secondary info (timing, chime)
 MAUVE="\033[38;2;145;130;155m"
 # MCP tool list
@@ -376,7 +374,6 @@ if [[ "$_SL_COLOR_MODE" == "mono" ]]; then
   MAGENTA="\033[38;2;170;170;170m"
   CYAN="\033[38;2;180;180;180m"
   STATE_COLOR="\033[38;2;150;150;150m"
-  STYLE_COLOR="\033[38;2;150;150;150m"
   MAUVE="\033[38;2;140;140;140m"
   MCP_COLOR="\033[38;2;170;170;170m"
   MUSTARD="\033[38;2;185;185;185m"
@@ -390,7 +387,6 @@ elif [[ "$_SL_COLOR_MODE" == "muted" ]]; then
   MAGENTA="\033[38;2;170;145;185m"
   CYAN="\033[38;2;130;165;170m"
   STATE_COLOR="\033[38;2;95;175;150m"
-  STYLE_COLOR="\033[38;2;140;175;162m"
   MAUVE="\033[38;2;140;135;150m"
   MCP_COLOR="\033[38;2;170;138;142m"
   MUSTARD="\033[38;2;185;170;115m"
@@ -1044,9 +1040,12 @@ _alpha_circle_glyph() {
 model_text="$model"
 
 # ── Model-state segments: modes (effort/thinking/fast) and output style ──
-# Both trail the model as their own bullet-separated segments, and each has
-# three forms: words, icons, or hidden, with the mode words joined by
-# tildes ("xhigh~think~fast") and the mode icons by spaces. When row 1 is tight they condense
+# Modes describe how the model is configured, so they follow the model name
+# after a single space, in the model's color. The output style is a system
+# prompt choice independent of the model, so it is its own bullet-separated
+# segment. Each has three forms: words, icons, or hidden, with the mode words
+# joined by tildes ("xhigh~think~fast") and the mode icons by spaces. When
+# row 1 is tight they condense
 # in this order, before the model name truncates:
 #   1. style words -> style icon
 #   2. modes words -> modes icons
@@ -1096,15 +1095,16 @@ chrome=7
 text_budget=$(( left_budget - chrome ))
 (( text_budget < 10 )) && text_budget=10
 
-# Width of a trailing segment: its text plus the leading BULLET (3 cols), or 0
-# when the text is empty. Sets the variable named by $1 (no subshell).
+# Width of a trailing segment: its text plus its leading separator ($3 cols,
+# default 3 for a BULLET), or 0 when the text is empty. Sets the variable
+# named by $1 (no subshell).
 _seg_width() {
   local n=${#2}
-  (( n > 0 )) && n=$(( n + 3 ))
+  (( n > 0 )) && n=$(( n + ${3:-3} ))
   printf -v "$1" '%d' "$n"
 }
-_seg_width modes_words_w "$modes_words"
-_seg_width modes_icons_w "$modes_icons"
+_seg_width modes_words_w "$modes_words" 1
+_seg_width modes_icons_w "$modes_icons" 1
 _seg_width style_words_w "$style_words"
 _seg_width style_icon_w "$style_icon"
 
@@ -1255,14 +1255,12 @@ elif [[ -n "$folder_name" ]]; then
   fi
 fi
 
-# Assemble model segment: icon + name, then the modes and style segments,
-# each behind its own BULLET. Modes use STATE_COLOR (live per-turn state);
-# the style uses STYLE_COLOR, a softer shade of it, since it's a standing preference.
+# Assemble model segment: icon + name + modes in the model's color, then the
+# output style behind a BULLET in STATE_COLOR.
 model_segment=""
 if [[ -n "$model_text" ]]; then
-  model_segment="${CYAN}${model_icon} ${model_text}${RESET}"
-  [[ -n "$modes_text" ]] && model_segment+="${BULLET}${STATE_COLOR}${modes_text}${RESET}"
-  [[ -n "$style_text" ]] && model_segment+="${BULLET}${STYLE_COLOR}${style_text}${RESET}"
+  model_segment="${CYAN}${model_icon} ${model_text}${modes_text:+ ${modes_text}}${RESET}"
+  [[ -n "$style_text" ]] && model_segment+="${BULLET}${STATE_COLOR}${style_text}${RESET}"
 fi
 
 # Build row 1 left

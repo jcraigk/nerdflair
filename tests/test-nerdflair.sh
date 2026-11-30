@@ -278,9 +278,10 @@ test_renderer_shows_model_name() {
   _teardown
 }
 
-# Modes (effort+thinking, fast) render as tilde-joined words and the output
-# style as a word, each in its own bullet-separated segment. Built-in styles get short names; custom styles
-# show their lowercased name, capped at 10 columns.
+# Modes (effort+thinking, fast) render as tilde-joined words right after the
+# model name, in the model's color; the output style follows as its own
+# bullet-separated segment in the modes color. Built-in styles get short
+# names; custom styles show their lowercased name, capped at 10 columns.
 test_renderer_model_state_words() {
   _setup
   local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
@@ -291,17 +292,28 @@ test_renderer_model_state_words() {
     style="${pair%%|*}" expected="${pair#*|}"
     input=$(jq --arg s "$style" '.output_style.name = $s | .effort.level = "xhigh" | .thinking.enabled = true | .fast_mode = true' <<< "$base")
     output=$(_render "$state" "$input" | _strip_ansi | head -1)
-    assert_contains "modes and style words for $style" "$output" "Opus 4.6 · xhigh~think~fast · $expected"
+    assert_contains "modes and style words for $style" "$output" "Opus 4.6 xhigh~think~fast · $expected"
   done
   # "@" separates filter from expected text, since jq filters contain "|".
-  for pair in '.effort.level = "high"@· high' '.thinking.enabled = true@· think' \
-              '.fast_mode = true@· fast' '.thinking.enabled = true | .fast_mode = true@· think~fast'; do
+  for pair in '.effort.level = "high"@high' '.thinking.enabled = true@think' \
+              '.fast_mode = true@fast' '.thinking.enabled = true | .fast_mode = true@think~fast'; do
     input=$(jq "${pair%%@*}" <<< "$base")
     output=$(_render "$state" "$input" | _strip_ansi | head -1)
     assert_contains "modes words for ${pair%%@*}" "$output" "Opus 4.6 ${pair#*@}"
   done
   output=$(_render "$state" "$base" | _strip_ansi | head -1)
   assert_not_contains "no trailing bullet without modes or style" "$output" "Opus 4.6 ·"
+  _teardown
+}
+
+test_renderer_model_state_colors() {
+  _setup
+  local state='{"mode": "full", "width": "auto", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local input raw
+  input=$(jq '.output_style.name = "concise" | .effort.level = "high" | .thinking.enabled = true' <<< "$(_make_input 42 5.00)")
+  raw=$(_render "$state" "$input" | head -1)
+  assert_contains "modes share the model's color run" "$raw" "Opus 4.6 high~think"
+  assert_contains "style uses the modes color" "$raw" $'\033[38;2;72;200;170mconcise'
   _teardown
 }
 
