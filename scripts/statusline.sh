@@ -1056,7 +1056,15 @@ _think_icon=$'\xf3\xb0\x9f\x83'  # U+F07C3 nf-md-dots_horizontal_circle (thinkin
 _fast_icon=$'\xf3\xb0\xa0\xa0'   # U+F0820 nf-md-lightning_bolt_circle (fast)
 modes_words="$effort_level"      # e.g. "xhigh~think~fast"
 modes_icons="$effort_level"      # e.g. "xhigh <think-icon> <fast-icon>"
-if [[ "$thinking_enabled" == "true" ]]; then
+# Opus 5.5 and the Fable and Mythos models cannot turn thinking off, so
+# "think" would always show and say nothing; it is left out for them.
+_thinking_always_on=false
+shopt -s nocasematch
+if [[ "$model" == "Opus 5.5" || "$model" == Fable* || "$raw_model" == *mythos* ]]; then
+  _thinking_always_on=true
+fi
+shopt -u nocasematch
+if [[ "$thinking_enabled" == "true" && "$_thinking_always_on" == "false" ]]; then
   modes_words+="${modes_words:+~}think"
   modes_icons+="${modes_icons:+ }${_think_icon}"
 fi

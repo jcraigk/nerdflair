@@ -306,6 +306,22 @@ test_renderer_model_state_words() {
   _teardown
 }
 
+# Opus 5.5, Fable and Mythos models always think, so "think" says nothing
+# there and is left out; effort and fast still show.
+test_renderer_think_hidden_when_always_on() {
+  _setup
+  local state='{"mode": "full", "width": "auto", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local id output
+  for id in claude-opus-5-5 us.anthropic.claude-opus-5-5-v1 claude-fable-5-2 claude-mythos-5-2; do
+    output=$(_render "$state" "$(jq '.effort.level = "high" | .thinking.enabled = true | .fast_mode = true' <<< "$(_make_input 42 5.00 "$id")")" | _strip_ansi | head -1)
+    assert_contains "effort and fast kept for $id" "$output" "high~fast"
+    assert_not_contains "think hidden for $id" "$output" "think"
+  done
+  output=$(_render "$state" "$(jq '.effort.level = "high" | .thinking.enabled = true' <<< "$(_make_input 42 5.00 claude-sonnet-5-5)")" | _strip_ansi | head -1)
+  assert_contains "think kept where it can be turned off" "$output" "Sonnet 5.5 high~think"
+  _teardown
+}
+
 test_renderer_model_state_colors() {
   _setup
   local state='{"mode": "full", "width": "auto", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
