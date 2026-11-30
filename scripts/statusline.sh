@@ -399,7 +399,9 @@ _mcp_builtin_display() {
     laravel-boost) _mcp_display="Laravel Boost" ;;
     linear)        _mcp_display="Linear" ;;
     notion)        _mcp_display="Notion" ;;
+    onelayer)      _mcp_display="OneLayer" ;;
     playwright)    _mcp_display="Playwright" ;;
+    runlayer)      _mcp_display="Runlayer" ;;
     sentry)        _mcp_display="Sentry" ;;
     serena)        _mcp_display="Serena" ;;
     slack)         _mcp_display="Slack" ;;
@@ -410,6 +412,7 @@ _mcp_builtin_display() {
     vercel)        _mcp_display="Vercel" ;;
     Calendar)      _mcp_display="Cal" ;;
     Gmail)         _mcp_display="Mail" ;;  # like Cal, Drive, Docs: no vendor mark
+    claude_security) _mcp_display="Security" ;;  # like Docs: no "Claude" prefix
     *)             _mcp_display="$1" ;;
   esac
 }

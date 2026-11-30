@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 1.2.1 — 2026-11-30
+
+### Changed
+- `onelayer` and `runlayer` show as "OneLayer" and "Runlayer", and the `claude_security` connector as "Security"
+
 ## 1.2.0 — 2026-11-30
 
 ### Added
