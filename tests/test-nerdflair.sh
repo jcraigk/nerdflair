@@ -816,7 +816,8 @@ test_renderer_mcp_groups_collapse_to_counts() {
 }
 
 # Connectors Claude Code has flagged as needing re-auth are shown dimmed at
-# the end when there is room, and dropped first (uncounted) when there is not.
+# the end of the connector group when there is room, and dropped first
+# (uncounted) when there is not.
 test_renderer_mcp_needs_auth_connector_dimmed_when_room() {
   _setup
   local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
@@ -827,8 +828,9 @@ test_renderer_mcp_needs_auth_connector_dimmed_when_room() {
   raw=$(_render "$state" "$(_make_input 42 5.00)")
   output=$(printf '%s' "$raw" | _strip_ansi)
   local cloud=$'\xef\x92\xac' globe=$'\xf3\xb0\xb3\xbe'
-  assert_contains "needs-auth connector last, in its own group" "$output" "$cloud Asana  $globe Chrome  $cloud Gusto"
-  assert_contains "needs-auth connector dimmed" "$raw" $'\033[38;2;85;90;100m'"$cloud Gusto"
+  assert_contains "needs-auth connector last in the connector group" "$output" "$cloud Asana, Gusto  $globe Chrome"
+  assert_contains "needs-auth connector name dimmed" "$raw" $', \033[38;2;85;90;100mGusto'
+  assert_not_contains "no separate needs-auth group" "$output" "Chrome  $cloud"
   _teardown
 }
 
@@ -948,7 +950,20 @@ test_renderer_connector_with_only_auth_tools_needs_auth() {
   local input raw
   input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
   raw=$(_render "$_connector_state" "$input")
-  assert_contains "needs-auth connector dimmed at the end" "$raw" $'\033[38;2;85;90;100m\xef\x92\xac Cal'
+  assert_contains "needs-auth connector dimmed at the end of its group" "$raw" $'Mail, \033[38;2;85;90;100mCal'
+  _teardown
+}
+
+# When every connector needs re-auth, the whole group, icon included, is dim.
+test_renderer_connector_group_all_needs_auth_dimmed() {
+  _setup
+  jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Google Calendar"]}' > "$FAKE_HOME/.claude.json"
+  local t="$TMPDIR_ROOT/session.jsonl"
+  _transcript_delta "$t" mcp__claude_ai_Google_Calendar__authenticate mcp__claude_ai_Google_Calendar__complete_authentication
+  local input raw
+  input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
+  raw=$(_render "$_connector_state" "$input")
+  assert_contains "icon and name dimmed" "$raw" $'\033[38;2;85;90;100m\xef\x92\xac Cal'
   _teardown
 }
 
