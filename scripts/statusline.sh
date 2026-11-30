@@ -779,7 +779,7 @@ _fmt_duration() {
 mcp_segment=""
 mcp_segment_expanded=""
 mcp_segments_truncated=()
-MCP_ICON_LOCAL=$'\xf3\xb1\x90\xa5'      # U+F1425 md power plug outline
+MCP_ICON_LOCAL=$'\xef\x92\x92'         # U+F492 octicon plug
 MCP_ICON_PLUGIN=$'\xee\xaf\x92'         # U+EBD2 codicon layers
 MCP_ICON_CONNECTOR=$'\xef\x92\xac'      # U+F4AC octicon cloud
 MCP_ICON_BUILTIN=$'\xf3\xb0\xb3\xbe'    # U+F0CFE md cursor click outline

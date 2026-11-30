@@ -754,7 +754,7 @@ test_renderer_mcp_ordered_by_source() {
     > "$FAKE_HOME/.claude.json"
   local output
   output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
-  local plug=$'\xf3\xb1\x90\xa5' puzzle=$'\xee\xaf\x92' cloud=$'\xef\x92\xac' globe=$'\xf3\xb0\xb3\xbe'
+  local plug=$'\xef\x92\x92' puzzle=$'\xee\xaf\x92' cloud=$'\xef\x92\xac' globe=$'\xf3\xb0\xb3\xbe'
   assert_contains "grouped in source order with a glyph each" "$output" \
     "$plug zeta  $puzzle mid-srv  $cloud Asana  $globe Chrome"
   _teardown
@@ -769,7 +769,7 @@ test_renderer_mcp_truncation_keeps_groups() {
     claudeInChromeDefaultEnabled:true}' > "$FAKE_HOME/.claude.json"
   local output
   output=$(_render "$state" "$(_make_input 42 0)" | _strip_ansi)
-  local plug=$'\xf3\xb1\x90\xa5' cloud=$'\xef\x92\xac' globe=$'\xf3\xb0\xb3\xbe'
+  local plug=$'\xef\x92\x92' cloud=$'\xef\x92\xac' globe=$'\xf3\xb0\xb3\xbe'
   assert_contains "truncated group keeps first name" "$output" "$plug zeta  $cloud Asana"
   assert_contains "hidden count on the truncated group" "$output" " +"
   assert_contains "later source still shown" "$output" "$globe Chrome"
@@ -787,7 +787,7 @@ test_renderer_mcp_groups_collapse_to_counts() {
     claudeInChromeDefaultEnabled:true}' > "$FAKE_HOME/.claude.json"
   local output
   output=$(_render "$state" "$(_make_input 42 0)" | _strip_ansi)
-  local plug=$'\xf3\xb1\x90\xa5' cloud=$'\xef\x92\xac' globe=$'\xf3\xb0\xb3\xbe'
+  local plug=$'\xef\x92\x92' cloud=$'\xef\x92\xac' globe=$'\xf3\xb0\xb3\xbe'
   assert_contains "every source shown, long one as a count" "$output" "$plug zeta  $cloud +2  $globe"
   _teardown
 }
@@ -817,7 +817,7 @@ test_renderer_mcp_needs_auth_connector_dropped_first() {
   echo '{"claude.ai Gusto Payroll Demo Sandbox Account":{"timestamp":1}}' > "$FAKE_HOME/.claude/mcp-needs-auth-cache.json"
   local output
   output=$(_render "$state" "$(_make_input 42 0)" | _strip_ansi)
-  local plug=$'\xf3\xb1\x90\xa5' cloud=$'\xef\x92\xac'
+  local plug=$'\xef\x92\x92' cloud=$'\xef\x92\xac'
   assert_contains "working servers kept" "$output" "$plug zeta  $cloud Asana"
   assert_not_contains "needs-auth connector dropped" "$output" "Gusto"
   assert_not_contains "dropped connector not counted" "$output" "Asana +"
@@ -833,7 +833,7 @@ test_renderer_mcp_user_overrides() {
     > "$FAKE_HOME/.claude.json"
   local output
   output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
-  local plug=$'\xf3\xb1\x90\xa5' cloud=$'\xef\x92\xac'
+  local plug=$'\xef\x92\x92' cloud=$'\xef\x92\xac'
   assert_contains "aliases applied and sorted by alias" "$output" "$plug Zed  $cloud Asana, Cal"
   assert_not_contains "hidden server gone" "$output" "Gusto"
   assert_not_contains "hidden server not counted" "$output" "Cal +"
