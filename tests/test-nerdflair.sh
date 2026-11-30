@@ -536,6 +536,29 @@ test_renderer_mcp_name_star_is_not_glob_expanded() {
   _teardown
 }
 
+# The chime segment shows a percentage only when the volume differs from the
+# default, so a fresh install does not carry a permanent "60%".
+test_renderer_chime_volume_shown_only_when_not_default() {
+  _setup
+  local base='{"mode": "full", "width": "auto", "terminal_bell": "on", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "chime_recent_styles": ["Marimba"]'
+  local output
+  output=$(_render "$base, \"chime_volume\": \"0.6\"}" "$(_make_input 42 0)" | _strip_ansi)
+  assert_contains "label shown at default volume" "$output" "Marimba"
+  assert_not_contains "no percentage at default volume" "$output" "Marimba 60%"
+  output=$(_render "$base, \"chime_volume\": \"1\"}" "$(_make_input 42 0)" | _strip_ansi)
+  assert_contains "percentage shown away from default" "$output" "Marimba 100%"
+  _teardown
+}
+
+test_config_chimes_toggle_unmutes_to_default() {
+  _setup
+  _configure layout full >/dev/null 2>&1
+  _configure chime-volume 0 >/dev/null 2>&1
+  _configure chimes >/dev/null 2>&1
+  assert_equals "unmute restores the default volume" "$(_state_field "chime_volume")" "0.6"
+  _teardown
+}
+
 test_renderer_non_numeric_chime_volume_does_not_error() {
   _setup
   local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1)", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
@@ -1007,6 +1030,7 @@ test_config_install_on_fresh_home_writes_defaults() {
   _configure install >/dev/null 2>&1 || true
   assert_equals "install default mode" "$(_state_field "mode")" "full"
   assert_equals "install default chime events" "$(_state_field "chime_events")" "Notification,PermissionRequest,PreCompact,SessionEnd,SessionStart,Stop"
+  assert_equals "install default chime volume is 60%" "$(_state_field "chime_volume")" "0.6"
   assert_not_contains "dead flair field no longer written" "$(cat "$FAKE_HOME/.claude/nerdflair/state.json")" "flair"
   _teardown
 }

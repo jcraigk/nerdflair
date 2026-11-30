@@ -114,10 +114,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     chimes)
       # Legacy: treat as alias for chime-volume toggle (not documented)
-      # If chimes are muted, set to 100%; otherwise mute
+      # If chimes are muted, restore the default volume; otherwise mute
       _cur_muted=$(awk -v v="$current_chime_volume" 'BEGIN {print (v+0 <= 0) ? 1 : 0}')
       if [[ "$_cur_muted" == "1" ]]; then
-        set_volume="1"
+        set_volume="$NF_DEFAULT_CHIME_VOLUME"
       else
         set_volume="0"
       fi

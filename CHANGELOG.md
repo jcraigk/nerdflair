@@ -6,6 +6,7 @@
 - `mcp-alias`, `mcp-hide` and `mcp-show` commands rename or hide servers in the MCP list, keyed by the name it shows by default
 
 ### Changed
+- Default chime volume lowered from 100% to 60%; the statusline shows a percentage only when it differs from the default, and unmuting restores the default. Existing settings keep their saved volume
 - Effort, thinking and fast mode show as words right after the model name, in its color (`Opus 4.8 xhigh~think~fast`); `think` is left out on models that always think (Opus 5.5, Fable, Mythos). The output style gets a segment of its own (`explain`, `learn`, `concise`, `proactive`, or a custom style's name)
 - When row 1 is tight these segments condense to icons (thinking "···", fast lightning bolt, style initial in a circle, outlined for custom styles), then hide, before the model name truncates
 - MCP servers are grouped by source, each group with its own glyph (local, plugin, claude.ai connector, built-in). When the row is tight each group keeps at least one name and shows its own hidden count (`Calendar, Docs +4`), so every source stays visible

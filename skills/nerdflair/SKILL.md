@@ -246,10 +246,10 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" info
   - The bell events are not user-configurable (use **chime-events** to control which events play audio)
 
 ### Chimes
-- **chime-volume**: sets the chime playback volume (0-100, default 100)
+- **chime-volume**: sets the chime playback volume (0-100, default 60)
   - **0** = muted (no audio plays)
   - Affects all sessions (plugin-wide setting)
-  - Shown in the statusline next to chime style when not 100%
+  - Shown in the statusline next to chime style when not the default 60%
 - **chime-style**: cycles through audio styles (run `ls "$CLAUDE_PLUGIN_ROOT/assets/audio/"` to discover available styles; "random" is always an option)
   - "random" picks a style per session (locked to session_id, persists across context clears)
   - Each style has per-event sounds (Notification, PermissionRequest, Stop, etc.)

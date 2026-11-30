@@ -1472,9 +1472,11 @@ if [[ -n "$_chime_label" ]]; then
     _show_label=true
   fi
   _vol_icon=$'\xef\x80\xa8'  # U+F028  volume icon
-  _vol_pct=$(awk -v v="${_SL_CHIME_VOLUME:-1}" 'BEGIN {printf "%g", v * 100}')
+  _vol_pct=$(awk -v v="${_SL_CHIME_VOLUME:-$NF_DEFAULT_CHIME_VOLUME}" 'BEGIN {printf "%g", v * 100}')
+  _vol_default_pct=$(awk -v v="$NF_DEFAULT_CHIME_VOLUME" 'BEGIN {printf "%g", v * 100}')
   if [[ "$_show_label" == "true" ]]; then
-    if [[ "$_vol_pct" != "100" ]]; then
+    # A percentage only when it differs from the default.
+    if [[ "$_vol_pct" != "$_vol_default_pct" ]]; then
       _chime_segment="${MAUVE}${_vol_icon}  ${_chime_label} ${_vol_pct}%${RESET}"
     else
       _chime_segment="${MAUVE}${_vol_icon}  ${_chime_label}${RESET}"
