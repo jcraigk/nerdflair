@@ -888,6 +888,17 @@ test_renderer_mcp_builtin_display_names() {
   _teardown
 }
 
+test_renderer_mcp_builtin_display_names_security_tools() {
+  _setup
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  jq -n '{mcpServers:{onelayer:{}, runlayer:{}}, claudeAiMcpEverConnected:["claude.ai claude_security"]}' > "$FAKE_HOME/.claude.json"
+  local output
+  output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
+  assert_contains "OneLayer and Runlayer spelled out" "$output" "OneLayer, Runlayer"
+  assert_contains "claude_security shown as Security" "$output" $'\xef\x92\xac Security'
+  _teardown
+}
+
 # An override can name a server by its configured or its displayed spelling,
 # in any case, so `mcp-alias slack slack` restores the lowercase name.
 test_renderer_mcp_override_matches_configured_name() {
