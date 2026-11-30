@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 — 2026-11-30
 
 ### Added
 - `mcp-alias`, `mcp-hide` and `mcp-show` commands rename or hide servers in the MCP list, keyed by the name it shows by default
@@ -13,9 +13,6 @@
 - claude.ai connectors come from the session transcript's tool list when available, so connectors removed from claude.ai or disconnected mid-session drop out (the `~/.claude.json` list never forgets one)
 - claude.ai connectors waiting on re-authentication are shown dimmed at the end of the connector group, and dropped first (not counted) when the row is tight
 - Connector names drop their "Google " / "Claude " prefix (Google Calendar shows as "Cal", Gmail as "Mail"), Claude in Chrome shows as "Chrome", and well-known servers declared in lowercase get their brand spelling (`slack` as "Slack", `github` as "GitHub")
-
-### Removed
-- The Cursor / VS Code chimes extension; NerdFlair now targets Claude Code only
 
 ### Fixed
 - Numbers over 999 (lines added/removed, cost, dirty files) now show thousands separators regardless of locale
@@ -30,6 +27,7 @@
 - Linux TTY detection, `chime-volume 08`, and non-English locales no longer misbehave
 
 ### Removed
+- The Cursor / VS Code chimes extension; NerdFlair now targets Claude Code only
 - Clickable OSC 8 hyperlinks (removed earlier; the changelog still listed them)
 - Dead code: `flair` state field, wind gradient, unused colors and helpers
 
