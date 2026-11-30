@@ -81,7 +81,7 @@ Installing only puts the font files on disk; your terminal won't use it until yo
 | **Ghostty** | Add `font-family = JetBrainsMono Nerd Font` to `~/.config/ghostty/config` |
 | **VS Code terminal** | In Settings, search "terminal font" and set Terminal: Integrated: Font Family to `JetBrainsMono Nerd Font` |
 
-**Icons look large in some terminals.** Ghostty fits each icon into one cell. VS Code's terminal and other terminals built on xterm.js draw icons at the font's own size instead, and in `JetBrainsMono Nerd Font` most icons are wider than one cell, so they spill toward the text after them. If you prefer smaller icons there, use the Mono variant, `JetBrainsMono Nerd Font Mono`, which scales every icon to exactly one cell. The Homebrew cask above installs both.
+**Prefer smaller icons?** In `JetBrainsMono Nerd Font` most icons are wider than one cell and extend into the space after them, which is the look shown above. For compact icons, use the Mono variant, `JetBrainsMono Nerd Font Mono`, which scales every icon to exactly one cell. The Homebrew cask above installs both.
 
 </details>
 

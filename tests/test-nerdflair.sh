@@ -20,8 +20,6 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PLUGIN_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 RENDERER="$PLUGIN_ROOT/scripts/statusline.sh"
-# The MCP list separates each group icon from its names with a no-break space.
-_NBSP=$'\xc2\xa0'
 CONFIGURATOR="$PLUGIN_ROOT/scripts/nerdflair.sh"
 BELL="$PLUGIN_ROOT/hooks/bell.sh"
 
@@ -781,7 +779,7 @@ test_renderer_mcp_ordered_by_source() {
   output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
   local plug=$'\xee\xaa\x85' puzzle=$'\xef\x92\x92' cloud=$'\xef\x92\xac' globe=$'\xf3\xb0\xb3\xbe'
   assert_contains "grouped in source order with a glyph each" "$output" \
-    "$plug${_NBSP}zeta  $puzzle${_NBSP}mid-srv  $cloud${_NBSP}Asana  $globe${_NBSP}Chrome"
+    "$plug zeta  $puzzle mid-srv  $cloud Asana  $globe Chrome"
   _teardown
 }
 
@@ -795,9 +793,9 @@ test_renderer_mcp_truncation_keeps_groups() {
   local output
   output=$(_render "$state" "$(_make_input 42 0)" | _strip_ansi)
   local plug=$'\xee\xaa\x85' cloud=$'\xef\x92\xac' globe=$'\xf3\xb0\xb3\xbe'
-  assert_contains "truncated group keeps first name" "$output" "$plug${_NBSP}zeta  $cloud${_NBSP}Asana"
+  assert_contains "truncated group keeps first name" "$output" "$plug zeta  $cloud Asana"
   assert_contains "hidden count on the truncated group" "$output" " +"
-  assert_contains "later source still shown" "$output" "$globe${_NBSP}Chrome"
+  assert_contains "later source still shown" "$output" "$globe Chrome"
   assert_not_contains "old wording gone" "$output" "more"
   _teardown
 }
@@ -813,7 +811,7 @@ test_renderer_mcp_groups_collapse_to_counts() {
   local output
   output=$(_render "$state" "$(_make_input 42 0)" | _strip_ansi)
   local plug=$'\xee\xaa\x85' cloud=$'\xef\x92\xac' globe=$'\xf3\xb0\xb3\xbe'
-  assert_contains "every source shown, long one as a count" "$output" "$plug${_NBSP}zeta  $cloud${_NBSP}+2  $globe"
+  assert_contains "every source shown, long one as a count" "$output" "$plug zeta  $cloud +2  $globe"
   _teardown
 }
 
@@ -829,8 +827,8 @@ test_renderer_mcp_needs_auth_connector_dimmed_when_room() {
   raw=$(_render "$state" "$(_make_input 42 5.00)")
   output=$(printf '%s' "$raw" | _strip_ansi)
   local cloud=$'\xef\x92\xac' globe=$'\xf3\xb0\xb3\xbe'
-  assert_contains "needs-auth connector last, in its own group" "$output" "$cloud${_NBSP}Asana  $globe${_NBSP}Chrome  $cloud${_NBSP}Gusto"
-  assert_contains "needs-auth connector dimmed" "$raw" $'\033[38;2;85;90;100m'"$cloud${_NBSP}Gusto"
+  assert_contains "needs-auth connector last, in its own group" "$output" "$cloud Asana  $globe Chrome  $cloud Gusto"
+  assert_contains "needs-auth connector dimmed" "$raw" $'\033[38;2;85;90;100m'"$cloud Gusto"
   _teardown
 }
 
@@ -843,7 +841,7 @@ test_renderer_mcp_needs_auth_connector_dropped_first() {
   local output
   output=$(_render "$state" "$(_make_input 42 0)" | _strip_ansi)
   local plug=$'\xee\xaa\x85' cloud=$'\xef\x92\xac'
-  assert_contains "working servers kept" "$output" "$plug${_NBSP}zeta  $cloud${_NBSP}Asana"
+  assert_contains "working servers kept" "$output" "$plug zeta  $cloud Asana"
   assert_not_contains "needs-auth connector dropped" "$output" "Gusto"
   assert_not_contains "dropped connector not counted" "$output" "Asana +"
   _teardown
@@ -859,7 +857,7 @@ test_renderer_mcp_user_overrides() {
   local output
   output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
   local plug=$'\xee\xaa\x85' cloud=$'\xef\x92\xac'
-  assert_contains "aliases applied and sorted by alias" "$output" "$plug${_NBSP}Zed  $cloud${_NBSP}Asana, Cal"
+  assert_contains "aliases applied and sorted by alias" "$output" "$plug Zed  $cloud Asana, Cal"
   assert_not_contains "hidden server gone" "$output" "Gusto"
   assert_not_contains "hidden server not counted" "$output" "Cal +"
   _teardown
@@ -881,7 +879,7 @@ test_renderer_mcp_builtin_display_names() {
   output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
   assert_contains "brand casing for local servers" "$output" "GitHub, gitLab, Laravel Boost, zeta"
   assert_contains "brand casing for plugin servers" "$output" "Slack"
-  assert_contains "Calendar shortened" "$output" "${_NBSP}Cal"
+  assert_contains "Calendar shortened" "$output" " Cal"
   assert_not_contains "Calendar long form gone" "$output" "Calendar"
   assert_contains "Gmail shown as Mail" "$output" "Cal, Mail"
   assert_not_contains "Gmail long form gone" "$output" "Gmail"
@@ -896,7 +894,7 @@ test_renderer_mcp_override_matches_configured_name() {
   jq -n '{mcpServers:{github:{}}, claudeAiMcpEverConnected:["claude.ai Google Calendar"]}' > "$FAKE_HOME/.claude.json"
   local output
   output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
-  assert_contains "configured name matched" "$output" "${_NBSP}gh "
+  assert_contains "configured name matched" "$output" " gh "
   assert_contains "displayed name matched case-insensitively" "$output" "Calendar"
   _teardown
 }
@@ -950,7 +948,7 @@ test_renderer_connector_with_only_auth_tools_needs_auth() {
   local input raw
   input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
   raw=$(_render "$_connector_state" "$input")
-  assert_contains "needs-auth connector dimmed at the end" "$raw" $'\033[38;2;85;90;100m\xef\x92\xac\xc2\xa0Cal'
+  assert_contains "needs-auth connector dimmed at the end" "$raw" $'\033[38;2;85;90;100m\xef\x92\xac Cal'
   _teardown
 }
 
