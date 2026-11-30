@@ -11,7 +11,7 @@
 - When row 1 is tight these segments condense to icons (thinking "···", fast lightning bolt, style initial in a circle, outlined for custom styles), then hide, before the model name truncates
 - MCP servers are grouped by source, each group with its own glyph (local, plugin, claude.ai connector, built-in). When the row is tight each group keeps at least one name and shows its own hidden count (`Calendar, Docs +4`), so every source stays visible
 - claude.ai connectors come from the session transcript's tool list when available, so connectors removed from claude.ai or disconnected mid-session drop out (the `~/.claude.json` list never forgets one)
-- claude.ai connectors waiting on re-authentication are shown dimmed at the end of the MCP list, and dropped first (not counted) when the row is tight
+- claude.ai connectors waiting on re-authentication are shown dimmed at the end of the connector group, and dropped first (not counted) when the row is tight
 - Connector names drop their "Google " / "Claude " prefix (Google Calendar shows as "Cal", Gmail as "Mail"), Claude in Chrome shows as "Chrome", and well-known servers declared in lowercase get their brand spelling (`slack` as "Slack", `github` as "GitHub")
 
 ### Removed

@@ -291,7 +291,7 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" spinner-verbs disable
 - **mono**: grayscale only -- all text and progress bar gradients use shades of gray
 
 ### MCP List
-- The full layout's third row lists MCP servers grouped by source: terminal for local servers, plug for plugin servers, cloud for claude.ai connectors, clicking mouse cursor for built-ins (Chrome). Connectors are taken from the session's live tool list, so removed or disconnected ones drop out; connectors needing re-auth appear dimmed at the end and are dropped first when space is short.
+- The full layout's third row lists MCP servers grouped by source: terminal for local servers, plug for plugin servers, cloud for claude.ai connectors, clicking mouse cursor for built-ins (Chrome). Connectors are taken from the session's live tool list, so removed or disconnected ones drop out; connectors needing re-auth appear dimmed at the end of the cloud group and are dropped first when space is short.
 - **mcp-alias** (no args): list current overrides
 - **mcp-alias <name> <display>**: show a server under another name
 - **mcp-hide <name>**: leave a server out of the list (and its count)

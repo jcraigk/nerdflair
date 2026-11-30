@@ -115,8 +115,8 @@ shopt -u nocasematch
 MCP_SRC_LOCAL=1
 MCP_SRC_PLUGIN=2
 MCP_SRC_CONNECTOR=3
-MCP_SRC_BUILTIN=4
-MCP_SRC_NEEDS_AUTH=5  # connectors Claude Code has flagged as needing re-auth
+MCP_SRC_NEEDS_AUTH=4  # connectors needing re-auth: shown dimmed at the end of the connector group
+MCP_SRC_BUILTIN=5
 mcp_enabled=0
 mcp_names=()
 _claude_json="$HOME/.claude.json"
@@ -462,10 +462,10 @@ if (( ${#mcp_names[@]} > 0 )); then
   done < <(printf "%s\n" "${mcp_names[@]}" | sort -t$'\t' -k1,1n -k2,2f | awk -F'\t' '!seen[tolower($2)]++')
 fi
 mcp_enabled=${#mcp_names_sorted[@]}
-# Servers that are usable now; needs-auth connectors sort after all of them.
+# Servers that are usable now, leaving out connectors that need re-auth.
 mcp_active=0
 for _ms in ${mcp_sources_sorted[@]+"${mcp_sources_sorted[@]}"}; do
-  (( _ms < MCP_SRC_NEEDS_AUTH )) && (( mcp_active++ ))
+  (( _ms != MCP_SRC_NEEDS_AUTH )) && (( mcp_active++ ))
 done
 
 # ── Colors (4-color palette + brand) ──────────────────────────────────
@@ -911,21 +911,33 @@ MCP_ICON_CONNECTOR=$'\xef\x92\xac'      # U+F4AC octicon cloud
 MCP_ICON_BUILTIN=$'\xf3\xb0\xb3\xbe'    # U+F0CFE md cursor click outline
 MCP_GROUP_SEP="  "
 # One entry per source group: its rank, first index into mcp_names_sorted,
-# and size. _mcp_group_show holds how many names each group shows: -1 omits
-# the group, 0 shows only "icon +N".
+# size, and how many of its names are live (needs-auth connectors share the
+# connector group and sort after its live names). _mcp_group_show holds how
+# many names each group shows: -1 omits the group, 0 shows only "icon +N".
+# Once _mcp_drop_auth is true, needs-auth names are left out and not counted.
 _mcp_group_src=()
 _mcp_group_start=()
 _mcp_group_size=()
+_mcp_group_live=()
 _mcp_group_show=()
+_mcp_drop_auth=false
 for (( _k = 0; _k < mcp_enabled; _k++ )); do
+  _src=${mcp_sources_sorted[$_k]}
+  _live=1
+  if [[ "$_src" == "$MCP_SRC_NEEDS_AUTH" ]]; then
+    _src=$MCP_SRC_CONNECTOR
+    _live=0
+  fi
   _g=$(( ${#_mcp_group_src[@]} - 1 ))
-  if (( _g < 0 )) || [[ "${_mcp_group_src[$_g]}" != "${mcp_sources_sorted[$_k]}" ]]; then
-    _mcp_group_src+=("${mcp_sources_sorted[$_k]}")
+  if (( _g < 0 )) || [[ "${_mcp_group_src[$_g]}" != "$_src" ]]; then
+    _mcp_group_src+=("$_src")
     _mcp_group_start+=("$_k")
     _mcp_group_size+=(1)
+    _mcp_group_live+=("$_live")
     _mcp_group_show+=(1)
   else
     _mcp_group_size[$_g]=$(( ${_mcp_group_size[$_g]} + 1 ))
+    _mcp_group_live[$_g]=$(( ${_mcp_group_live[$_g]} + _live ))
     _mcp_group_show[$_g]=${_mcp_group_size[$_g]}
   fi
 done
@@ -933,17 +945,20 @@ _mcp_groups=${#_mcp_group_src[@]}
 # Sets _mcp_rendered from _mcp_group_show. Writes a variable instead of
 # printing so the per-variant loop below forks no subshells.
 _mcp_render_groups() {
-  local _g _k _shown _hidden _icon _color _start
+  local _g _k _shown _hidden _icon _color _start _size _live
   _mcp_rendered=""
   for (( _g = 0; _g < _mcp_groups; _g++ )); do
     _shown=${_mcp_group_show[$_g]}
     (( _shown < 0 )) && continue
+    _size=${_mcp_group_size[$_g]}
+    _live=${_mcp_group_live[$_g]}
+    [[ "$_mcp_drop_auth" == "true" ]] && _size=$_live
     _color="$MCP_COLOR"
+    (( _live == 0 )) && _color="$DIM"
     case "${_mcp_group_src[$_g]}" in
       "$MCP_SRC_PLUGIN")     _icon="$MCP_ICON_PLUGIN" ;;
       "$MCP_SRC_CONNECTOR")  _icon="$MCP_ICON_CONNECTOR" ;;
       "$MCP_SRC_BUILTIN")    _icon="$MCP_ICON_BUILTIN" ;;
-      "$MCP_SRC_NEEDS_AUTH") _icon="$MCP_ICON_CONNECTOR"; _color="$DIM" ;;
       *)                     _icon="$MCP_ICON_LOCAL" ;;
     esac
     [[ -n "$_mcp_rendered" ]] && _mcp_rendered+="${MCP_GROUP_SEP}"
@@ -951,9 +966,10 @@ _mcp_render_groups() {
     _start=${_mcp_group_start[$_g]}
     for (( _k = 0; _k < _shown; _k++ )); do
       (( _k > 0 )) && _mcp_rendered+=", "
+      (( _k == _live && _live > 0 )) && _mcp_rendered+="${DIM}"
       _mcp_rendered+="${mcp_names_sorted[$(( _start + _k ))]}"
     done
-    _hidden=$(( ${_mcp_group_size[$_g]} - _shown ))
+    _hidden=$(( _size - _shown ))
     if (( _hidden > 0 )); then
       (( _shown > 0 )) && _mcp_rendered+=" "
       _mcp_rendered+="+${_hidden}"
@@ -970,10 +986,17 @@ if (( mcp_enabled > 0 )); then
   _mcp_render_groups
   mcp_segment_expanded="$_mcp_rendered"
   # Truncated variants, most shown first.
-  # 1. Drop the needs-auth group (always the last group when present).
-  _g=$(( _mcp_groups - 1 ))
-  if [[ "${_mcp_group_src[$_g]}" == "$MCP_SRC_NEEDS_AUTH" ]]; then
-    _mcp_group_show[$_g]=-1
+  # 1. Drop needs-auth connectors, and the connector group if none is live.
+  if (( mcp_active < mcp_enabled )); then
+    _mcp_drop_auth=true
+    for (( _g = 0; _g < _mcp_groups; _g++ )); do
+      _live=${_mcp_group_live[$_g]}
+      if (( _live == 0 )); then
+        _mcp_group_show[$_g]=-1
+      elif (( ${_mcp_group_show[$_g]} > _live )); then
+        _mcp_group_show[$_g]=$_live
+      fi
+    done
     _mcp_add_variant
   fi
   # 2. Shrink groups one name at a time, last source first, down to one name.
