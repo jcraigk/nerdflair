@@ -250,15 +250,25 @@ done
 # claude.ai connectors live server-side; ~/.claude.json records the ones this
 # machine has connected, as "claude.ai <name>". Claude in Chrome is built in
 # and recorded as a flag.
+# Connector names carry a vendor prefix ("Google Sheets", "Claude Docs") that
+# adds width without telling servers apart, so it is dropped for display.
+_connector_display_name() {
+  local _n="$1"
+  case "$_n" in
+    "Google "?*) _n="${_n#Google }" ;;
+    "Claude "?*) _n="${_n#Claude }" ;;
+  esac
+  printf '%s' "$_n"
+}
 if [[ -f "$_claude_json" ]]; then
   while IFS= read -r _name; do
     [[ -n "$_name" ]] || continue
     _is_proj_disabled "$_name" && continue
-    mcp_names+=("$(_sanitize "${_name#claude.ai }")")
+    mcp_names+=("$(_sanitize "$(_connector_display_name "${_name#claude.ai }")")")
   done < <(jq -r '.claudeAiMcpEverConnected // [] | .[] | strings' "$_claude_json" 2>/dev/null)
   if [[ "$(jq -r '.claudeInChromeDefaultEnabled // false' "$_claude_json" 2>/dev/null)" == "true" ]] \
      && ! _is_proj_disabled "claude-in-chrome"; then
-    mcp_names+=("claude-in-chrome")
+    mcp_names+=("Chrome")
   fi
 fi
 # Sort names alphabetically (handles names from multiple files).

@@ -684,9 +684,29 @@ test_renderer_mcp_servers_from_plugins_and_connectors() {
     projects:{($p):{disabledMcpServers:["plugin:corp:sync-b"]}}}' > "$FAKE_HOME/.claude.json"
   local output
   output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
-  assert_contains "plugin, connector and chrome servers listed" "$output" "claude-in-chrome, inst-srv, Linear, sync-a"
+  assert_contains "plugin, connector and chrome servers listed" "$output" "Chrome, inst-srv, Linear, sync-a"
   assert_not_contains "disabled plugin's server hidden" "$output" "off-srv"
   assert_not_contains "project-disabled plugin server hidden" "$output" "sync-b"
+  _teardown
+}
+
+# Built-in and connector names carry vendor prefixes and mixed casing; they are
+# shortened so more fit before truncation. Local server names are left alone.
+test_renderer_mcp_display_names_shortened() {
+  _setup
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  jq -n '{mcpServers:{"Google Local":{}},
+    claudeAiMcpEverConnected:["claude.ai Claude Docs","claude.ai Google Sheets","claude.ai Gmail"],
+    claudeInChromeDefaultEnabled:true}' > "$FAKE_HOME/.claude.json"
+  local output
+  output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
+  assert_contains "chrome shortened" "$output" "Chrome"
+  assert_not_contains "chrome long name gone" "$output" "claude-in-chrome"
+  assert_contains "Claude prefix stripped" "$output" "Docs"
+  assert_not_contains "Claude Docs long name gone" "$output" "Claude Docs"
+  assert_contains "Google prefix stripped" "$output" "Sheets"
+  assert_not_contains "Google Sheets long name gone" "$output" "Google Sheets"
+  assert_contains "local server name untouched" "$output" "Google Local"
   _teardown
 }
 
