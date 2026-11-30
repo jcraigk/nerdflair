@@ -910,6 +910,10 @@ MCP_ICON_PLUGIN=$'\xef\x92\x92'        # U+F492 octicon plug
 MCP_ICON_CONNECTOR=$'\xef\x92\xac'      # U+F4AC octicon cloud
 MCP_ICON_BUILTIN=$'\xf3\xb0\xb3\xbe'    # U+F0CFE md cursor click outline
 MCP_GROUP_SEP="  "
+# A no-break space between a group icon and its names: Ghostty draws a Nerd
+# Font icon two cells wide when a plain space follows it, which made the
+# icons much larger than the text. A no-break space keeps them one cell.
+MCP_ICON_GAP=$'\xc2\xa0'
 # One entry per source group: its rank, first index into mcp_names_sorted,
 # and size. _mcp_group_show holds how many names each group shows: -1 omits
 # the group, 0 shows only "icon +N".
@@ -947,7 +951,7 @@ _mcp_render_groups() {
       *)                     _icon="$MCP_ICON_LOCAL" ;;
     esac
     [[ -n "$_mcp_rendered" ]] && _mcp_rendered+="${MCP_GROUP_SEP}"
-    _mcp_rendered+="${_color}${_icon} "
+    _mcp_rendered+="${_color}${_icon}${MCP_ICON_GAP}"
     _start=${_mcp_group_start[$_g]}
     for (( _k = 0; _k < _shown; _k++ )); do
       (( _k > 0 )) && _mcp_rendered+=", "
@@ -966,7 +970,7 @@ _mcp_add_variant() {
   [[ -n "$_mcp_rendered" ]] && mcp_segments_truncated+=("$_mcp_rendered")
 }
 if (( mcp_enabled > 0 )); then
-  (( mcp_active > 0 )) && mcp_segment="${MCP_COLOR}${MCP_ICON_LOCAL} ${mcp_active} MCP${RESET}"
+  (( mcp_active > 0 )) && mcp_segment="${MCP_COLOR}${MCP_ICON_LOCAL}${MCP_ICON_GAP}${mcp_active} MCP${RESET}"
   _mcp_render_groups
   mcp_segment_expanded="$_mcp_rendered"
   # Truncated variants, most shown first.
