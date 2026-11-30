@@ -8,13 +8,13 @@
 **Goal**: Local servers first, then plugin servers, then claude.ai connectors, then built-ins; alphabetical within each
 **Success Criteria**: Truncation hides connectors and built-ins before project servers
 **Tests**: test_renderer_mcp_ordered_by_source
-**Status**: In Progress
+**Status**: Complete
 
 ## Stage 3: Group by source with glyphs
 **Goal**: Each source rendered as its own group with its own glyph, groups joined by " · "
 **Success Criteria**: Expanded and truncated variants both grouped; a fully hidden group shows no glyph
 **Tests**: test_renderer_mcp_grouped_by_source, test_renderer_mcp_truncation_keeps_groups
-**Status**: Not Started
+**Status**: In Progress
 
 ## Stage 4: Connector staleness
 **Goal**: Connectors from claudeAiMcpEverConnected shown in a way that does not claim they are live

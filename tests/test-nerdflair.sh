@@ -684,7 +684,7 @@ test_renderer_mcp_servers_from_plugins_and_connectors() {
     projects:{($p):{disabledMcpServers:["plugin:corp:sync-b"]}}}' > "$FAKE_HOME/.claude.json"
   local output
   output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
-  assert_contains "plugin, connector and chrome servers listed" "$output" "Chrome, inst-srv, Linear, sync-a"
+  assert_contains "plugin, connector and chrome servers listed" "$output" "inst-srv, sync-a, Linear, Chrome"
   assert_not_contains "disabled plugin's server hidden" "$output" "off-srv"
   assert_not_contains "project-disabled plugin server hidden" "$output" "sync-b"
   _teardown
@@ -707,6 +707,24 @@ test_renderer_mcp_display_names_shortened() {
   assert_contains "Google prefix stripped" "$output" "Sheets"
   assert_not_contains "Google Sheets long name gone" "$output" "Google Sheets"
   assert_contains "local server name untouched" "$output" "Google Local"
+  _teardown
+}
+
+# The list truncates from the end, so the servers most specific to this
+# project come first: local, then plugin, then connector, then built-in.
+test_renderer_mcp_ordered_by_source() {
+  _setup
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local pd="$FAKE_HOME/.claude/plugins"
+  mkdir -p "$pd/cache/m/pl/1"
+  echo '{"mcpServers":{"mid-srv":{"type":"http"}}}' > "$pd/cache/m/pl/1/.mcp.json"
+  jq -n --arg a "$pd/cache/m/pl/1" '{version:2, plugins:{"pl@m":[{installPath:$a}]}}' > "$pd/installed_plugins.json"
+  echo '{"enabledPlugins":{"pl@m":true}}' > "$FAKE_HOME/.claude/settings.json"
+  jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Asana"], claudeInChromeDefaultEnabled:true}' \
+    > "$FAKE_HOME/.claude.json"
+  local output
+  output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
+  assert_contains "local, plugin, connector, built-in order" "$output" "zeta, mid-srv, Asana, Chrome"
   _teardown
 }
 

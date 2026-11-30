@@ -110,6 +110,12 @@ shopt -u nocasematch
 # MCP servers — aggregate from global ~/.claude.json, project-scoped servers
 # in ~/.claude.json, and project/cwd .mcp.json files.
 # Only active (non-disabled, not project-disabled) servers are collected.
+# Each entry is "<source rank><TAB><name>"; the rank orders the list so the
+# servers most specific to this project survive truncation.
+MCP_SRC_LOCAL=1
+MCP_SRC_PLUGIN=2
+MCP_SRC_CONNECTOR=3
+MCP_SRC_BUILTIN=4
 mcp_enabled=0
 mcp_names=()
 _claude_json="$HOME/.claude.json"
@@ -176,7 +182,7 @@ for mcp_file in "${_mcp_files[@]}"; do
         if [[ "$mcp_file" != "$_claude_json" ]] && ! _mcpjson_approved "$_name"; then
           continue
         fi
-        mcp_names+=("$(_sanitize "$_name")")
+        mcp_names+=("${MCP_SRC_LOCAL}"$'\t'"$(_sanitize "$_name")")
         (( mcp_enabled++ ))
       fi
     done < <(jq -r '[.mcpServers // {} | to_entries[] | select(.value.disabled != true) | .key] | sort[]' "$mcp_file" 2>/dev/null)
@@ -186,7 +192,7 @@ done
 if [[ -n "$project_dir" && -f "$_claude_json" ]]; then
   while IFS= read -r _name; do
     if [[ -n "$_name" ]] && ! _is_proj_disabled "$_name"; then
-      mcp_names+=("$(_sanitize "$_name")")
+      mcp_names+=("${MCP_SRC_LOCAL}"$'\t'"$(_sanitize "$_name")")
       (( mcp_enabled++ ))
     fi
   done < <(jq -r --arg p "$project_dir" '[.projects[$p].mcpServers // {} | to_entries[] | select(.value.disabled != true) | .key] | sort[]' "$_claude_json" 2>/dev/null)
@@ -240,7 +246,7 @@ for _entry in ${_plugin_list[@]+"${_plugin_list[@]}"}; do
     while IFS= read -r _name; do
       [[ -n "$_name" ]] || continue
       _is_proj_disabled "plugin:${_pname}:${_name}" && continue
-      mcp_names+=("$(_sanitize "$_name")")
+      mcp_names+=("${MCP_SRC_PLUGIN}"$'\t'"$(_sanitize "$_name")")
     done < <(jq -r '(if (.mcpServers | type) == "object" then .mcpServers
                      elif has("mcpServers") or has("name") then {}
                      else . end)
@@ -264,20 +270,24 @@ if [[ -f "$_claude_json" ]]; then
   while IFS= read -r _name; do
     [[ -n "$_name" ]] || continue
     _is_proj_disabled "$_name" && continue
-    mcp_names+=("$(_sanitize "$(_connector_display_name "${_name#claude.ai }")")")
+    mcp_names+=("${MCP_SRC_CONNECTOR}"$'\t'"$(_sanitize "$(_connector_display_name "${_name#claude.ai }")")")
   done < <(jq -r '.claudeAiMcpEverConnected // [] | .[] | strings' "$_claude_json" 2>/dev/null)
   if [[ "$(jq -r '.claudeInChromeDefaultEnabled // false' "$_claude_json" 2>/dev/null)" == "true" ]] \
      && ! _is_proj_disabled "claude-in-chrome"; then
-    mcp_names+=("Chrome")
+    mcp_names+=("${MCP_SRC_BUILTIN}"$'\t'"Chrome")
   fi
 fi
-# Sort names alphabetically (handles names from multiple files).
+# Sort by source rank, then alphabetically within a source. A server declared
+# in more than one place is kept once, at its most specific source.
 # Guard the empty case: bash 3.2 + set -u rejects "${arr[@]}" on an empty
 # array, and printf would still emit one blank line for sort to return.
 mcp_names_sorted=()
+mcp_sources_sorted=()
 if (( ${#mcp_names[@]} > 0 )); then
-  # -u: the same server can be declared in more than one place.
-  while IFS= read -r _mn; do mcp_names_sorted+=("$_mn"); done < <(printf "%s\n" "${mcp_names[@]}" | sort -fu)
+  while IFS=$'\t' read -r _ms _mn; do
+    mcp_sources_sorted+=("$_ms")
+    mcp_names_sorted+=("$_mn")
+  done < <(printf "%s\n" "${mcp_names[@]}" | sort -t$'\t' -k1,1n -k2,2f | awk -F'\t' '!seen[tolower($2)]++')
 fi
 mcp_enabled=${#mcp_names_sorted[@]}
 
