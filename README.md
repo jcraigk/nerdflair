@@ -46,7 +46,7 @@ Restart Claude Code after install for the changes to take effect.
 - Git branch, files edited, and lines added/removed
 - **Multi-repo folders and worktrees:** launched in a folder that wraps several repos, the branch segment shows each repo that is off `main` as `repo:branch` (collapsing to "N branches", or "N repos" when all are on `main`); linked worktrees get a tree icon
 - Model name, followed by reasoning effort, extended thinking and fast mode (`xhigh~think~fast`) and the output style (`explain`), which condense to icons and then hide on narrow terminals
-- Active MCP servers, including those from plugins and claude.ai connectors
+- Active MCP servers, grouped by source with a glyph each: local, plugin, claude.ai connector, and built-in (Claude in Chrome)
 - Session cost, API duration, and token throughput
 - Chime style label (shown for the random style before any cost is incurred)
 
@@ -81,6 +81,8 @@ Installing only puts the font files on disk; your terminal won't use it until yo
 | **Ghostty** | Add `font-family = JetBrainsMono Nerd Font` to `~/.config/ghostty/config` |
 | **VS Code terminal** | In Settings, search "terminal font" and set Terminal: Integrated: Font Family to `JetBrainsMono Nerd Font` |
 
+**Prefer smaller icons?** In `JetBrainsMono Nerd Font` most icons are wider than one cell and extend into the space after them, which is the look shown above. For compact icons, use the Mono variant, `JetBrainsMono Nerd Font Mono`, which scales every icon to exactly one cell. The Homebrew cask above installs both.
+
 </details>
 
 
@@ -103,6 +105,9 @@ Use the `/nerdflair` command to configure the statusline:
 | `/nerdflair chime-volume [0-100]` | Set chime volume (0 = muted) |
 | `/nerdflair color-palette [mode]` | Set or cycle palette (vibrant, muted, mono) |
 | `/nerdflair layout [mode]` | Set or cycle layout (full, compact, minimal) |
+| `/nerdflair mcp-alias [name display]` | List MCP display overrides, or show a server under another name |
+| `/nerdflair mcp-hide <name>` | Leave an MCP server out of the list |
+| `/nerdflair mcp-show <name>` | Remove an alias or hide for an MCP server |
 | `/nerdflair spinner-verbs [enable\|disable]` | Toggle custom spinner verbs on/off |
 | `/nerdflair terminal-bell` | Toggle terminal bell on/off (tab indicator) |
 | `/nerdflair width [auto\|50-150]` | Set layout width |

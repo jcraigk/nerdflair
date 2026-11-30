@@ -1,6 +1,6 @@
 ---
 name: nerdflair
-description: Configure or install the nerdflair statusline. Use when user asks to set up, setup, install, configure, toggle, or change the statusline layout, mode, terminal-bell, chimes, color-palette, spinner-verbs, or width.
+description: Configure or install the nerdflair statusline. Use when user asks to set up, setup, install, configure, toggle, or change the statusline layout, mode, terminal-bell, chimes, color-palette, spinner-verbs, width, or MCP server names shown.
 allowed-tools:
   - Bash
   - Read
@@ -37,6 +37,9 @@ Commands:
   /nerdflair chime-volume [0-100]  Set chime volume (0 = muted)
   /nerdflair color-palette [mode]  Set or cycle palette (vibrant, muted, mono)
   /nerdflair layout [mode]      Set or cycle layout (full, compact, minimal)
+  /nerdflair mcp-alias [name display]  List MCP overrides, or show a server under another name
+  /nerdflair mcp-hide <name>    Leave an MCP server out of the statusline list
+  /nerdflair mcp-show <name>    Remove an alias or hide for an MCP server
   /nerdflair info                Show current settings without changing anything
   /nerdflair install             Install or upgrade (font check, settings.json; preserves settings)
   /nerdflair uninstall           Remove nerdflair from settings and clean up data
@@ -119,6 +122,8 @@ Give terminal-specific instructions based on their selection:
 - **Ghostty:** Add `font-family = JetBrainsMono Nerd Font` to `~/.config/ghostty/config` (create the file if it doesn't exist), then restart Ghostty.
 - **VS Code integrated terminal:** Open Settings (Cmd+,) -> search "terminal font" -> set **Terminal > Integrated: Font Family** to `JetBrainsMono Nerd Font`. Alternatively, add `"terminal.integrated.fontFamily": "JetBrainsMono Nerd Font"` to your `settings.json`.
 - **Other:** Tell the user to find their terminal's font settings and select "JetBrainsMono Nerd Font" (or whichever Nerd Font they installed).
+
+If the user prefers smaller icons in any terminal, suggest the Mono variant `JetBrainsMono Nerd Font Mono` (installed by the same cask), which fits every icon in one cell.
 
 After giving instructions, tell the user they can verify with `echo ""` -- if they see a box or question mark instead of an icon, the font isn't active yet.
 
@@ -243,10 +248,10 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" info
   - The bell events are not user-configurable (use **chime-events** to control which events play audio)
 
 ### Chimes
-- **chime-volume**: sets the chime playback volume (0-100, default 100)
+- **chime-volume**: sets the chime playback volume (0-100, default 60)
   - **0** = muted (no audio plays)
   - Affects all sessions (plugin-wide setting)
-  - Shown in the statusline next to chime style when not 100%
+  - Shown in the statusline next to chime style when not the default 60%
 - **chime-style**: cycles through audio styles (run `ls "$CLAUDE_PLUGIN_ROOT/assets/audio/"` to discover available styles; "random" is always an option)
   - "random" picks a style per session (locked to session_id, persists across context clears)
   - Each style has per-event sounds (Notification, PermissionRequest, Stop, etc.)
@@ -284,6 +289,21 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" spinner-verbs disable
 - **vibrant**: full-color palette (blues, greens, ambers, reds)
 - **muted**: same hues as vibrant but desaturated (~40% saturation) for a subdued look
 - **mono**: grayscale only -- all text and progress bar gradients use shades of gray
+
+### MCP List
+- The full layout's third row lists MCP servers grouped by source: terminal for local servers, plug for plugin servers, cloud for claude.ai connectors, clicking mouse cursor for built-ins (Chrome). Connectors are taken from the session's live tool list, so removed or disconnected ones drop out; connectors needing re-auth appear dimmed at the end and are dropped first when space is short.
+- **mcp-alias** (no args): list current overrides
+- **mcp-alias <name> <display>**: show a server under another name
+- **mcp-hide <name>**: leave a server out of the list (and its count)
+- **mcp-show <name>**: remove the alias or hide
+- `<name>` is the server's configured name or the name the statusline shows, in any case (e.g. `slack`, `Cal`, `Chrome`, `Gusto DEMO`). Quote names with spaces.
+- Well-known servers declared in lowercase show their brand spelling by default (`slack` as Slack, `github` as GitHub), Google Calendar shows as Cal and Gmail as Mail; an alias overrides that.
+
+```bash
+bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" mcp-alias Expedia Trips
+bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" mcp-hide "Gusto DEMO"
+bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" mcp-show Expedia
+```
 
 ### Uninstall
 - **uninstall**: removes all nerdflair traces from `~/.claude/`

@@ -18,6 +18,10 @@ set -euo pipefail
 #   nerdflair spinner-verbs         # toggle nerdflair spinner verbs on/off
 #   nerdflair spinner-verbs enable  # enable nerdflair spinner verbs
 #   nerdflair spinner-verbs disable # disable (restore Claude Code defaults)
+#   nerdflair mcp-alias            # list MCP display overrides
+#   nerdflair mcp-alias Expedia Trips # show the "Expedia" MCP server as "Trips"
+#   nerdflair mcp-hide "Gusto DEMO"   # leave a server out of the MCP list
+#   nerdflair mcp-show Expedia     # remove an alias or hide, restoring the default
 #   nerdflair info                 # show current settings without changing anything
 #
 # State is persisted in ~/.claude/nerdflair/state.json
@@ -110,10 +114,10 @@ while [[ $# -gt 0 ]]; do
       ;;
     chimes)
       # Legacy: treat as alias for chime-volume toggle (not documented)
-      # If chimes are muted, set to 100%; otherwise mute
+      # If chimes are muted, restore the default volume; otherwise mute
       _cur_muted=$(awk -v v="$current_chime_volume" 'BEGIN {print (v+0 <= 0) ? 1 : 0}')
       if [[ "$_cur_muted" == "1" ]]; then
-        set_volume="1"
+        set_volume="$NF_DEFAULT_CHIME_VOLUME"
       else
         set_volume="0"
       fi
@@ -344,6 +348,40 @@ while [[ $# -gt 0 ]]; do
         shift
       fi
       ;;
+    mcp-alias|mcp-hide|mcp-show)
+      # Display overrides for the MCP list, keyed by the name shown by default.
+      _mcp_cmd="$1"
+      if [[ "$_mcp_cmd" == "mcp-alias" && $# -eq 1 ]]; then
+        _overrides=$(jq -r '.mcp_aliases // {} | to_entries[] | "\(.key): \(.value // "hidden")"' "$NF_STATE_FILE" 2>/dev/null || true)
+        if [[ -z "$_overrides" ]]; then
+          printf '%bNo MCP overrides%b\n' "$NF_DIM" "$NF_RST"
+        else
+          printf '%bMCP overrides:%b\n' "$NF_CYAN" "$NF_RST"
+          while IFS= read -r _line; do printf '  %s\n' "$_line"; done <<< "$_overrides"
+        fi
+        printf '\n%bSet with: nerdflair mcp-alias <name> <display> | mcp-hide <name> | mcp-show <name>%b\n' "$NF_DIM" "$NF_RST"
+        exit 0
+      fi
+      if [[ -z "${2:-}" ]] || [[ "$_mcp_cmd" == "mcp-alias" && -z "${3:-}" ]]; then
+        case "$_mcp_cmd" in
+          mcp-alias) printf '%b✗ Usage: nerdflair mcp-alias <name> <display>%b\n' "$NF_RED" "$NF_RST" ;;
+          *)         printf '%b✗ Usage: nerdflair %s <name>%b\n' "$NF_RED" "$_mcp_cmd" "$NF_RST" ;;
+        esac
+        exit 1
+      fi
+      case "$_mcp_cmd" in
+        mcp-alias)
+          _nf_set_mcp_override "$2" alias "$3"
+          printf '%b✓ MCP server "%s" shown as "%s"%b\n' "$NF_GREEN" "$2" "$3" "$NF_RST" ;;
+        mcp-hide)
+          _nf_set_mcp_override "$2" hide
+          printf '%b✓ MCP server "%s" hidden%b\n' "$NF_GREEN" "$2" "$NF_RST" ;;
+        mcp-show)
+          _nf_set_mcp_override "$2" show
+          printf '%b✓ MCP server "%s" shown under its default name%b\n' "$NF_GREEN" "$2" "$NF_RST" ;;
+      esac
+      exit 0
+      ;;
     install)
       # Idempotent install / upgrade: preserve user settings, refresh plugin state.
       if [[ ! -f "$NF_STATE_FILE" ]]; then
@@ -426,7 +464,8 @@ while [[ $# -gt 0 ]]; do
         if ! _nf_valid_mode "$1"; then
           printf '%b✗ Unknown command "%s"%b\n' "$NF_RED" "$1" "$NF_RST"
           printf '  Commands: chime-events, chime-session, chime-style, chime-volume,\n'
-          printf '            color-palette, layout, spinner-verbs, terminal-bell, uninstall, width\n'
+          printf '            color-palette, layout, mcp-alias, mcp-hide, mcp-show,\n'
+          printf '            spinner-verbs, terminal-bell, uninstall, width\n'
           exit 1
         fi
         next_mode="$1"

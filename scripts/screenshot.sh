@@ -7,12 +7,15 @@
 #   (2) Compact layout (vibrant)
 #   (3) Minimal layout (vibrant)
 #
-# The model is followed by the modes segment (xhigh effort, thinking, and
-# fast mode) and the explanatory style segment so the gallery exercises
-# every model-state segment.
+# The model is Opus 5.5 at high effort (thinking is always on there, so it
+# is not shown) with the explanatory style, and the MCP row shows one server
+# from each source: a local server, a plugin server, claude.ai connectors
+# and Claude in Chrome.
 #
 # Usage:
-#   ./scripts/screenshot.sh              # render to terminal
+#   ./scripts/screenshot.sh              # gallery for preview-variations.png
+#   ./scripts/screenshot.sh main         # one status line under a mock Claude
+#                                        # Code prompt, for preview-main.png
 #   ./scripts/screenshot.sh > out.txt    # capture with ANSI codes (out.txt is gitignored)
 #
 # The script creates a throwaway git repo in /tmp so the real renderer
@@ -28,14 +31,14 @@ FOLDER="todos-app"
 BRANCH="feature/reminders"
 # Use a current frontier model so the previews look up to date.
 MODEL_ID="us.anthropic.claude-opus-5-5-v1"
+EFFORT="high"
 OUTPUT_STYLE="explanatory"
 SESSION_ID="screenshot-session-fixed-id-0001"
 COST_USD="12.83"
 API_DURATION_MS="1560000"  # 26 minutes
 CONTEXT_USED_PCT="83"
-INPUT_TOKENS="60000"
-OUTPUT_TOKENS="24000"
-CTX_WINDOW_SIZE="200000"
+OUTPUT_TOKENS="165000"  # sets the tokens/s readout
+CTX_WINDOW_SIZE="1000000"
 # Edit stats: 3 dirty files, +153 / -14 lines
 DIRTY_FILE_COUNT=3
 LINES_ADDED=153
@@ -83,10 +86,19 @@ mkdir -p "$FAKE_CWD"
   done
 ) >/dev/null 2>&1
 
-# Write MCP config (Linear, Notion, Slack)
+# MCP servers, one of each source: a local server (github), a plugin server
+# (slack), claude.ai connectors, and Claude in Chrome.
 cat > "$FAKE_HOME/.claude.json" << 'MCPEOF'
-{"mcpServers":{"Linear":{},"Notion":{},"Slack":{}}}
+{"mcpServers":{"github":{}},
+ "claudeAiMcpEverConnected":["claude.ai Claude Docs","claude.ai Google Drive","claude.ai Gmail","claude.ai Google Sheets"],
+ "claudeInChromeDefaultEnabled":true}
 MCPEOF
+_plugin_root="$FAKE_HOME/.claude/plugins/cache/official/slack/1.0.0"
+mkdir -p "$_plugin_root"
+echo '{"mcpServers":{"slack":{"type":"http"}}}' > "$_plugin_root/.mcp.json"
+printf '{"version":2,"plugins":{"slack@official":[{"installPath":"%s"}]}}\n' "$_plugin_root" \
+  > "$FAKE_HOME/.claude/plugins/installed_plugins.json"
+echo '{"enabledPlugins":{"slack@official":true}}' > "$FAKE_HOME/.claude/settings.json"
 
 
 # ── Helper: write state file and render ──────────────────────────
@@ -101,7 +113,7 @@ render_variation() {
     local LABEL_COLOR='\033[1;38;2;35;38;42m'
     local HEADER_RESET='\033[0m'
     local cols
-    cols=$(tput cols 2>/dev/null || echo 80)
+    cols=${COLUMNS:-$(tput cols 2>/dev/null || echo 80)}
     local label_len=${#label}
     local pad=$(( (cols - label_len) / 2 ))
     (( pad < 0 )) && pad=0
@@ -114,7 +126,7 @@ render_variation() {
 
   # Write state file into the sandboxed HOME
   cat > "$FAKE_HOME/.claude/nerdflair/state.json" << STATEEOF
-{"mode": "$mode", "width": "auto", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "$color", "last_session": "$SESSION_ID"}
+{"mode": "$mode", "width": "auto", "terminal_bell": "on", "chime_volume": "0.6", "chime_style": "random", "chime_events": "Stop", "color": "$color", "last_session": "$SESSION_ID"}
 STATEEOF
 
   # Write session file as JSON (chime style)
@@ -137,12 +149,12 @@ STATEEOF
     "id": "$MODEL_ID"
   },
   "effort": {
-    "level": "xhigh"
+    "level": "$EFFORT"
   },
   "thinking": {
     "enabled": true
   },
-  "fast_mode": true,
+  "fast_mode": false,
   "cost": {
     "total_cost_usd": $json_cost,
     "total_duration_ms": $json_api_ms,
@@ -155,7 +167,7 @@ STATEEOF
   "context_window": {
     "used_percentage": $json_pct,
     "total_input_tokens": $json_tokens,
-    "total_output_tokens": $json_tokens,
+    "total_output_tokens": $OUTPUT_TOKENS,
     "context_window_size": $CTX_WINDOW_SIZE
   }
 }
@@ -165,6 +177,21 @@ JSONEOF
   # Run the renderer with an overridden HOME so it reads our state file
   printf '%s' "$json_input" | HOME="$FAKE_HOME" bash "$RENDERER"
 }
+
+# ── Main preview: the status line under a mock Claude Code prompt ──
+if [[ "${1:-}" == "main" ]]; then
+  cols=${COLUMNS:-$(tput cols 2>/dev/null || echo 98)}
+  rule=$(printf '%*s' "$cols" '' | sed 's/ /─/g')
+  ORANGE='\033[38;2;215;119;87m'; GRAY='\033[38;2;100;100;100m'; RST='\033[0m'
+  printf '\n%b✢ 🎯 Bullseyeing womp rats…%b\n\n\n' "$ORANGE" "$RST"
+  printf '%b%s%b\n' "$GRAY" "$rule" "$RST"
+  printf '%b❯%b \033[7m \033[0m\n' "$GRAY" "$RST"
+  printf '%b%s%b\n' "$GRAY" "$rule" "$RST"
+  # Claude Code indents the status line by two columns.
+  COLUMNS=$(( cols - 2 )) render_variation "full" "vibrant" "37" "" | sed '1,2d; s/^/  /'
+  printf '\n'
+  exit 0
+fi
 
 # ── (1) Full layout × 3 color modes ─────────────────────────────
 render_variation "full" "vibrant" "" "Color: vibrant"

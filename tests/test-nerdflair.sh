@@ -278,9 +278,10 @@ test_renderer_shows_model_name() {
   _teardown
 }
 
-# Modes (effort+thinking, fast) render as tilde-joined words and the output
-# style as a word, each in its own bullet-separated segment. Built-in styles get short names; custom styles
-# show their lowercased name, capped at 10 columns.
+# Modes (effort+thinking, fast) render as tilde-joined words right after the
+# model name, in the model's color; the output style follows as its own
+# bullet-separated segment in the modes color. Built-in styles get short
+# names; custom styles show their lowercased name, capped at 10 columns.
 test_renderer_model_state_words() {
   _setup
   local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
@@ -291,17 +292,44 @@ test_renderer_model_state_words() {
     style="${pair%%|*}" expected="${pair#*|}"
     input=$(jq --arg s "$style" '.output_style.name = $s | .effort.level = "xhigh" | .thinking.enabled = true | .fast_mode = true' <<< "$base")
     output=$(_render "$state" "$input" | _strip_ansi | head -1)
-    assert_contains "modes and style words for $style" "$output" "Opus 4.6 · xhigh~think~fast · $expected"
+    assert_contains "modes and style words for $style" "$output" "Opus 4.6 xhigh~think~fast · $expected"
   done
   # "@" separates filter from expected text, since jq filters contain "|".
-  for pair in '.effort.level = "high"@· high' '.thinking.enabled = true@· think' \
-              '.fast_mode = true@· fast' '.thinking.enabled = true | .fast_mode = true@· think~fast'; do
+  for pair in '.effort.level = "high"@high' '.thinking.enabled = true@think' \
+              '.fast_mode = true@fast' '.thinking.enabled = true | .fast_mode = true@think~fast'; do
     input=$(jq "${pair%%@*}" <<< "$base")
     output=$(_render "$state" "$input" | _strip_ansi | head -1)
     assert_contains "modes words for ${pair%%@*}" "$output" "Opus 4.6 ${pair#*@}"
   done
   output=$(_render "$state" "$base" | _strip_ansi | head -1)
   assert_not_contains "no trailing bullet without modes or style" "$output" "Opus 4.6 ·"
+  _teardown
+}
+
+# Opus 5.5, Fable and Mythos models always think, so "think" says nothing
+# there and is left out; effort and fast still show.
+test_renderer_think_hidden_when_always_on() {
+  _setup
+  local state='{"mode": "full", "width": "auto", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local id output
+  for id in claude-opus-5-5 us.anthropic.claude-opus-5-5-v1 claude-fable-5-2 claude-mythos-5-2; do
+    output=$(_render "$state" "$(jq '.effort.level = "high" | .thinking.enabled = true | .fast_mode = true' <<< "$(_make_input 42 5.00 "$id")")" | _strip_ansi | head -1)
+    assert_contains "effort and fast kept for $id" "$output" "high~fast"
+    assert_not_contains "think hidden for $id" "$output" "think"
+  done
+  output=$(_render "$state" "$(jq '.effort.level = "high" | .thinking.enabled = true' <<< "$(_make_input 42 5.00 claude-sonnet-5-5)")" | _strip_ansi | head -1)
+  assert_contains "think kept where it can be turned off" "$output" "Sonnet 5.5 high~think"
+  _teardown
+}
+
+test_renderer_model_state_colors() {
+  _setup
+  local state='{"mode": "full", "width": "auto", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local input raw
+  input=$(jq '.output_style.name = "concise" | .effort.level = "high" | .thinking.enabled = true' <<< "$(_make_input 42 5.00)")
+  raw=$(_render "$state" "$input" | head -1)
+  assert_contains "modes share the model's color run" "$raw" "Opus 4.6 high~think"
+  assert_contains "style uses the modes color" "$raw" $'\033[38;2;72;200;170mconcise'
   _teardown
 }
 
@@ -508,6 +536,29 @@ test_renderer_mcp_name_star_is_not_glob_expanded() {
   _teardown
 }
 
+# The chime segment shows a percentage only when the volume differs from the
+# default, so a fresh install does not carry a permanent "60%".
+test_renderer_chime_volume_shown_only_when_not_default() {
+  _setup
+  local base='{"mode": "full", "width": "auto", "terminal_bell": "on", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "chime_recent_styles": ["Marimba"]'
+  local output
+  output=$(_render "$base, \"chime_volume\": \"0.6\"}" "$(_make_input 42 0)" | _strip_ansi)
+  assert_contains "label shown at default volume" "$output" "Marimba"
+  assert_not_contains "no percentage at default volume" "$output" "Marimba 60%"
+  output=$(_render "$base, \"chime_volume\": \"1\"}" "$(_make_input 42 0)" | _strip_ansi)
+  assert_contains "percentage shown away from default" "$output" "Marimba 100%"
+  _teardown
+}
+
+test_config_chimes_toggle_unmutes_to_default() {
+  _setup
+  _configure layout full >/dev/null 2>&1
+  _configure chime-volume 0 >/dev/null 2>&1
+  _configure chimes >/dev/null 2>&1
+  assert_equals "unmute restores the default volume" "$(_state_field "chime_volume")" "0.6"
+  _teardown
+}
+
 test_renderer_non_numeric_chime_volume_does_not_error() {
   _setup
   local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1)", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
@@ -684,9 +735,258 @@ test_renderer_mcp_servers_from_plugins_and_connectors() {
     projects:{($p):{disabledMcpServers:["plugin:corp:sync-b"]}}}' > "$FAKE_HOME/.claude.json"
   local output
   output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
-  assert_contains "plugin, connector and chrome servers listed" "$output" "claude-in-chrome, inst-srv, Linear, sync-a"
+  assert_contains "plugin servers listed" "$output" "inst-srv, sync-a"
+  assert_contains "connector listed" "$output" "Linear"
+  assert_contains "chrome listed" "$output" "Chrome"
   assert_not_contains "disabled plugin's server hidden" "$output" "off-srv"
   assert_not_contains "project-disabled plugin server hidden" "$output" "sync-b"
+  _teardown
+}
+
+# Built-in and connector names carry vendor prefixes and mixed casing; they are
+# shortened so more fit before truncation. Local server names are left alone.
+test_renderer_mcp_display_names_shortened() {
+  _setup
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  jq -n '{mcpServers:{"Google Local":{}},
+    claudeAiMcpEverConnected:["claude.ai Claude Docs","claude.ai Google Sheets","claude.ai Gmail"],
+    claudeInChromeDefaultEnabled:true}' > "$FAKE_HOME/.claude.json"
+  local output
+  output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
+  assert_contains "chrome shortened" "$output" "Chrome"
+  assert_not_contains "chrome long name gone" "$output" "claude-in-chrome"
+  assert_contains "Claude prefix stripped" "$output" "Docs"
+  assert_not_contains "Claude Docs long name gone" "$output" "Claude Docs"
+  assert_contains "Google prefix stripped" "$output" "Sheets"
+  assert_not_contains "Google Sheets long name gone" "$output" "Google Sheets"
+  assert_contains "local server name untouched" "$output" "Google Local"
+  _teardown
+}
+
+# The list truncates from the end, so the servers most specific to this
+# project come first: local, then plugin, then connector, then built-in.
+test_renderer_mcp_ordered_by_source() {
+  _setup
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local pd="$FAKE_HOME/.claude/plugins"
+  mkdir -p "$pd/cache/m/pl/1"
+  echo '{"mcpServers":{"mid-srv":{"type":"http"}}}' > "$pd/cache/m/pl/1/.mcp.json"
+  jq -n --arg a "$pd/cache/m/pl/1" '{version:2, plugins:{"pl@m":[{installPath:$a}]}}' > "$pd/installed_plugins.json"
+  echo '{"enabledPlugins":{"pl@m":true}}' > "$FAKE_HOME/.claude/settings.json"
+  jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Asana"], claudeInChromeDefaultEnabled:true}' \
+    > "$FAKE_HOME/.claude.json"
+  local output
+  output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
+  local plug=$'\xee\xaa\x85' puzzle=$'\xef\x92\x92' cloud=$'\xef\x92\xac' globe=$'\xf3\xb0\xb3\xbe'
+  assert_contains "grouped in source order with a glyph each" "$output" \
+    "$plug zeta  $puzzle mid-srv  $cloud Asana  $globe Chrome"
+  _teardown
+}
+
+# A truncated list keeps every source visible: groups shrink to one name each
+# (last source first), each with its own "+N" hidden count.
+test_renderer_mcp_truncation_keeps_groups() {
+  _setup
+  local state='{"mode": "full", "width": "40", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Asana","claude.ai Basecamp","claude.ai Confluence","claude.ai Dropbox"],
+    claudeInChromeDefaultEnabled:true}' > "$FAKE_HOME/.claude.json"
+  local output
+  output=$(_render "$state" "$(_make_input 42 0)" | _strip_ansi)
+  local plug=$'\xee\xaa\x85' cloud=$'\xef\x92\xac' globe=$'\xf3\xb0\xb3\xbe'
+  assert_contains "truncated group keeps first name" "$output" "$plug zeta  $cloud Asana"
+  assert_contains "hidden count on the truncated group" "$output" " +"
+  assert_contains "later source still shown" "$output" "$globe Chrome"
+  assert_not_contains "old wording gone" "$output" "more"
+  _teardown
+}
+
+# When even one name per source does not fit, sources collapse to "icon +N",
+# last source first, so every tool type stays on the row.
+test_renderer_mcp_groups_collapse_to_counts() {
+  _setup
+  local state='{"mode": "full", "width": "50", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  jq -n '{mcpServers:{zeta:{}},
+    claudeAiMcpEverConnected:["claude.ai Asana Enterprise Workspace","claude.ai Basecamp Enterprise Workspace"],
+    claudeInChromeDefaultEnabled:true}' > "$FAKE_HOME/.claude.json"
+  local output
+  output=$(_render "$state" "$(_make_input 42 0)" | _strip_ansi)
+  local plug=$'\xee\xaa\x85' cloud=$'\xef\x92\xac' globe=$'\xf3\xb0\xb3\xbe'
+  assert_contains "every source shown, long one as a count" "$output" "$plug zeta  $cloud +2  $globe"
+  _teardown
+}
+
+# Connectors Claude Code has flagged as needing re-auth are shown dimmed at
+# the end when there is room, and dropped first (uncounted) when there is not.
+test_renderer_mcp_needs_auth_connector_dimmed_when_room() {
+  _setup
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Asana","claude.ai Gusto"], claudeInChromeDefaultEnabled:true}' \
+    > "$FAKE_HOME/.claude.json"
+  echo '{"claude.ai Gusto":{"timestamp":1}}' > "$FAKE_HOME/.claude/mcp-needs-auth-cache.json"
+  local raw output
+  raw=$(_render "$state" "$(_make_input 42 5.00)")
+  output=$(printf '%s' "$raw" | _strip_ansi)
+  local cloud=$'\xef\x92\xac' globe=$'\xf3\xb0\xb3\xbe'
+  assert_contains "needs-auth connector last, in its own group" "$output" "$cloud Asana  $globe Chrome  $cloud Gusto"
+  assert_contains "needs-auth connector dimmed" "$raw" $'\033[38;2;85;90;100m'"$cloud Gusto"
+  _teardown
+}
+
+test_renderer_mcp_needs_auth_connector_dropped_first() {
+  _setup
+  local state='{"mode": "full", "width": "40", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Asana","claude.ai Gusto Payroll Demo Sandbox Account"]}' \
+    > "$FAKE_HOME/.claude.json"
+  echo '{"claude.ai Gusto Payroll Demo Sandbox Account":{"timestamp":1}}' > "$FAKE_HOME/.claude/mcp-needs-auth-cache.json"
+  local output
+  output=$(_render "$state" "$(_make_input 42 0)" | _strip_ansi)
+  local plug=$'\xee\xaa\x85' cloud=$'\xef\x92\xac'
+  assert_contains "working servers kept" "$output" "$plug zeta  $cloud Asana"
+  assert_not_contains "needs-auth connector dropped" "$output" "Gusto"
+  assert_not_contains "dropped connector not counted" "$output" "Asana +"
+  _teardown
+}
+
+# User overrides from `nerdflair mcp-alias` / `mcp-hide` rename or remove a
+# server by its default display name; a hidden server is not counted.
+test_renderer_mcp_user_overrides() {
+  _setup
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_aliases": {"Calendar": "Cal", "Gusto": null, "zeta": "Zed"}}'
+  jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Google Calendar","claude.ai Gusto","claude.ai Asana"]}' \
+    > "$FAKE_HOME/.claude.json"
+  local output
+  output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
+  local plug=$'\xee\xaa\x85' cloud=$'\xef\x92\xac'
+  assert_contains "aliases applied and sorted by alias" "$output" "$plug Zed  $cloud Asana, Cal"
+  assert_not_contains "hidden server gone" "$output" "Gusto"
+  assert_not_contains "hidden server not counted" "$output" "Cal +"
+  _teardown
+}
+
+# Well-known servers declared in lowercase get their brand spelling, and
+# Calendar shortens to Cal. Names a user cased themselves are left alone.
+test_renderer_mcp_builtin_display_names() {
+  _setup
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  jq -n '{mcpServers:{github:{}, "laravel-boost":{}, gitLab:{}, zeta:{}},
+    claudeAiMcpEverConnected:["claude.ai Google Calendar","claude.ai Gmail"]}' > "$FAKE_HOME/.claude.json"
+  local pd="$FAKE_HOME/.claude/plugins"
+  mkdir -p "$pd/cache/m/sl/1"
+  echo '{"mcpServers":{"slack":{"type":"http"}}}' > "$pd/cache/m/sl/1/.mcp.json"
+  jq -n --arg a "$pd/cache/m/sl/1" '{version:2, plugins:{"sl@m":[{installPath:$a}]}}' > "$pd/installed_plugins.json"
+  echo '{"enabledPlugins":{"sl@m":true}}' > "$FAKE_HOME/.claude/settings.json"
+  local output
+  output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
+  assert_contains "brand casing for local servers" "$output" "GitHub, gitLab, Laravel Boost, zeta"
+  assert_contains "brand casing for plugin servers" "$output" "Slack"
+  assert_contains "Calendar shortened" "$output" " Cal"
+  assert_not_contains "Calendar long form gone" "$output" "Calendar"
+  assert_contains "Gmail shown as Mail" "$output" "Cal, Mail"
+  assert_not_contains "Gmail long form gone" "$output" "Gmail"
+  _teardown
+}
+
+# An override can name a server by its configured or its displayed spelling,
+# in any case, so `mcp-alias slack slack` restores the lowercase name.
+test_renderer_mcp_override_matches_configured_name() {
+  _setup
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_aliases": {"github": "gh", "CAL": "Calendar"}}'
+  jq -n '{mcpServers:{github:{}}, claudeAiMcpEverConnected:["claude.ai Google Calendar"]}' > "$FAKE_HOME/.claude.json"
+  local output
+  output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
+  assert_contains "configured name matched" "$output" " gh "
+  assert_contains "displayed name matched case-insensitively" "$output" "Calendar"
+  _teardown
+}
+
+# Claude Code logs tool-list changes to the session transcript as
+# deferred_tools_delta attachments. Appends one with the given tool names;
+# a name starting with "-" is logged as removed.
+_transcript_delta() {
+  local file="$1" added=() removed=() n
+  shift
+  for n in "$@"; do
+    if [[ "$n" == -* ]]; then removed+=("${n#-}"); else added+=("$n"); fi
+  done
+  # "--" stops jq reading the "-"-prefixed names as options.
+  jq -cn '$ARGS.positional as $all
+    | {type: "attachment", attachment: {type: "deferred_tools_delta",
+        addedNames: [$all[] | select(startswith("+")) | .[1:]],
+        removedNames: [$all[] | select(startswith("-")) | .[1:]]}}' \
+    --args -- ${added[@]+"${added[@]/#/+}"} ${removed[@]+"${removed[@]/#/-}"} >> "$file"
+}
+
+_connector_state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+
+# ~/.claude.json lists every connector ever connected; the transcript says
+# which ones this session actually has, so removed connectors drop out.
+test_renderer_connectors_follow_transcript() {
+  _setup
+  jq -n '{claudeAiMcpEverConnected:["claude.ai Gmail","claude.ai Claude Docs","claude.ai Gusto DEMO","claude.ai Expedia"]}' \
+    > "$FAKE_HOME/.claude.json"
+  local t="$TMPDIR_ROOT/session.jsonl"
+  echo '{"type":"user","message":"hi"}' > "$t"
+  _transcript_delta "$t" mcp__claude_ai_Gmail__search_threads mcp__claude_ai_Gmail__send_message \
+    mcp__claude_ai_Claude_Docs__create mcp__claude_ai_Expedia__search_flights mcp__other__tool
+  _transcript_delta "$t" -mcp__claude_ai_Expedia__search_flights
+  local input output
+  input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
+  output=$(_render "$_connector_state" "$input" | _strip_ansi)
+  assert_contains "live connectors shown" "$output" "Docs, Mail"
+  assert_not_contains "never-live connector hidden" "$output" "Gusto"
+  assert_not_contains "disconnected connector hidden" "$output" "Expedia"
+  _teardown
+}
+
+# A connector whose only tools are the authentication pair needs re-auth.
+test_renderer_connector_with_only_auth_tools_needs_auth() {
+  _setup
+  jq -n '{claudeAiMcpEverConnected:["claude.ai Gmail","claude.ai Google Calendar"]}' > "$FAKE_HOME/.claude.json"
+  local t="$TMPDIR_ROOT/session.jsonl"
+  _transcript_delta "$t" mcp__claude_ai_Gmail__search_threads \
+    mcp__claude_ai_Google_Calendar__authenticate mcp__claude_ai_Google_Calendar__complete_authentication
+  local input raw
+  input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
+  raw=$(_render "$_connector_state" "$input")
+  assert_contains "needs-auth connector dimmed at the end" "$raw" $'\033[38;2;85;90;100m\xef\x92\xac Cal'
+  _teardown
+}
+
+# Without any tool-list deltas (tool search off, or an older transcript) the
+# ever-connected list is used as before.
+test_renderer_connectors_without_transcript_deltas() {
+  _setup
+  jq -n '{claudeAiMcpEverConnected:["claude.ai Gmail","claude.ai Gusto DEMO"]}' > "$FAKE_HOME/.claude.json"
+  local t="$TMPDIR_ROOT/session.jsonl"
+  echo '{"type":"user","message":"hi"}' > "$t"
+  local input output
+  input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
+  output=$(_render "$_connector_state" "$input" | _strip_ansi)
+  assert_contains "falls back to ever-connected" "$output" "Gusto DEMO, Mail"
+  _teardown
+}
+
+# Later renders read only what was appended since the last one, and a
+# half-written last line is left for the next render.
+test_renderer_connectors_read_incrementally() {
+  _setup
+  jq -n '{claudeAiMcpEverConnected:["claude.ai Gmail","claude.ai Expedia"]}' > "$FAKE_HOME/.claude.json"
+  local t="$TMPDIR_ROOT/session.jsonl"
+  _transcript_delta "$t" mcp__claude_ai_Gmail__search_threads
+  local input output err="$TMPDIR_ROOT/err"
+  input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
+  output=$(_render "$_connector_state" "$input" | _strip_ansi)
+  assert_not_contains "Expedia not yet live" "$output" "Expedia"
+  printf '{"type":"attachment","attachment":{"type":"deferred_tools_delta","addedNames":["mcp__claude_ai_Exp' >> "$t"
+  output=$(_render "$_connector_state" "$input" 2>"$err" | _strip_ansi)
+  assert_equals "partial line causes no error" "" "$(cat "$err")"
+  assert_not_contains "partial line not applied" "$output" "Expedia"
+  printf 'edia__search_flights"],"removedNames":[]}}\n' >> "$t"
+  output=$(_render "$_connector_state" "$input" | _strip_ansi)
+  assert_contains "completed line applied" "$output" "Expedia, Mail"
+  _transcript_delta "$t" -mcp__claude_ai_Gmail__search_threads
+  output=$(_render "$_connector_state" "$input" | _strip_ansi)
+  assert_not_contains "later removal applied" "$output" "Mail"
   _teardown
 }
 
@@ -730,6 +1030,7 @@ test_config_install_on_fresh_home_writes_defaults() {
   _configure install >/dev/null 2>&1 || true
   assert_equals "install default mode" "$(_state_field "mode")" "full"
   assert_equals "install default chime events" "$(_state_field "chime_events")" "Notification,PermissionRequest,PreCompact,SessionEnd,SessionStart,Stop"
+  assert_equals "install default chime volume is 60%" "$(_state_field "chime_volume")" "0.6"
   assert_not_contains "dead flair field no longer written" "$(cat "$FAKE_HOME/.claude/nerdflair/state.json")" "flair"
   _teardown
 }
@@ -803,6 +1104,56 @@ test_config_layout_direct_set() {
   assert_equals "set compact" "$(_state_field "mode")" "compact"
   _configure layout minimal >/dev/null 2>&1
   assert_equals "set minimal" "$(_state_field "mode")" "minimal"
+  _teardown
+}
+
+# MCP overrides are keyed by the name the status line shows by default.
+_mcp_override() {
+  jq -c --arg k "$1" '.mcp_aliases | if has($k) then .[$k] else "<unset>" end' "$FAKE_HOME/.claude/nerdflair/state.json"
+}
+
+test_config_mcp_alias_hide_show() {
+  _setup
+  _configure layout full >/dev/null 2>&1
+  _configure mcp-alias Calendar Cal >/dev/null 2>&1
+  assert_equals "alias stored" "$(_mcp_override Calendar)" '"Cal"'
+  _configure mcp-hide "Gusto DEMO" >/dev/null 2>&1
+  assert_equals "hide stored as null" "$(_mcp_override "Gusto DEMO")" "null"
+  _configure mcp-show Calendar >/dev/null 2>&1
+  assert_equals "show removes the override" "$(_mcp_override Calendar)" '"<unset>"'
+  _teardown
+}
+
+test_config_mcp_overrides_survive_other_settings() {
+  _setup
+  _configure layout full >/dev/null 2>&1
+  _configure mcp-hide Gusto >/dev/null 2>&1
+  _configure layout compact >/dev/null 2>&1
+  assert_equals "override kept after a full state write" "$(_mcp_override Gusto)" "null"
+  _teardown
+}
+
+test_config_mcp_alias_requires_name_and_display() {
+  _setup
+  _configure layout full >/dev/null 2>&1
+  local rc=0
+  _configure mcp-alias Calendar >/dev/null 2>&1 || rc=$?
+  assert_exit_code "alias without display name exits nonzero" "1" "$rc"
+  rc=0
+  _configure mcp-hide >/dev/null 2>&1 || rc=$?
+  assert_exit_code "hide without a name exits nonzero" "1" "$rc"
+  _teardown
+}
+
+test_config_mcp_alias_lists_overrides() {
+  _setup
+  _configure layout full >/dev/null 2>&1
+  _configure mcp-alias Calendar Cal >/dev/null 2>&1
+  _configure mcp-hide Gusto >/dev/null 2>&1
+  local output
+  output=$(_configure mcp-alias 2>&1 | _strip_ansi)
+  assert_contains "alias listed" "$output" "Calendar: Cal"
+  assert_contains "hidden server listed" "$output" "Gusto: hidden"
   _teardown
 }
 

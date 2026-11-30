@@ -110,6 +110,13 @@ shopt -u nocasematch
 # MCP servers — aggregate from global ~/.claude.json, project-scoped servers
 # in ~/.claude.json, and project/cwd .mcp.json files.
 # Only active (non-disabled, not project-disabled) servers are collected.
+# Each entry is "<source rank><TAB><name>"; the rank orders the list so the
+# servers most specific to this project survive truncation.
+MCP_SRC_LOCAL=1
+MCP_SRC_PLUGIN=2
+MCP_SRC_CONNECTOR=3
+MCP_SRC_BUILTIN=4
+MCP_SRC_NEEDS_AUTH=5  # connectors Claude Code has flagged as needing re-auth
 mcp_enabled=0
 mcp_names=()
 _claude_json="$HOME/.claude.json"
@@ -176,7 +183,7 @@ for mcp_file in "${_mcp_files[@]}"; do
         if [[ "$mcp_file" != "$_claude_json" ]] && ! _mcpjson_approved "$_name"; then
           continue
         fi
-        mcp_names+=("$(_sanitize "$_name")")
+        mcp_names+=("${MCP_SRC_LOCAL}"$'\t'"$(_sanitize "$_name")")
         (( mcp_enabled++ ))
       fi
     done < <(jq -r '[.mcpServers // {} | to_entries[] | select(.value.disabled != true) | .key] | sort[]' "$mcp_file" 2>/dev/null)
@@ -186,7 +193,7 @@ done
 if [[ -n "$project_dir" && -f "$_claude_json" ]]; then
   while IFS= read -r _name; do
     if [[ -n "$_name" ]] && ! _is_proj_disabled "$_name"; then
-      mcp_names+=("$(_sanitize "$_name")")
+      mcp_names+=("${MCP_SRC_LOCAL}"$'\t'"$(_sanitize "$_name")")
       (( mcp_enabled++ ))
     fi
   done < <(jq -r --arg p "$project_dir" '[.projects[$p].mcpServers // {} | to_entries[] | select(.value.disabled != true) | .key] | sort[]' "$_claude_json" 2>/dev/null)
@@ -240,7 +247,7 @@ for _entry in ${_plugin_list[@]+"${_plugin_list[@]}"}; do
     while IFS= read -r _name; do
       [[ -n "$_name" ]] || continue
       _is_proj_disabled "plugin:${_pname}:${_name}" && continue
-      mcp_names+=("$(_sanitize "$_name")")
+      mcp_names+=("${MCP_SRC_PLUGIN}"$'\t'"$(_sanitize "$_name")")
     done < <(jq -r '(if (.mcpServers | type) == "object" then .mcpServers
                      elif has("mcpServers") or has("name") then {}
                      else . end)
@@ -250,36 +257,224 @@ done
 # claude.ai connectors live server-side; ~/.claude.json records the ones this
 # machine has connected, as "claude.ai <name>". Claude in Chrome is built in
 # and recorded as a flag.
+# Connector names carry a vendor prefix ("Google Sheets", "Claude Docs") that
+# adds width without telling servers apart, so it is dropped for display.
+_connector_display_name() {
+  local _n="$1"
+  case "$_n" in
+    "Google "?*) _n="${_n#Google }" ;;
+    "Claude "?*) _n="${_n#Claude }" ;;
+  esac
+  printf '%s' "$_n"
+}
+# Live claude.ai connectors. claudeAiMcpEverConnected never forgets a
+# connector, so a removed one would stay listed. Claude Code logs every change
+# to the session's tool list in the transcript (an undocumented
+# "deferred_tools_delta" attachment), naming connector tools
+# "mcp__claude_ai_<Name>__<tool>". The live tool set is kept in a per-session
+# cache with the byte offset read so far, so each render reads only new lines.
+# If the transcript has no such entries (tool search off, or the format
+# changed), _live_known stays false and the ever-connected list is used as is.
+_live_known=false
+_live_tools=()
+if [[ -n "$transcript" && -f "$transcript" && -n "$session_id" ]]; then
+  mkdir -p "$NF_CACHE_DIR" 2>/dev/null
+  _lc_file="$NF_CACHE_DIR/connectors-${session_id}"
+  _lc_offset=0
+  _lc_seen=0
+  _lc_prev=()
+  if [[ -f "$_lc_file" ]]; then
+    {
+      IFS= read -r _lc_offset
+      IFS= read -r _lc_seen
+      while IFS= read -r _lc_line; do
+        [[ "$_lc_line" =~ ^mcp__claude_ai_[A-Za-z0-9_-]+$ ]] && _lc_prev+=("$_lc_line")
+      done
+    } < "$_lc_file"
+    [[ "$_lc_offset" =~ ^[0-9]+$ ]] || _lc_offset=0
+    [[ "$_lc_seen" == "1" ]] || _lc_seen=0
+  fi
+  _lc_size=$(wc -c < "$transcript" 2>/dev/null | tr -d ' ')
+  [[ "$_lc_size" =~ ^[0-9]+$ ]] || _lc_size=0
+  # A shorter file is a new transcript: start over.
+  if (( _lc_size < _lc_offset )); then
+    _lc_offset=0; _lc_seen=0; _lc_prev=()
+  fi
+  # Stop at the last complete line; a half-written one is read next time.
+  _lc_end=$_lc_size
+  if (( _lc_size > _lc_offset )) && [[ -n "$(tail -c 1 "$transcript")" ]]; then
+    _lc_end=$(( _lc_size - $(tail -n 1 "$transcript" | wc -c | tr -d ' ') ))
+  fi
+  if (( _lc_end > _lc_offset )); then
+    _lc_changes=$(tail -c +$(( _lc_offset + 1 )) "$transcript" | head -c $(( _lc_end - _lc_offset )) \
+      | grep -F '"deferred_tools_delta"' \
+      | jq -r 'select(.type == "attachment" and .attachment.type == "deferred_tools_delta")
+               | "seen",
+                 ((.attachment.addedNames // [])[] | strings | select(startswith("mcp__claude_ai_")) | "+" + .),
+                 ((.attachment.removedNames // [])[] | strings | select(startswith("mcp__claude_ai_")) | "-" + .)' 2>/dev/null)
+    [[ "$_lc_changes" == *seen* ]] && _lc_seen=1
+    _lc_new=()
+    while IFS= read -r _lc_line; do
+      [[ -n "$_lc_line" ]] && _lc_new+=("$_lc_line")
+    done < <({ for _lc_t in ${_lc_prev[@]+"${_lc_prev[@]}"}; do printf '+%s\n' "$_lc_t"; done
+               printf '%s\n' "$_lc_changes"; } \
+             | awk '/^\+/ { s[substr($0, 2)] = 1 } /^-/ { delete s[substr($0, 2)] } END { for (k in s) print k }')
+    _lc_prev=(${_lc_new[@]+"${_lc_new[@]}"})
+    _lc_tmp="${_lc_file}.tmp.$$"
+    { printf '%s\n%s\n' "$_lc_end" "$_lc_seen"
+      for _lc_t in ${_lc_prev[@]+"${_lc_prev[@]}"}; do printf '%s\n' "$_lc_t"; done
+    } > "$_lc_tmp" 2>/dev/null && mv "$_lc_tmp" "$_lc_file" 2>/dev/null
+  fi
+  if [[ "$_lc_seen" == "1" ]]; then
+    _live_known=true
+    _live_tools=(${_lc_prev[@]+"${_lc_prev[@]}"})
+  fi
+fi
+# Connector state from the live tool set: "live", "auth" (only the
+# authenticate tools, so it is waiting on re-authentication) or "gone".
+# Tool names replace characters outside [A-Za-z0-9_-] with "_". Sets
+# _connector_state.
+_live_connector_state() {
+  local _prefix="mcp__claude_ai_${1//[^A-Za-z0-9_-]/_}__" _t _tool _any=false
+  _connector_state="gone"
+  for _t in ${_live_tools[@]+"${_live_tools[@]}"}; do
+    [[ "$_t" == "$_prefix"* ]] || continue
+    _any=true
+    _tool="${_t#"$_prefix"}"
+    if [[ "$_tool" != "authenticate" && "$_tool" != "complete_authentication" ]]; then
+      _connector_state="live"
+      return
+    fi
+  done
+  [[ "$_any" == "true" ]] && _connector_state="auth"
+}
+# Claude Code records connectors waiting on re-authentication in an
+# undocumented cache keyed by the same "claude.ai <name>" string. They rank
+# last so they are the first dropped when space is short.
+_needs_auth_names=()
+while IFS= read -r _name; do
+  [[ -n "$_name" ]] && _needs_auth_names+=("$_name")
+done < <(jq -r 'if type == "object" then keys[] else empty end' "$HOME/.claude/mcp-needs-auth-cache.json" 2>/dev/null)
+_needs_auth() {
+  local _e
+  for _e in ${_needs_auth_names[@]+"${_needs_auth_names[@]}"}; do [[ "$_e" == "$1" ]] && return 0; done
+  return 1
+}
 if [[ -f "$_claude_json" ]]; then
   while IFS= read -r _name; do
     [[ -n "$_name" ]] || continue
     _is_proj_disabled "$_name" && continue
-    mcp_names+=("$(_sanitize "${_name#claude.ai }")")
+    _src="$MCP_SRC_CONNECTOR"
+    if [[ "$_live_known" == "true" ]]; then
+      _live_connector_state "${_name#claude.ai }"
+      [[ "$_connector_state" == "gone" ]] && continue
+      [[ "$_connector_state" == "auth" ]] && _src="$MCP_SRC_NEEDS_AUTH"
+    else
+      _needs_auth "$_name" && _src="$MCP_SRC_NEEDS_AUTH"
+    fi
+    mcp_names+=("${_src}"$'\t'"$(_sanitize "$(_connector_display_name "${_name#claude.ai }")")")
   done < <(jq -r '.claudeAiMcpEverConnected // [] | .[] | strings' "$_claude_json" 2>/dev/null)
   if [[ "$(jq -r '.claudeInChromeDefaultEnabled // false' "$_claude_json" 2>/dev/null)" == "true" ]] \
      && ! _is_proj_disabled "claude-in-chrome"; then
-    mcp_names+=("claude-in-chrome")
+    mcp_names+=("${MCP_SRC_BUILTIN}"$'\t'"Chrome")
   fi
 fi
-# Sort names alphabetically (handles names from multiple files).
+# Built-in display names. Servers are usually declared in lowercase
+# ("slack"), so well-known ones get their brand spelling; only an exact
+# lowercase match is changed, so a name the user cased themselves is kept.
+# Long connector names get a short form. Sets _mcp_display (no subshell).
+_mcp_builtin_display() {
+  case "$1" in
+    asana)         _mcp_display="Asana" ;;
+    atlassian)     _mcp_display="Atlassian" ;;
+    confluence)    _mcp_display="Confluence" ;;
+    context7)      _mcp_display="Context7" ;;
+    discord)       _mcp_display="Discord" ;;
+    figma)         _mcp_display="Figma" ;;
+    firebase)      _mcp_display="Firebase" ;;
+    github)        _mcp_display="GitHub" ;;
+    gitlab)        _mcp_display="GitLab" ;;
+    imessage)      _mcp_display="iMessage" ;;
+    jira)          _mcp_display="Jira" ;;
+    laravel-boost) _mcp_display="Laravel Boost" ;;
+    linear)        _mcp_display="Linear" ;;
+    notion)        _mcp_display="Notion" ;;
+    playwright)    _mcp_display="Playwright" ;;
+    sentry)        _mcp_display="Sentry" ;;
+    serena)        _mcp_display="Serena" ;;
+    slack)         _mcp_display="Slack" ;;
+    stripe)        _mcp_display="Stripe" ;;
+    supabase)      _mcp_display="Supabase" ;;
+    telegram)      _mcp_display="Telegram" ;;
+    terraform)     _mcp_display="Terraform" ;;
+    vercel)        _mcp_display="Vercel" ;;
+    Calendar)      _mcp_display="Cal" ;;
+    Gmail)         _mcp_display="Mail" ;;  # like Cal, Drive, Docs: no vendor mark
+    *)             _mcp_display="$1" ;;
+  esac
+}
+# User overrides from `nerdflair mcp-alias` / `mcp-hide`. A key matches the
+# server's configured name or its displayed name, ignoring case. A null or
+# empty value hides the server (and it is not counted).
+_mcp_override_keys=()
+_mcp_override_vals=()
+if [[ -f "$NF_STATE_FILE" ]]; then
+  while IFS=$'\t' read -r _ok _ov; do
+    [[ -n "$_ok" ]] || continue
+    _mcp_override_keys+=("$_ok")
+    _mcp_override_vals+=("$_ov")
+  done < <(jq -r '.mcp_aliases // {} | if type == "object" then to_entries[] else empty end
+                  | "\(.key | gsub("\t"; " "))\t\(.value // "" | tostring | gsub("\t"; " "))"' "$NF_STATE_FILE" 2>/dev/null)
+fi
+if (( ${#mcp_names[@]} > 0 )); then
+  _mcp_kept=()
+  for _entry in "${mcp_names[@]}"; do
+    _mn="${_entry#*$'\t'}"
+    # Case-sensitive on purpose: only exact lowercase names are rebranded.
+    _mcp_builtin_display "$_mn"
+    _hidden=false
+    shopt -s nocasematch
+    for (( _oi = 0; _oi < ${#_mcp_override_keys[@]}; _oi++ )); do
+      if [[ "${_mcp_override_keys[$_oi]}" == "$_mn" || "${_mcp_override_keys[$_oi]}" == "$_mcp_display" ]]; then
+        if [[ -z "${_mcp_override_vals[$_oi]}" ]]; then
+          _hidden=true
+        else
+          _mcp_display=$(_sanitize "${_mcp_override_vals[$_oi]}")
+        fi
+        break
+      fi
+    done
+    shopt -u nocasematch
+    [[ "$_hidden" == "true" ]] || _mcp_kept+=("${_entry%%$'\t'*}"$'\t'"$_mcp_display")
+  done
+  mcp_names=(${_mcp_kept[@]+"${_mcp_kept[@]}"})
+fi
+# Sort by source rank, then alphabetically within a source. A server declared
+# in more than one place is kept once, at its most specific source.
 # Guard the empty case: bash 3.2 + set -u rejects "${arr[@]}" on an empty
 # array, and printf would still emit one blank line for sort to return.
 mcp_names_sorted=()
+mcp_sources_sorted=()
 if (( ${#mcp_names[@]} > 0 )); then
-  # -u: the same server can be declared in more than one place.
-  while IFS= read -r _mn; do mcp_names_sorted+=("$_mn"); done < <(printf "%s\n" "${mcp_names[@]}" | sort -fu)
+  while IFS=$'\t' read -r _ms _mn; do
+    mcp_sources_sorted+=("$_ms")
+    mcp_names_sorted+=("$_mn")
+  done < <(printf "%s\n" "${mcp_names[@]}" | sort -t$'\t' -k1,1n -k2,2f | awk -F'\t' '!seen[tolower($2)]++')
 fi
 mcp_enabled=${#mcp_names_sorted[@]}
+# Servers that are usable now; needs-auth connectors sort after all of them.
+mcp_active=0
+for _ms in ${mcp_sources_sorted[@]+"${mcp_sources_sorted[@]}"}; do
+  (( _ms < MCP_SRC_NEEDS_AUTH )) && (( mcp_active++ ))
+done
 
 # ── Colors (4-color palette + brand) ──────────────────────────────────
 # Primary: workspace identity
 BLUE="\033[38;2;95;179;255m"
 MAGENTA="\033[38;2;198;120;221m"
 CYAN="\033[38;2;86;182;194m"
-# Model-state modes segment (effort, thinking, fast)
+# Output style segment (effort, thinking and fast share the model's color)
 STATE_COLOR="\033[38;2;72;200;170m"
-# Output style segment: a softer sibling of STATE_COLOR
-STYLE_COLOR="\033[38;2;140;200;180m"
 # Muted: secondary info (timing, chime)
 MAUVE="\033[38;2;145;130;155m"
 # MCP tool list
@@ -305,7 +500,6 @@ if [[ "$_SL_COLOR_MODE" == "mono" ]]; then
   MAGENTA="\033[38;2;170;170;170m"
   CYAN="\033[38;2;180;180;180m"
   STATE_COLOR="\033[38;2;150;150;150m"
-  STYLE_COLOR="\033[38;2;150;150;150m"
   MAUVE="\033[38;2;140;140;140m"
   MCP_COLOR="\033[38;2;170;170;170m"
   MUSTARD="\033[38;2;185;185;185m"
@@ -319,7 +513,6 @@ elif [[ "$_SL_COLOR_MODE" == "muted" ]]; then
   MAGENTA="\033[38;2;170;145;185m"
   CYAN="\033[38;2;130;165;170m"
   STATE_COLOR="\033[38;2;95;175;150m"
-  STYLE_COLOR="\033[38;2;140;175;162m"
   MAUVE="\033[38;2;140;135;150m"
   MCP_COLOR="\033[38;2;170;138;142m"
   MUSTARD="\033[38;2;185;170;115m"
@@ -701,37 +894,108 @@ _fmt_duration() {
 }
 
 # ── MCP servers segment ─────────────────────────────────────────
+# Servers are shown in groups by source, each with its own glyph, so a
+# connector or built-in is not mistaken for a server this project configured:
+#   terminal local, plug plugin, cloud claude.ai connector, clicking cursor built-in.
+# Connectors needing re-auth come last as a dimmed cloud group, shown only
+# when the whole list fits; otherwise they are dropped and not counted.
+# When the row is tight every other source stays visible: groups shrink to
+# one name each, then to "icon +N", last source first, before the segment
+# falls back to a plain count.
 mcp_segment=""
 mcp_segment_expanded=""
-if (( mcp_enabled > 0 )); then
-  mcp_icon=$'\xef\x87\xa6'  # U+F1E6
-  mcp_segment="${MCP_COLOR}${mcp_icon} ${mcp_enabled} MCP${RESET}"
-  # Build expanded form with sorted names: "MCP proxy, slack" (list only, no count)
-  # Also build truncated variants: "Slack, Glean, 4 more"
-  if (( ${#mcp_names_sorted[@]} > 0 )); then
-    _mcp_name_list=""
-    for _mn in "${mcp_names_sorted[@]}"; do
-      [[ -n "$_mcp_name_list" ]] && _mcp_name_list+=", "
-      _mcp_name_list+="$_mn"
-    done
-    mcp_segment_expanded="${MCP_COLOR}${mcp_icon} ${_mcp_name_list}${RESET}"
-
-    # Build truncated variants showing first N names + ", X more"
-    _mcp_count=${#mcp_names_sorted[@]}
-    mcp_segments_truncated=()
-    if (( _mcp_count > 1 )); then
-      for (( _i = _mcp_count - 1; _i >= 1; _i-- )); do
-        _partial=""
-        for (( _j = 0; _j < _i; _j++ )); do
-          [[ -n "$_partial" ]] && _partial+=", "
-          _partial+="${mcp_names_sorted[$_j]}"
-        done
-        _remaining=$(( _mcp_count - _i ))
-        _partial+=", ${_remaining} more"
-        mcp_segments_truncated+=("${MCP_COLOR}${mcp_icon} ${_partial}${RESET}")
-      done
-    fi
+mcp_segments_truncated=()
+MCP_ICON_LOCAL=$'\xee\xaa\x85'         # U+EA85 codicon terminal
+MCP_ICON_PLUGIN=$'\xef\x92\x92'        # U+F492 octicon plug
+MCP_ICON_CONNECTOR=$'\xef\x92\xac'      # U+F4AC octicon cloud
+MCP_ICON_BUILTIN=$'\xf3\xb0\xb3\xbe'    # U+F0CFE md cursor click outline
+MCP_GROUP_SEP="  "
+# One entry per source group: its rank, first index into mcp_names_sorted,
+# and size. _mcp_group_show holds how many names each group shows: -1 omits
+# the group, 0 shows only "icon +N".
+_mcp_group_src=()
+_mcp_group_start=()
+_mcp_group_size=()
+_mcp_group_show=()
+for (( _k = 0; _k < mcp_enabled; _k++ )); do
+  _g=$(( ${#_mcp_group_src[@]} - 1 ))
+  if (( _g < 0 )) || [[ "${_mcp_group_src[$_g]}" != "${mcp_sources_sorted[$_k]}" ]]; then
+    _mcp_group_src+=("${mcp_sources_sorted[$_k]}")
+    _mcp_group_start+=("$_k")
+    _mcp_group_size+=(1)
+    _mcp_group_show+=(1)
+  else
+    _mcp_group_size[$_g]=$(( ${_mcp_group_size[$_g]} + 1 ))
+    _mcp_group_show[$_g]=${_mcp_group_size[$_g]}
   fi
+done
+_mcp_groups=${#_mcp_group_src[@]}
+# Sets _mcp_rendered from _mcp_group_show. Writes a variable instead of
+# printing so the per-variant loop below forks no subshells.
+_mcp_render_groups() {
+  local _g _k _shown _hidden _icon _color _start
+  _mcp_rendered=""
+  for (( _g = 0; _g < _mcp_groups; _g++ )); do
+    _shown=${_mcp_group_show[$_g]}
+    (( _shown < 0 )) && continue
+    _color="$MCP_COLOR"
+    case "${_mcp_group_src[$_g]}" in
+      "$MCP_SRC_PLUGIN")     _icon="$MCP_ICON_PLUGIN" ;;
+      "$MCP_SRC_CONNECTOR")  _icon="$MCP_ICON_CONNECTOR" ;;
+      "$MCP_SRC_BUILTIN")    _icon="$MCP_ICON_BUILTIN" ;;
+      "$MCP_SRC_NEEDS_AUTH") _icon="$MCP_ICON_CONNECTOR"; _color="$DIM" ;;
+      *)                     _icon="$MCP_ICON_LOCAL" ;;
+    esac
+    [[ -n "$_mcp_rendered" ]] && _mcp_rendered+="${MCP_GROUP_SEP}"
+    _mcp_rendered+="${_color}${_icon} "
+    _start=${_mcp_group_start[$_g]}
+    for (( _k = 0; _k < _shown; _k++ )); do
+      (( _k > 0 )) && _mcp_rendered+=", "
+      _mcp_rendered+="${mcp_names_sorted[$(( _start + _k ))]}"
+    done
+    _hidden=$(( ${_mcp_group_size[$_g]} - _shown ))
+    if (( _hidden > 0 )); then
+      (( _shown > 0 )) && _mcp_rendered+=" "
+      _mcp_rendered+="+${_hidden}"
+    fi
+    _mcp_rendered+="${RESET}"
+  done
+}
+_mcp_add_variant() {
+  _mcp_render_groups
+  [[ -n "$_mcp_rendered" ]] && mcp_segments_truncated+=("$_mcp_rendered")
+}
+if (( mcp_enabled > 0 )); then
+  (( mcp_active > 0 )) && mcp_segment="${MCP_COLOR}${MCP_ICON_LOCAL} ${mcp_active} MCP${RESET}"
+  _mcp_render_groups
+  mcp_segment_expanded="$_mcp_rendered"
+  # Truncated variants, most shown first.
+  # 1. Drop the needs-auth group (always the last group when present).
+  _g=$(( _mcp_groups - 1 ))
+  if [[ "${_mcp_group_src[$_g]}" == "$MCP_SRC_NEEDS_AUTH" ]]; then
+    _mcp_group_show[$_g]=-1
+    _mcp_add_variant
+  fi
+  # 2. Shrink groups one name at a time, last source first, down to one name.
+  while :; do
+    _shrunk=false
+    for (( _g = _mcp_groups - 1; _g >= 0; _g-- )); do
+      if (( ${_mcp_group_show[$_g]} > 1 )); then
+        _mcp_group_show[$_g]=$(( ${_mcp_group_show[$_g]} - 1 ))
+        _shrunk=true
+        break
+      fi
+    done
+    [[ "$_shrunk" == "true" ]] || break
+    _mcp_add_variant
+  done
+  # 3. Collapse groups to "icon +N", last source first.
+  for (( _g = _mcp_groups - 1; _g >= 0; _g-- )); do
+    if (( ${_mcp_group_show[$_g]} == 1 )); then
+      _mcp_group_show[$_g]=0
+      _mcp_add_variant
+    fi
+  done
 fi
 
 
@@ -902,9 +1166,12 @@ _alpha_circle_glyph() {
 model_text="$model"
 
 # ── Model-state segments: modes (effort/thinking/fast) and output style ──
-# Both trail the model as their own bullet-separated segments, and each has
-# three forms: words, icons, or hidden, with the mode words joined by
-# tildes ("xhigh~think~fast") and the mode icons by spaces. When row 1 is tight they condense
+# Modes describe how the model is configured, so they follow the model name
+# after a single space, in the model's color. The output style is a system
+# prompt choice independent of the model, so it is its own bullet-separated
+# segment. Each has three forms: words, icons, or hidden, with the mode words
+# joined by tildes ("xhigh~think~fast") and the mode icons by spaces. When
+# row 1 is tight they condense
 # in this order, before the model name truncates:
 #   1. style words -> style icon
 #   2. modes words -> modes icons
@@ -915,7 +1182,15 @@ _think_icon=$'\xf3\xb0\x9f\x83'  # U+F07C3 nf-md-dots_horizontal_circle (thinkin
 _fast_icon=$'\xf3\xb0\xa0\xa0'   # U+F0820 nf-md-lightning_bolt_circle (fast)
 modes_words="$effort_level"      # e.g. "xhigh~think~fast"
 modes_icons="$effort_level"      # e.g. "xhigh <think-icon> <fast-icon>"
-if [[ "$thinking_enabled" == "true" ]]; then
+# Opus 5.5 and the Fable and Mythos models cannot turn thinking off, so
+# "think" would always show and say nothing; it is left out for them.
+_thinking_always_on=false
+shopt -s nocasematch
+if [[ "$model" == "Opus 5.5" || "$model" == Fable* || "$raw_model" == *mythos* ]]; then
+  _thinking_always_on=true
+fi
+shopt -u nocasematch
+if [[ "$thinking_enabled" == "true" && "$_thinking_always_on" == "false" ]]; then
   modes_words+="${modes_words:+~}think"
   modes_icons+="${modes_icons:+ }${_think_icon}"
 fi
@@ -954,15 +1229,16 @@ chrome=7
 text_budget=$(( left_budget - chrome ))
 (( text_budget < 10 )) && text_budget=10
 
-# Width of a trailing segment: its text plus the leading BULLET (3 cols), or 0
-# when the text is empty. Sets the variable named by $1 (no subshell).
+# Width of a trailing segment: its text plus its leading separator ($3 cols,
+# default 3 for a BULLET), or 0 when the text is empty. Sets the variable
+# named by $1 (no subshell).
 _seg_width() {
   local n=${#2}
-  (( n > 0 )) && n=$(( n + 3 ))
+  (( n > 0 )) && n=$(( n + ${3:-3} ))
   printf -v "$1" '%d' "$n"
 }
-_seg_width modes_words_w "$modes_words"
-_seg_width modes_icons_w "$modes_icons"
+_seg_width modes_words_w "$modes_words" 1
+_seg_width modes_icons_w "$modes_icons" 1
 _seg_width style_words_w "$style_words"
 _seg_width style_icon_w "$style_icon"
 
@@ -1113,14 +1389,12 @@ elif [[ -n "$folder_name" ]]; then
   fi
 fi
 
-# Assemble model segment: icon + name, then the modes and style segments,
-# each behind its own BULLET. Modes use STATE_COLOR (live per-turn state);
-# the style uses STYLE_COLOR, a softer shade of it, since it's a standing preference.
+# Assemble model segment: icon + name + modes in the model's color, then the
+# output style behind a BULLET in STATE_COLOR.
 model_segment=""
 if [[ -n "$model_text" ]]; then
-  model_segment="${CYAN}${model_icon} ${model_text}${RESET}"
-  [[ -n "$modes_text" ]] && model_segment+="${BULLET}${STATE_COLOR}${modes_text}${RESET}"
-  [[ -n "$style_text" ]] && model_segment+="${BULLET}${STYLE_COLOR}${style_text}${RESET}"
+  model_segment="${CYAN}${model_icon} ${model_text}${modes_text:+ ${modes_text}}${RESET}"
+  [[ -n "$style_text" ]] && model_segment+="${BULLET}${STATE_COLOR}${style_text}${RESET}"
 fi
 
 # Build row 1 left
@@ -1198,9 +1472,11 @@ if [[ -n "$_chime_label" ]]; then
     _show_label=true
   fi
   _vol_icon=$'\xef\x80\xa8'  # U+F028  volume icon
-  _vol_pct=$(awk -v v="${_SL_CHIME_VOLUME:-1}" 'BEGIN {printf "%g", v * 100}')
+  _vol_pct=$(awk -v v="${_SL_CHIME_VOLUME:-$NF_DEFAULT_CHIME_VOLUME}" 'BEGIN {printf "%g", v * 100}')
+  _vol_default_pct=$(awk -v v="$NF_DEFAULT_CHIME_VOLUME" 'BEGIN {printf "%g", v * 100}')
   if [[ "$_show_label" == "true" ]]; then
-    if [[ "$_vol_pct" != "100" ]]; then
+    # A percentage only when it differs from the default.
+    if [[ "$_vol_pct" != "$_vol_default_pct" ]]; then
       _chime_segment="${MAUVE}${_vol_icon}  ${_chime_label} ${_vol_pct}%${RESET}"
     else
       _chime_segment="${MAUVE}${_vol_icon}  ${_chime_label}${RESET}"
@@ -1228,7 +1504,7 @@ _row3_right_len=$(_vis_len "$row3_right")
 # Determine which MCP segment variant to use.
 # Priority: expanded names if they fit, otherwise short count.
 _mcp_to_use=""
-if [[ -n "$mcp_segment" ]]; then
+if (( mcp_enabled > 0 )); then
   _mcp_to_use="$mcp_segment"
 
   _row3_fits() {

@@ -16,7 +16,7 @@ NF_DEFAULT_TERMINAL_BELL="on"
 NF_DEFAULT_CHIME_SOUND="Glass"
 NF_DEFAULT_CHIME_STYLE="random"
 NF_DEFAULT_CHIME_EVENTS="Notification,PermissionRequest,PreCompact,SessionEnd,SessionStart,Stop"
-NF_DEFAULT_CHIME_VOLUME="1"
+NF_DEFAULT_CHIME_VOLUME="0.6"
 
 NF_ALL_CHIME_EVENTS="Notification PermissionRequest PreCompact SessionEnd SessionStart Stop UserPromptSubmit"
 NF_VALID_MODES="full compact minimal"
@@ -186,10 +186,11 @@ _nf_write_state() {
 }
 _nf_write_state_unlocked() {
 
-  # Preserve chime_recent_styles from existing file
-  local recent_styles="[]"
+  # Preserve chime_recent_styles and mcp_aliases from existing file
+  local recent_styles="[]" mcp_aliases="{}"
   if [[ -f "$NF_STATE_FILE" ]]; then
     recent_styles=$(jq -c '.chime_recent_styles // []' "$NF_STATE_FILE" 2>/dev/null || echo "[]")
+    mcp_aliases=$(jq -c '.mcp_aliases // {} | if type == "object" then . else {} end' "$NF_STATE_FILE" 2>/dev/null || echo "{}")
   fi
 
   _nf_jq_write "$NF_STATE_FILE" -n \
@@ -204,6 +205,7 @@ _nf_write_state_unlocked() {
     --arg last_session "$NF_CUR_LAST_SESSION" \
     --arg spinner_verbs "$NF_CUR_SPINNER_VERBS" \
     --argjson recent "$recent_styles" \
+    --argjson mcp_aliases "$mcp_aliases" \
     '{
       mode: $mode,
       width: $width,
@@ -215,7 +217,8 @@ _nf_write_state_unlocked() {
       color: $color,
       last_session: $last_session,
       spinner_verbs: $spinner_verbs,
-      chime_recent_styles: $recent
+      chime_recent_styles: $recent,
+      mcp_aliases: $mcp_aliases
     }'
 }
 
@@ -231,6 +234,31 @@ _nf_update_field() {
     _nf_write_state_unlocked
   fi
   _nf_jq_write "$NF_STATE_FILE" --arg f "$field" --arg v "$value" '.[$f] = $v' "$NF_STATE_FILE" || _rc=$?
+  _nf_state_unlock
+  return $_rc
+}
+
+# ── Set or clear an MCP server display override ──────────────────
+# Usage: _nf_set_mcp_override <name> alias <display>
+#        _nf_set_mcp_override <name> hide
+#        _nf_set_mcp_override <name> show   (removes the override)
+# Overrides live in state.json .mcp_aliases, keyed by the name the statusline
+# shows by default; a null value hides the server.
+_nf_set_mcp_override() {
+  local name="$1" action="$2" display="${3:-}" _filter _rc=0
+  case "$action" in
+    alias) _filter='.mcp_aliases = ((.mcp_aliases // {}) + {($k): $v})' ;;
+    hide)  _filter='.mcp_aliases = ((.mcp_aliases // {}) + {($k): null})' ;;
+    show)  _filter='.mcp_aliases = ((.mcp_aliases // {}) | del(.[$k]))' ;;
+    *) return 1 ;;
+  esac
+  mkdir -p "$(dirname "$NF_STATE_FILE")"
+  _nf_state_lock
+  if [[ ! -f "$NF_STATE_FILE" ]]; then
+    _nf_read_state
+    _nf_write_state_unlocked
+  fi
+  _nf_jq_write "$NF_STATE_FILE" --arg k "$name" --arg v "$display" "$_filter" "$NF_STATE_FILE" || _rc=$?
   _nf_state_unlock
   return $_rc
 }
