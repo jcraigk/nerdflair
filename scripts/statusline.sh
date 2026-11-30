@@ -770,7 +770,7 @@ _fmt_duration() {
 # ── MCP servers segment ─────────────────────────────────────────
 # Servers are shown in groups by source, each with its own glyph, so a
 # connector or built-in is not mistaken for a server this project configured:
-#   plug local, layers plugin, cloud claude.ai connector, clicking cursor built-in.
+#   terminal local, plug plugin, cloud claude.ai connector, clicking cursor built-in.
 # Connectors needing re-auth come last as a dimmed cloud group, shown only
 # when the whole list fits; otherwise they are dropped and not counted.
 # When the row is tight every other source stays visible: groups shrink to
@@ -779,8 +779,8 @@ _fmt_duration() {
 mcp_segment=""
 mcp_segment_expanded=""
 mcp_segments_truncated=()
-MCP_ICON_LOCAL=$'\xef\x92\x92'         # U+F492 octicon plug
-MCP_ICON_PLUGIN=$'\xee\xaf\x92'         # U+EBD2 codicon layers
+MCP_ICON_LOCAL=$'\xee\xaa\x85'         # U+EA85 codicon terminal
+MCP_ICON_PLUGIN=$'\xee\xac\xad'        # U+EB2D codicon plug
 MCP_ICON_CONNECTOR=$'\xef\x92\xac'      # U+F4AC octicon cloud
 MCP_ICON_BUILTIN=$'\xf3\xb0\xb3\xbe'    # U+F0CFE md cursor click outline
 MCP_GROUP_SEP="  "
