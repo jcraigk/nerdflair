@@ -322,6 +322,7 @@ _mcp_builtin_display() {
     terraform)     _mcp_display="Terraform" ;;
     vercel)        _mcp_display="Vercel" ;;
     Calendar)      _mcp_display="Cal" ;;
+    Gmail)         _mcp_display="Mail" ;;  # like Cal, Drive, Docs: no vendor mark
     *)             _mcp_display="$1" ;;
   esac
 }

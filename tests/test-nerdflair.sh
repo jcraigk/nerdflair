@@ -846,7 +846,7 @@ test_renderer_mcp_builtin_display_names() {
   _setup
   local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
   jq -n '{mcpServers:{github:{}, "laravel-boost":{}, gitLab:{}, zeta:{}},
-    claudeAiMcpEverConnected:["claude.ai Google Calendar"]}' > "$FAKE_HOME/.claude.json"
+    claudeAiMcpEverConnected:["claude.ai Google Calendar","claude.ai Gmail"]}' > "$FAKE_HOME/.claude.json"
   local pd="$FAKE_HOME/.claude/plugins"
   mkdir -p "$pd/cache/m/sl/1"
   echo '{"mcpServers":{"slack":{"type":"http"}}}' > "$pd/cache/m/sl/1/.mcp.json"
@@ -858,6 +858,8 @@ test_renderer_mcp_builtin_display_names() {
   assert_contains "brand casing for plugin servers" "$output" "Slack"
   assert_contains "Calendar shortened" "$output" " Cal"
   assert_not_contains "Calendar long form gone" "$output" "Calendar"
+  assert_contains "Gmail shown as Mail" "$output" "Cal, Mail"
+  assert_not_contains "Gmail long form gone" "$output" "Gmail"
   _teardown
 }
 
