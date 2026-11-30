@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- `mcp-alias`, `mcp-hide` and `mcp-show` commands rename or hide servers in the MCP list, keyed by the name it shows by default
+
 ### Changed
 - Effort, thinking and fast mode show as words in their own segment after the model (`xhigh~think~fast`), and the output style gets a segment of its own (`explain`, `learn`, `concise`, `proactive`, or a custom style's name)
 - When row 1 is tight these segments condense to icons (thinking "···", fast lightning bolt, style initial in a circle, outlined for custom styles), then hide, before the model name truncates

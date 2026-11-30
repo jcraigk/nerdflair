@@ -780,6 +780,22 @@ test_renderer_mcp_needs_auth_connector_dropped_first() {
   _teardown
 }
 
+# User overrides from `nerdflair mcp-alias` / `mcp-hide` rename or remove a
+# server by its default display name; a hidden server is not counted.
+test_renderer_mcp_user_overrides() {
+  _setup
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_aliases": {"Calendar": "Cal", "Gusto": null, "zeta": "Zed"}}'
+  jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Google Calendar","claude.ai Gusto","claude.ai Asana"]}' \
+    > "$FAKE_HOME/.claude.json"
+  local output
+  output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
+  local plug=$'\xef\x87\xa6' cloud=$'\xef\x83\x82'
+  assert_contains "aliases applied and sorted by alias" "$output" "$plug Zed  $cloud Asana, Cal"
+  assert_not_contains "hidden server gone" "$output" "Gusto"
+  assert_not_contains "hidden server not counted" "$output" "more"
+  _teardown
+}
+
 test_renderer_no_state_file_uses_defaults() {
   _setup
   rm -f "$FAKE_HOME/.claude/nerdflair/state.json"
@@ -893,6 +909,56 @@ test_config_layout_direct_set() {
   assert_equals "set compact" "$(_state_field "mode")" "compact"
   _configure layout minimal >/dev/null 2>&1
   assert_equals "set minimal" "$(_state_field "mode")" "minimal"
+  _teardown
+}
+
+# MCP overrides are keyed by the name the status line shows by default.
+_mcp_override() {
+  jq -c --arg k "$1" '.mcp_aliases | if has($k) then .[$k] else "<unset>" end' "$FAKE_HOME/.claude/nerdflair/state.json"
+}
+
+test_config_mcp_alias_hide_show() {
+  _setup
+  _configure layout full >/dev/null 2>&1
+  _configure mcp-alias Calendar Cal >/dev/null 2>&1
+  assert_equals "alias stored" "$(_mcp_override Calendar)" '"Cal"'
+  _configure mcp-hide "Gusto DEMO" >/dev/null 2>&1
+  assert_equals "hide stored as null" "$(_mcp_override "Gusto DEMO")" "null"
+  _configure mcp-show Calendar >/dev/null 2>&1
+  assert_equals "show removes the override" "$(_mcp_override Calendar)" '"<unset>"'
+  _teardown
+}
+
+test_config_mcp_overrides_survive_other_settings() {
+  _setup
+  _configure layout full >/dev/null 2>&1
+  _configure mcp-hide Gusto >/dev/null 2>&1
+  _configure layout compact >/dev/null 2>&1
+  assert_equals "override kept after a full state write" "$(_mcp_override Gusto)" "null"
+  _teardown
+}
+
+test_config_mcp_alias_requires_name_and_display() {
+  _setup
+  _configure layout full >/dev/null 2>&1
+  local rc=0
+  _configure mcp-alias Calendar >/dev/null 2>&1 || rc=$?
+  assert_exit_code "alias without display name exits nonzero" "1" "$rc"
+  rc=0
+  _configure mcp-hide >/dev/null 2>&1 || rc=$?
+  assert_exit_code "hide without a name exits nonzero" "1" "$rc"
+  _teardown
+}
+
+test_config_mcp_alias_lists_overrides() {
+  _setup
+  _configure layout full >/dev/null 2>&1
+  _configure mcp-alias Calendar Cal >/dev/null 2>&1
+  _configure mcp-hide Gusto >/dev/null 2>&1
+  local output
+  output=$(_configure mcp-alias 2>&1 | _strip_ansi)
+  assert_contains "alias listed" "$output" "Calendar: Cal"
+  assert_contains "hidden server listed" "$output" "Gusto: hidden"
   _teardown
 }
 

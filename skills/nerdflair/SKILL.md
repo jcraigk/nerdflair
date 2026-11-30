@@ -1,6 +1,6 @@
 ---
 name: nerdflair
-description: Configure or install the nerdflair statusline. Use when user asks to set up, setup, install, configure, toggle, or change the statusline layout, mode, terminal-bell, chimes, color-palette, spinner-verbs, or width.
+description: Configure or install the nerdflair statusline. Use when user asks to set up, setup, install, configure, toggle, or change the statusline layout, mode, terminal-bell, chimes, color-palette, spinner-verbs, width, or MCP server names shown.
 allowed-tools:
   - Bash
   - Read
@@ -37,6 +37,9 @@ Commands:
   /nerdflair chime-volume [0-100]  Set chime volume (0 = muted)
   /nerdflair color-palette [mode]  Set or cycle palette (vibrant, muted, mono)
   /nerdflair layout [mode]      Set or cycle layout (full, compact, minimal)
+  /nerdflair mcp-alias [name display]  List MCP overrides, or show a server under another name
+  /nerdflair mcp-hide <name>    Leave an MCP server out of the statusline list
+  /nerdflair mcp-show <name>    Remove an alias or hide for an MCP server
   /nerdflair info                Show current settings without changing anything
   /nerdflair install             Install or upgrade (font check, settings.json; preserves settings)
   /nerdflair uninstall           Remove nerdflair from settings and clean up data
@@ -284,6 +287,20 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" spinner-verbs disable
 - **vibrant**: full-color palette (blues, greens, ambers, reds)
 - **muted**: same hues as vibrant but desaturated (~40% saturation) for a subdued look
 - **mono**: grayscale only -- all text and progress bar gradients use shades of gray
+
+### MCP List
+- The full layout's third row lists MCP servers grouped by source: plug for local servers, puzzle for plugin servers, cloud for claude.ai connectors, globe for built-ins (Chrome). Connectors needing re-auth appear dimmed at the end and are dropped first when space is short.
+- **mcp-alias** (no args): list current overrides
+- **mcp-alias <name> <display>**: show a server under another name
+- **mcp-hide <name>**: leave a server out of the list (and its count)
+- **mcp-show <name>**: remove the alias or hide
+- `<name>` is the name the statusline shows by default (e.g. `Calendar`, `Chrome`, `Gusto DEMO`). Quote names with spaces.
+
+```bash
+bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" mcp-alias Calendar Cal
+bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" mcp-hide "Gusto DEMO"
+bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" mcp-show Calendar
+```
 
 ### Uninstall
 - **uninstall**: removes all nerdflair traces from `~/.claude/`

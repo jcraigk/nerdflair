@@ -292,6 +292,37 @@ if [[ -f "$_claude_json" ]]; then
     mcp_names+=("${MCP_SRC_BUILTIN}"$'\t'"Chrome")
   fi
 fi
+# User overrides from `nerdflair mcp-alias` / `mcp-hide`, keyed by the default
+# display name. A null or empty value hides the server (and it is not counted).
+_mcp_override_keys=()
+_mcp_override_vals=()
+if [[ -f "$NF_STATE_FILE" ]]; then
+  while IFS=$'\t' read -r _ok _ov; do
+    [[ -n "$_ok" ]] || continue
+    _mcp_override_keys+=("$_ok")
+    _mcp_override_vals+=("$_ov")
+  done < <(jq -r '.mcp_aliases // {} | if type == "object" then to_entries[] else empty end
+                  | "\(.key | gsub("\t"; " "))\t\(.value // "" | tostring | gsub("\t"; " "))"' "$NF_STATE_FILE" 2>/dev/null)
+fi
+if (( ${#_mcp_override_keys[@]} > 0 && ${#mcp_names[@]} > 0 )); then
+  _mcp_kept=()
+  for _entry in "${mcp_names[@]}"; do
+    _mn="${_entry#*$'\t'}"
+    _hidden=false
+    for (( _oi = 0; _oi < ${#_mcp_override_keys[@]}; _oi++ )); do
+      if [[ "${_mcp_override_keys[$_oi]}" == "$_mn" ]]; then
+        if [[ -z "${_mcp_override_vals[$_oi]}" ]]; then
+          _hidden=true
+        else
+          _entry="${_entry%%$'\t'*}"$'\t'"$(_sanitize "${_mcp_override_vals[$_oi]}")"
+        fi
+        break
+      fi
+    done
+    [[ "$_hidden" == "true" ]] || _mcp_kept+=("$_entry")
+  done
+  mcp_names=(${_mcp_kept[@]+"${_mcp_kept[@]}"})
+fi
 # Sort by source rank, then alphabetically within a source. A server declared
 # in more than one place is kept once, at its most specific source.
 # Guard the empty case: bash 3.2 + set -u rejects "${arr[@]}" on an empty
