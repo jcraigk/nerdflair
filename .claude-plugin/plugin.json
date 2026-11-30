@@ -1,6 +1,6 @@
 {
   "name": "nerdflair",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Nerd Font-powered statusline with configurable layout, color themes, progress bar flair, and audio chime notifications for Claude Code. Shows context usage, model, git branch, cost, and MCP servers.",
   "author": {
     "name": "Justin Craig-Kuhn"
