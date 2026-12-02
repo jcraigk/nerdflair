@@ -121,6 +121,7 @@ MCP_SRC_PLUGIN=2
 MCP_SRC_CONNECTOR=3
 MCP_SRC_NEEDS_AUTH=4  # connectors needing re-auth: shown dimmed at the end of the connector group
 MCP_SRC_BUILTIN=5
+MCP_SRC_ALL=6         # the single group of the compact list (mcp-list compact)
 mcp_enabled=0
 mcp_names=()
 _claude_json="$HOME/.claude.json"
@@ -904,8 +905,8 @@ _fmt_duration() {
 }
 
 # ── MCP servers segment ─────────────────────────────────────────
-# By default (mcp-list compact) every server is in one list behind the plug
-# glyph; the rest of this describes mcp-list grouped, and compact is the same
+# By default (mcp-list compact) every server is in one list behind the
+# widgets glyph; the rest of this describes mcp-list grouped, and compact is the same
 # machinery with a single group.
 # Grouped, servers are shown in groups by source, each with its own glyph, so a
 # connector or built-in is not mistaken for a server this project configured:
@@ -922,6 +923,7 @@ MCP_ICON_LOCAL=$'\xee\xaa\x85'         # U+EA85 codicon terminal
 MCP_ICON_PLUGIN=$'\xef\x92\x92'        # U+F492 octicon plug
 MCP_ICON_CONNECTOR=$'\xef\x92\xac'      # U+F4AC octicon cloud
 MCP_ICON_BUILTIN=$'\xf3\xb0\xb3\xbe'    # U+F0CFE md cursor click outline
+MCP_ICON_ALL=$'\xf3\xb1\x8d\x95'        # U+F1355 md widgets outline (compact list)
 MCP_GROUP_SEP="  "
 # One entry per source group: its rank, first index into mcp_names_sorted,
 # size, and how many of its names are live (needs-auth connectors share the
@@ -934,7 +936,7 @@ _mcp_group_size=()
 _mcp_group_live=()
 _mcp_group_show=()
 _mcp_drop_auth=false
-# Compact list: one group behind the plug icon, live servers in source order
+# Compact list: one group behind the widgets icon, live servers in source order
 # and needs-auth connectors after them, so the shrinking below still drops
 # those first.
 if [[ "$_SL_MCP_LIST" == "compact" ]] && (( mcp_enabled > 0 )); then
@@ -944,7 +946,7 @@ if [[ "$_SL_MCP_LIST" == "compact" ]] && (( mcp_enabled > 0 )); then
       _ml_auth_names+=("${mcp_names_sorted[$_k]}")
     else
       _ml_names+=("${mcp_names_sorted[$_k]}")
-      _ml_sources+=("$MCP_SRC_PLUGIN")
+      _ml_sources+=("$MCP_SRC_ALL")
     fi
   done
   for _n in ${_ml_auth_names[@]+"${_ml_auth_names[@]}"}; do
@@ -959,7 +961,7 @@ for (( _k = 0; _k < mcp_enabled; _k++ )); do
   _live=1
   if [[ "$_src" == "$MCP_SRC_NEEDS_AUTH" ]]; then
     _src=$MCP_SRC_CONNECTOR
-    [[ "$_SL_MCP_LIST" == "compact" ]] && _src=$MCP_SRC_PLUGIN
+    [[ "$_SL_MCP_LIST" == "compact" ]] && _src=$MCP_SRC_ALL
     _live=0
   fi
   _g=$(( ${#_mcp_group_src[@]} - 1 ))
@@ -991,6 +993,7 @@ _mcp_render_groups() {
     (( _live == 0 )) && _color="$MCP_AUTH_COLOR"
     case "${_mcp_group_src[$_g]}" in
       "$MCP_SRC_PLUGIN")     _icon="$MCP_ICON_PLUGIN" ;;
+      "$MCP_SRC_ALL")        _icon="$MCP_ICON_ALL" ;;
       "$MCP_SRC_CONNECTOR")  _icon="$MCP_ICON_CONNECTOR" ;;
       "$MCP_SRC_BUILTIN")    _icon="$MCP_ICON_BUILTIN" ;;
       *)                     _icon="$MCP_ICON_LOCAL" ;;
