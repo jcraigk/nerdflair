@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.3.1 — 2026-12-01
+
 ### Fixed
 - Plugin updates now reach the statusline without re-running `/nerdflair install`. `statusLine` used to point at one plugin version's folder, so after an update it kept running the old renderer (for example, `mcp-list compact` saved by the new version but a grouped list still shown). Install now points it at a launcher in `~/.claude/nerdflair/` that finds the current version on every refresh. Run `/nerdflair install` once after updating to switch over
 
