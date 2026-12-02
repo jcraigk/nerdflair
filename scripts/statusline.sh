@@ -1227,7 +1227,8 @@ if [[ "$fast_mode" == "true" ]]; then
 fi
 
 # Style words are short names for the built-ins; a custom style shows its own
-# name, lowercased and capped at STYLE_WORD_MAX. The icon is the initial in a
+# name. Both are titleized ("Concise", "My Custom") and capped at
+# STYLE_WORD_MAX. The icon is the initial in a
 # circle: filled for built-ins, outline for custom styles (so a custom style
 # starting with e/l/c/p never looks like a built-in).
 STYLE_WORD_MAX=10
@@ -1244,6 +1245,7 @@ if [[ -n "$output_style" && "$output_style" != "default" ]]; then
     concise|proactive) style_words="$_style_lower" ;;
     *) style_words="$_style_lower"; _style_outline=1 ;;
   esac
+  style_words=$(awk '{ for (i = 1; i <= NF; i++) $i = toupper(substr($i, 1, 1)) substr($i, 2) } 1' <<< "$style_words")
   if (( ${#style_words} > STYLE_WORD_MAX )); then
     style_words="${style_words:0:$((STYLE_WORD_MAX - 1))}${ELLIPSIS}"
   fi

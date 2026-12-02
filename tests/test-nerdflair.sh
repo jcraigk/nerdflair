@@ -281,16 +281,16 @@ test_renderer_shows_model_name() {
 # Modes (effort+thinking, fast) render as tilde-joined words right after the
 # model name, in the model's color; the output style follows as its own
 # bullet-separated segment in the modes color, behind a speech bubble icon.
-# Built-in styles get short names; custom styles show their lowercased name,
-# capped at 10 columns.
+# Built-in styles get short names; custom styles show their own name. Both are
+# titleized and capped at 10 columns.
 test_renderer_model_state_words() {
   _setup
   local bubble=$'\xef\x81\xb5'
   local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
   local base input output style expected pair
   base=$(_make_input 42 5.00)
-  for pair in "explanatory|explain" "learning|learn" "concise|concise" \
-              "proactive|proactive" "Elegant|elegant" "My Custom Style|my custom"$'\xe2\x80\xa6'; do
+  for pair in "explanatory|Explain" "learning|Learn" "concise|Concise" \
+              "proactive|Proactive" "elegant|Elegant" "my CUSTOM style|My Custom"$'\xe2\x80\xa6'; do
     style="${pair%%|*}" expected="${pair#*|}"
     input=$(jq --arg s "$style" '.output_style.name = $s | .effort.level = "xhigh" | .thinking.enabled = true | .fast_mode = true' <<< "$base")
     output=$(_render "$state" "$input" | _strip_ansi | head -1)
@@ -331,7 +331,7 @@ test_renderer_model_state_colors() {
   input=$(jq '.output_style.name = "concise" | .effort.level = "high" | .thinking.enabled = true' <<< "$(_make_input 42 5.00)")
   raw=$(_render "$state" "$input" | head -1)
   assert_contains "modes share the model's color run" "$raw" "Opus 4.6 high~think"
-  assert_contains "style uses the modes color" "$raw" $'\033[38;2;72;200;170m\xef\x81\xb5 concise'
+  assert_contains "style uses the modes color" "$raw" $'\033[38;2;72;200;170m\xef\x81\xb5 Concise'
   _teardown
 }
 
@@ -350,8 +350,8 @@ test_renderer_model_state_condenses() {
       *) stage="n" ;;
     esac
     case "$row" in
-      *" · $bubble explain"*) stage+="b" ;;
-      *" · explain"*) stage+="w" ;;
+      *" · $bubble Explain"*) stage+="b" ;;
+      *" · Explain"*) stage+="w" ;;
       *" · $e_icon"*) stage+="i" ;;
       *) stage+="n" ;;
     esac
