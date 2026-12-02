@@ -60,7 +60,7 @@ _sanitize() { printf '%s' "$1" | LC_ALL=C tr -d '\\\000-\037\177'; }
 # would collapse empty values in read.
 IFS=$'\x1f' read -r cwd project_dir raw_model worktree_branch cost total_api_ms \
   output_style effort_level thinking_enabled fast_mode session_id \
-  used_pct output_tokens ctx_size transcript < <(printf '%s' "$input" | jq -r '[
+  used_pct output_tokens ctx_size transcript model_id ctx_used_tokens < <(printf '%s' "$input" | jq -r '[
     .workspace.current_dir // "",
     .workspace.project_dir // "",
     (if (.model | type) == "object" then (.model.display_name // .model.id // "") else (.model // "") end),
@@ -75,7 +75,10 @@ IFS=$'\x1f' read -r cwd project_dir raw_model worktree_branch cost total_api_ms 
     .context_window.used_percentage // "",
     .context_window.total_output_tokens // "",
     .context_window.context_window_size // "",
-    .transcript_path // ""
+    .transcript_path // "",
+    (if (.model | type) == "object" then (.model.id // "") else "" end),
+    (.context_window.current_usage
+      | if type == "object" then ((.input_tokens // 0) + (.cache_creation_input_tokens // 0) + (.cache_read_input_tokens // 0)) else "" end)
   ] | map(tostring) | join("\u001f")' 2>/dev/null)
 _nf_valid_session_id "$session_id" || session_id=""
 # Resolve symlinks so the path matches the key stored in ~/.claude.json
@@ -1032,13 +1035,18 @@ pct=0
 
 if [[ -n "$used_pct" && -n "$ctx_size" ]]; then
   # used_pct is the authoritative context fill percentage from Claude Code.
-  # Derive total_used from it rather than cumulative token counts, which
-  # measure something different (total tokens across all API calls).
+  # current_usage holds the same numerator (input + cache tokens) exactly, so
+  # it is preferred; it is null after /compact until the next API call. The
+  # cumulative token counts measure something different (every API call).
   ctx_total="$ctx_size"
   # used_percentage may arrive as a float (e.g. 12.5); keep the integer part.
   pct="${used_pct%%.*}"
   [[ "$pct" =~ ^[0-9]+$ ]] || pct=0
-  total_used=$(( ctx_total * pct / 100 ))
+  if [[ "$ctx_used_tokens" =~ ^[0-9]+$ ]] && (( ctx_used_tokens > 0 )); then
+    total_used=$ctx_used_tokens
+  else
+    total_used=$(( ctx_total * pct / 100 ))
+  fi
 else
   # Fall back: parse last usage entry from transcript JSONL
   if [[ -n "$transcript" && -f "$transcript" ]]; then
@@ -1059,6 +1067,91 @@ fi
 if [[ -z "$total_used" ]] || ! (( total_used > 0 )) 2>/dev/null; then
   total_used=0
   pct=0
+fi
+
+# ── Auto-compact window ──────────────────────────────────────────
+# The bar spans the auto-compact window rather than the model's full context,
+# with its marker where compaction fires. Claude Code does not report either,
+# so they are worked out from its documented settings:
+#   - auto-compaction off (DISABLE_AUTO_COMPACT, DISABLE_COMPACT, or
+#     autoCompactEnabled false): the full context, no marker
+#   - window: CLAUDE_CODE_AUTO_COMPACT_WINDOW, else modelSettings.<model id>
+#     .autoCompactWindow (which /autocompact writes), else autoCompactWindow,
+#     else "auto": 400K on 1M models (the full 1M when
+#     CLAUDE_AUTOCOMPACT_PCT_OVERRIDE is set), the full context otherwise.
+#     Windows under 100K are ignored, and none exceeds the model's context.
+#   - trigger: COMPACT_BUFFER short of the window (400K compacts at about
+#     367K per the docs; the buffer for other windows is inferred), or
+#     CLAUDE_AUTOCOMPACT_PCT_OVERRIDE percent of it if that is earlier.
+# Settings merge user < project < local project < managed, and their "env"
+# blocks stand in for variables missing from the environment. A --autocompact
+# launch flag is invisible here.
+COMPACT_BUFFER=33000
+
+# Token count from a setting value: 400000, "400k", "1.5M". Prints nothing
+# for anything else ("auto", junk).
+_nf_tokens() {
+  awk -v v="$1" 'BEGIN {
+    if (v ~ /^[0-9]+(\.[0-9]+)?[kK]$/) printf "%d", v * 1000
+    else if (v ~ /^[0-9]+(\.[0-9]+)?[mM]$/) printf "%d", v * 1000000
+    else if (v ~ /^[0-9]+$/) printf "%d", v
+  }'
+}
+
+_ac_files=()
+for _f in "$HOME/.claude/settings.json" \
+          "${project_dir:+$project_dir/.claude/settings.json}" \
+          "${project_dir:+$project_dir/.claude/settings.local.json}" \
+          "/Library/Application Support/ClaudeCode/managed-settings.json" \
+          "/etc/claude-code/managed-settings.json"; do
+  [[ -n "$_f" && -f "$_f" ]] && _ac_files+=("$_f")
+done
+_ac_env_window="" _ac_env_pct="" _ac_env_off="" _ac_env_off_all=""
+_ac_enabled="" _ac_model_window="" _ac_window_setting=""
+if (( ${#_ac_files[@]} > 0 )); then
+  IFS=$'\x1f' read -r _ac_env_window _ac_env_pct _ac_env_off _ac_env_off_all \
+    _ac_enabled _ac_model_window _ac_window_setting < <(
+    jq -rs --arg m "$model_id" --arg m2 "${model_id%\[1m\]}" '
+      (reduce .[] as $s ({}; . * ($s | objects))) as $c
+      | ($c.modelSettings // {}) as $ms
+      | [ $c.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW, $c.env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE,
+          $c.env.DISABLE_AUTO_COMPACT, $c.env.DISABLE_COMPACT, $c.autoCompactEnabled,
+          (($ms[$m] // $ms[$m2] // {}) | .autoCompactWindow?), $c.autoCompactWindow ]
+      | map(if . == null then "" else tostring end) | join("\u001f")' \
+      "${_ac_files[@]}" 2>/dev/null)
+fi
+_ac_window_env="${CLAUDE_CODE_AUTO_COMPACT_WINDOW:-$_ac_env_window}"
+_ac_pct="${CLAUDE_AUTOCOMPACT_PCT_OVERRIDE:-$_ac_env_pct}"
+[[ "$_ac_pct" =~ ^[0-9]+$ ]] && (( _ac_pct >= 1 && _ac_pct <= 100 )) || _ac_pct=""
+
+compact_window=$ctx_total
+compact_mark=""
+if [[ "${DISABLE_AUTO_COMPACT:-$_ac_env_off}" != "1" && "${DISABLE_COMPACT:-$_ac_env_off_all}" != "1" \
+      && "$_ac_enabled" != "false" ]]; then
+  _ac_win=""
+  for _v in "$_ac_window_env" "$_ac_model_window" "$_ac_window_setting"; do
+    # "auto" (per-model only) picks the tuned window over anything below it.
+    [[ "$_v" == "auto" ]] && break
+    _ac_win=$(_nf_tokens "$_v")
+    [[ -n "$_ac_win" ]] && (( _ac_win >= 100000 )) && break
+    _ac_win=""
+  done
+  if [[ -z "$_ac_win" ]]; then
+    _ac_win=$ctx_total
+    (( ctx_total >= 1000000 )) && [[ -z "$_ac_pct" ]] && _ac_win=400000
+  fi
+  (( _ac_win > ctx_total )) && _ac_win=$ctx_total
+  compact_window=$_ac_win
+  _ac_trigger=$(( compact_window - COMPACT_BUFFER ))
+  if [[ -n "$_ac_pct" ]] && (( compact_window * _ac_pct / 100 < _ac_trigger )); then
+    _ac_trigger=$(( compact_window * _ac_pct / 100 ))
+  fi
+  (( _ac_trigger > 0 )) && compact_mark=$(( _ac_trigger * 100 / compact_window ))
+fi
+# The bar and its label measure against the window.
+if (( compact_window != ctx_total && compact_window > 0 )); then
+  ctx_total=$compact_window
+  pct=$(( total_used * 100 / ctx_total ))
 fi
 
 # ── Per-session data: chime style ────
@@ -2071,7 +2164,7 @@ _render_bar() {
 
 # Render the real progress bar (skip in minimal — context pill is on row 1)
 if [[ "$_SL_MODE" != "minimal" ]]; then
-  _compact_mark=80
+  _compact_mark="$compact_mark"
   # In compact mode, show cost right-aligned inside the bar's empty area
   _bell_icon=""
   if awk -v v="${_SL_CHIME_VOLUME:-1}" 'BEGIN {exit (v <= 0) ? 0 : 1}'; then
@@ -2084,7 +2177,7 @@ if [[ "$_SL_MODE" != "minimal" ]]; then
   _bar_area_est=$(( bar_width - 2 ))
   (( _bar_area_est > MAX_BAR )) && _bar_area_est=$MAX_BAR
   (( _bar_area_est < 20 )) && _bar_area_est=20
-  _dark_zone=$(( _bar_area_est - _bar_area_est * 80 / 100 ))
+  _dark_zone=$(( _bar_area_est - _bar_area_est * ${compact_mark:-100} / 100 ))
 
   # Build compact mode right label: time  cost + bell, dropping time then cost if too wide
   _compact_time=""

@@ -37,7 +37,7 @@ Restart Claude Code after install for the changes to take effect.
 ## Features
 
 - **3 layout modes:** full (3 rows), compact (2 rows), minimal (1 row)
-- **Context bar:** color shifts from green to red as context fills, with a compaction threshold marker
+- **Context bar:** color shifts from green to red as context fills. The bar spans the auto-compact window (400K on 1M models by default, or whatever `/autocompact`, `autoCompactWindow` or `CLAUDE_CODE_AUTO_COMPACT_WINDOW` set), with a marker where compaction fires; with auto-compaction off it spans the full context and the marker hides
 - **3 color palettes**: vibrant (full color), muted (desaturated), mono (grayscale)
 - **Custom spinner verbs:** 150 themed thinking/working phrases
 - **Terminal bell**: (tab indicator) on Notification, PermissionRequest, and Stop events

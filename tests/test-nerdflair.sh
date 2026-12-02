@@ -13,6 +13,8 @@ set -euo pipefail
 # fixed terminal width. Tests that need something else set it explicitly.
 export LC_ALL=C
 export COLUMNS=120
+# Compaction settings from the developer's shell would move the context bar.
+unset CLAUDE_CODE_AUTO_COMPACT_WINDOW CLAUDE_AUTOCOMPACT_PCT_OVERRIDE DISABLE_AUTO_COMPACT DISABLE_COMPACT
 if [[ "${TRACE-0}" == "1" ]]; then
   set -o xtrace
 fi
@@ -650,6 +652,7 @@ test_renderer_removes_buffer_when_killed() {
 # the cap "1" was light-on-empty and only "500k/" = 5 glyphs were covered.
 test_renderer_label_covers_transition_cap() {
   _setup
+  echo '{"autoCompactWindow": 1000000}' > "$FAKE_HOME/.claude/settings.json"
   local state='{"mode": "full", "width": "94", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
   local input
   input=$(cat <<EOF
@@ -690,6 +693,136 @@ for line in sys.stdin.read().split("\n"):
 ')
   # "500k/1" = 6 covered glyphs on the fill (was 5 before the cap fix).
   assert_equals "label covers transition cap (covered glyph count)" "$covered" "6"
+  _teardown
+}
+
+# ── Context bar: auto-compact window ──
+# The bar spans the auto-compact window, not the model's full context, and
+# its marker sits where compaction fires (window minus a 33K buffer). 1M
+# models default to a 400K window; settings and env vars change it.
+_ctx_state='{"mode": "full", "width": "120", "terminal_bell": "off", "chime_volume": "0", "chime_style": "random", "chime_events": "", "color": "vibrant"}'
+
+# Input for a model with the given context size and tokens in context.
+_ctx_input() {
+  local size="$1" used="$2" model="${3:-claude-opus-5-5}"
+  jq -n --arg cwd "$FAKE_CWD" --arg m "$model" --argjson size "$size" --argjson used "$used" '{
+    workspace: {current_dir: $cwd, project_dir: $cwd},
+    model: {id: $m},
+    session_id: "test-session-ctx",
+    context_window: {
+      used_percentage: ($used * 100 / $size | floor),
+      context_window_size: $size,
+      current_usage: {input_tokens: 2, output_tokens: 50, cache_creation_input_tokens: 0, cache_read_input_tokens: ($used - 2)}
+    }}'
+}
+
+_ctx_label() {
+  _render "$_ctx_state" "$1" | _strip_ansi | grep -o '[0-9.]*[kM]*/[0-9.]*[kM]* [0-9]*%' | head -1
+}
+
+# Where the compaction marker falls along the bar, as a whole percentage of
+# the bar's width (the first cell drawn on the darker past-the-marker
+# background), or "none".
+_ctx_mark() {
+  _render "$_ctx_state" "$1" | python3 -c '
+import re, sys
+for line in sys.stdin.read().split("\n"):
+    if "%" not in line or "/" not in line:
+        continue
+    bg = ""; col = 0; mark = None
+    for part in re.split(r"(\x1b\[[0-9;]*m)", line):
+        m = re.match(r"\x1b\[([0-9;]*)m", part)
+        if m:
+            c = m.group(1)
+            if c.startswith("48;2;"): bg = c[5:]
+            elif c == "0": bg = ""
+            continue
+        for ch in part:
+            if mark is None and bg == "18;20;25": mark = col
+            col += 1
+    print("none" if mark is None else round(mark * 100 / col)); break
+'
+}
+
+test_renderer_ctx_1m_defaults_to_400k_window() {
+  _setup
+  assert_equals "1M model bar spans 400K" "$(_ctx_label "$(_ctx_input 1000000 91354)")" "91k/400k 22%"
+  _teardown
+}
+
+test_renderer_ctx_200k_window_unchanged() {
+  _setup
+  assert_equals "200K model bar spans 200K" "$(_ctx_label "$(_ctx_input 200000 84000 claude-sonnet-4-6)")" "84k/200k 42%"
+  _teardown
+}
+
+test_renderer_ctx_mark_at_compaction_point() {
+  _setup
+  local m
+  m=$(_ctx_mark "$(_ctx_input 1000000 91354)")
+  # 367K of 400K is 92%; allow a cell either way for rounding.
+  assert_equals "marker near 92% of a 400K window" "$(( m >= 90 && m <= 93 ))" "1"
+  m=$(_ctx_mark "$(_ctx_input 200000 40000 claude-sonnet-4-6)")
+  # 167K of 200K is 84%.
+  assert_equals "marker near 84% of a 200K window" "$(( m >= 82 && m <= 85 ))" "1"
+  _teardown
+}
+
+test_renderer_ctx_window_from_env() {
+  _setup
+  local input label
+  input=$(_ctx_input 1000000 91354)
+  label=$(CLAUDE_CODE_AUTO_COMPACT_WINDOW=600k _ctx_label "$input")
+  assert_equals "suffixed env window" "$label" "91k/600k 15%"
+  label=$(CLAUDE_CODE_AUTO_COMPACT_WINDOW=250000 _ctx_label "$input")
+  assert_equals "bare env window is tokens" "$label" "91k/250k 36%"
+  label=$(CLAUDE_CODE_AUTO_COMPACT_WINDOW=5000000 _ctx_label "$input")
+  assert_equals "env window capped at the model's context" "$label" "91k/1M 9%"
+  label=$(CLAUDE_CODE_AUTO_COMPACT_WINDOW=200 _ctx_label "$input")
+  assert_equals "env window under 100K ignored" "$label" "91k/400k 22%"
+  _teardown
+}
+
+test_renderer_ctx_window_from_settings() {
+  _setup
+  local input
+  input=$(_ctx_input 1000000 91354)
+  echo '{"autoCompactWindow": 300000}' > "$FAKE_HOME/.claude/settings.json"
+  assert_equals "top-level setting" "$(_ctx_label "$input")" "91k/300k 30%"
+  echo '{"autoCompactWindow": 300000, "modelSettings": {"claude-opus-5-5": {"autoCompactWindow": 500000}}}' > "$FAKE_HOME/.claude/settings.json"
+  assert_equals "per-model setting wins" "$(_ctx_label "$input")" "91k/500k 18%"
+  echo '{"autoCompactWindow": 300000, "modelSettings": {"claude-opus-5-5": {"autoCompactWindow": "auto"}}}' > "$FAKE_HOME/.claude/settings.json"
+  assert_equals "per-model auto" "$(_ctx_label "$input")" "91k/400k 22%"
+  mkdir -p "$FAKE_CWD/.claude"
+  echo '{"modelSettings": {}}' > "$FAKE_HOME/.claude/settings.json"
+  echo '{"autoCompactWindow": 300000}' > "$FAKE_CWD/.claude/settings.json"
+  echo '{"autoCompactWindow": 700000}' > "$FAKE_CWD/.claude/settings.local.json"
+  assert_equals "local project settings win" "$(_ctx_label "$input")" "91k/700k 13%"
+  echo '{"env": {"CLAUDE_CODE_AUTO_COMPACT_WINDOW": "800k"}}' > "$FAKE_CWD/.claude/settings.local.json"
+  assert_equals "env block in settings" "$(_ctx_label "$input")" "91k/800k 11%"
+  _teardown
+}
+
+test_renderer_ctx_pct_override() {
+  _setup
+  local input m
+  input=$(_ctx_input 1000000 91354)
+  # On 1M models the override makes the default window the full 1M.
+  assert_equals "override widens 1M default" "$(CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=50 _ctx_label "$input")" "91k/1M 9%"
+  m=$(CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=50 _ctx_mark "$input")
+  assert_equals "override puts the marker at 50%" "$(( m >= 49 && m <= 51 ))" "1"
+  _teardown
+}
+
+test_renderer_ctx_auto_compact_off() {
+  _setup
+  local input
+  input=$(_ctx_input 1000000 91354)
+  assert_equals "disabled: full window" "$(DISABLE_AUTO_COMPACT=1 _ctx_label "$input")" "91k/1M 9%"
+  assert_equals "disabled: no marker" "$(DISABLE_AUTO_COMPACT=1 _ctx_mark "$input")" "none"
+  echo '{"autoCompactEnabled": false}' > "$FAKE_HOME/.claude/settings.json"
+  assert_equals "setting off: full window" "$(_ctx_label "$input")" "91k/1M 9%"
+  assert_equals "setting off: no marker" "$(_ctx_mark "$input")" "none"
   _teardown
 }
 
