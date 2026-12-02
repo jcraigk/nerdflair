@@ -285,7 +285,7 @@ test_renderer_shows_model_name() {
 # titleized and capped at 10 columns.
 test_renderer_model_state_words() {
   _setup
-  local bubble=$'\xef\x81\xb5'
+  local bubble=$'\xf3\xb0\x86\x89'
   local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
   local base input output style expected pair
   base=$(_make_input 42 5.00)
@@ -331,7 +331,7 @@ test_renderer_model_state_colors() {
   input=$(jq '.output_style.name = "concise" | .effort.level = "high" | .thinking.enabled = true' <<< "$(_make_input 42 5.00)")
   raw=$(_render "$state" "$input" | head -1)
   assert_contains "modes share the model's color run" "$raw" "Opus 4.6 high~think"
-  assert_contains "style uses the modes color" "$raw" $'\033[38;2;72;200;170m\xef\x81\xb5 Concise'
+  assert_contains "style uses the modes color" "$raw" $'\033[38;2;72;200;170m\xf3\xb0\x86\x89 Concise'
   _teardown
 }
 
@@ -339,7 +339,7 @@ test_renderer_model_state_colors() {
 # bubble, style to its icon, modes to icons, style hidden, modes hidden. The model name stays whole.
 test_renderer_model_state_condenses() {
   _setup
-  local think=$'\xf3\xb0\x9f\x83' fast=$'\xf3\xb0\xa0\xa0' e_icon=$'\xf3\xb0\xaf\xb8' bubble=$'\xef\x81\xb5'
+  local think=$'\xf3\xb0\x9f\x83' fast=$'\xf3\xb0\xa0\xa0' e_icon=$'\xf3\xb0\xaf\xb8' bubble=$'\xf3\xb0\x86\x89'
   local input row w stage last="" seq=""
   input=$(jq '.output_style.name = "explanatory" | .effort.level = "xhigh" | .thinking.enabled = true | .fast_mode = true' <<< "$(_make_input 42 5.00)")
   for (( w = 120; w >= 30; w-- )); do

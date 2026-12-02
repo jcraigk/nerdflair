@@ -1232,7 +1232,7 @@ fi
 # circle: filled for built-ins, outline for custom styles (so a custom style
 # starting with e/l/c/p never looks like a built-in).
 STYLE_WORD_MAX=10
-_style_bubble_icon=$'\xef\x81\xb5'  # U+F075 nf-fa-comment (output style)
+_style_bubble_icon=$'\xf3\xb0\x86\x89'  # U+F0189 nf-md-comment_text_outline (output style)
 style_full=""
 style_words=""
 style_icon=""
