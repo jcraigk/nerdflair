@@ -910,7 +910,7 @@ _fmt_duration() {
 
 # ── MCP servers segment ─────────────────────────────────────────
 # By default (mcp-list compact) every server is in one list behind the
-# MCP glyph; the rest of this describes mcp-list grouped, and compact is the same
+# workflow glyph; the rest of this describes mcp-list grouped, and compact is the same
 # machinery with a single group.
 # Grouped, servers are shown in groups by source, each with its own glyph, so a
 # connector or built-in is not mistaken for a server this project configured:
@@ -927,7 +927,7 @@ MCP_ICON_LOCAL=$'\xee\xaa\x85'         # U+EA85 codicon terminal
 MCP_ICON_PLUGIN=$'\xef\x92\x92'        # U+F492 octicon plug
 MCP_ICON_CONNECTOR=$'\xef\x92\xac'      # U+F4AC octicon cloud
 MCP_ICON_BUILTIN=$'\xf3\xb0\xb3\xbe'    # U+F0CFE md cursor click outline
-MCP_ICON_ALL=$'\xee\xb1\x87'            # U+EC47 codicon mcp (compact list)
+MCP_ICON_ALL=$'\xef\x94\xae'            # U+F52E octicon workflow (compact list; the codicon MCP logo needs Nerd Fonts 3.5+)
 MCP_GROUP_SEP="  "
 # One entry per source group: its rank, first index into mcp_names_sorted,
 # size, and how many of its names are live (needs-auth connectors share the
@@ -940,7 +940,7 @@ _mcp_group_size=()
 _mcp_group_live=()
 _mcp_group_show=()
 _mcp_drop_auth=false
-# Compact list: one group behind the MCP icon, live servers in source order
+# Compact list: one group behind the workflow icon, live servers in source order
 # and needs-auth connectors after them, so the shrinking below still drops
 # those first.
 if [[ "$_SL_MCP_LIST" == "compact" ]] && (( mcp_enabled > 0 )); then
