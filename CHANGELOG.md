@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.4.0 — 2026-12-01
+
 ### Changed
 - No more bullets between segments: row 1 (folder, branch, model, output style) and row 3 (speed, time, cost) use two spaces, since each segment already starts with an icon or reads clearly on its own. A folder wrapping several repos lists them with commas (`api:main, web:fix`)
 - The compact MCP list leads with a solid plug icon instead of the widgets icon
