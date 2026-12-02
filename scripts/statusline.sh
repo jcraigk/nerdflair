@@ -1144,12 +1144,19 @@ if [[ "${DISABLE_AUTO_COMPACT:-$_ac_env_off}" != "1" && "${DISABLE_COMPACT:-$_ac
     (( ctx_total >= 1000000 )) && [[ -z "$_ac_pct" ]] && _ac_win=400000
   fi
   (( _ac_win > ctx_total )) && _ac_win=$ctx_total
+  # Usage past the window means the real one is bigger (a --autocompact launch
+  # flag, say): measure against the full context, with no marker to guess at.
+  _ac_trusted=1
+  if (( total_used > _ac_win )); then
+    _ac_win=$ctx_total
+    _ac_trusted=0
+  fi
   compact_window=$_ac_win
   _ac_trigger=$(( compact_window - COMPACT_BUFFER ))
   if [[ -n "$_ac_pct" ]] && (( compact_window * _ac_pct / 100 < _ac_trigger )); then
     _ac_trigger=$(( compact_window * _ac_pct / 100 ))
   fi
-  (( _ac_trigger > 0 )) && compact_mark=$(( _ac_trigger * 100 / compact_window ))
+  (( _ac_trusted == 1 && _ac_trigger > 0 )) && compact_mark=$(( _ac_trigger * 100 / compact_window ))
 fi
 # The bar and its label measure against the window.
 if (( compact_window != ctx_total && compact_window > 0 )); then

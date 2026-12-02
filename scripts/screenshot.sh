@@ -36,7 +36,7 @@ OUTPUT_STYLE="explanatory"
 SESSION_ID="screenshot-session-fixed-id-0001"
 COST_USD="12.83"
 API_DURATION_MS="1560000"  # 26 minutes
-CONTEXT_USED_PCT="83"
+CONTEXT_USED_PCT="33"  # of 1M: 330K, most of the 400K auto-compact window
 OUTPUT_TOKENS="165000"  # sets the tokens/s readout
 CTX_WINDOW_SIZE="1000000"
 # Edit stats: 3 dirty files, +153 / -14 lines
@@ -188,7 +188,7 @@ if [[ "${1:-}" == "main" ]]; then
   printf '%b❯%b \033[7m \033[0m\n' "$GRAY" "$RST"
   printf '%b%s%b\n' "$GRAY" "$rule" "$RST"
   # Claude Code indents the status line by two columns.
-  COLUMNS=$(( cols - 2 )) render_variation "full" "vibrant" "37" "" | sed '1,2d; s/^/  /'
+  COLUMNS=$(( cols - 2 )) render_variation "full" "vibrant" "15" "" | sed '1,2d; s/^/  /'
   printf '\n'
   exit 0
 fi

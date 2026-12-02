@@ -814,6 +814,18 @@ test_renderer_ctx_pct_override() {
   _teardown
 }
 
+# Usage past the worked-out window means the real window is bigger (a
+# --autocompact launch flag, say), so the bar falls back to the full context
+# and drops the marker rather than reading over 100%.
+test_renderer_ctx_usage_past_window_falls_back() {
+  _setup
+  local input
+  input=$(_ctx_input 1000000 830000)
+  assert_equals "past window: full context" "$(_ctx_label "$input")" "830k/1M 83%"
+  assert_equals "past window: no marker" "$(_ctx_mark "$input")" "none"
+  _teardown
+}
+
 test_renderer_ctx_auto_compact_off() {
   _setup
   local input
