@@ -1210,7 +1210,7 @@ test_renderer_connector_with_only_auth_tools_needs_auth() {
 }
 
 # The compact MCP list (the default) puts every server in one list behind the
-# workflow icon, live servers in source order, then needs-auth connectors dimmed
+# plug icon, live servers in source order, then needs-auth connectors dimmed
 # at the end.
 test_renderer_mcp_compact_list() {
   _setup
@@ -1219,11 +1219,11 @@ test_renderer_mcp_compact_list() {
   local t="$TMPDIR_ROOT/session.jsonl"
   _transcript_delta "$t" mcp__claude_ai_Gmail__search_threads \
     mcp__claude_ai_Google_Calendar__authenticate mcp__claude_ai_Google_Calendar__complete_authentication
-  local input raw state mcp_icon=$'\xef\x94\xae'
+  local input raw state mcp_icon=$'\xef\x87\xa6'
   input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
   state=$(jq -c 'del(.mcp_list)' <<< "$_connector_state")
   raw=$(_render "$state" "$input")
-  assert_contains "one list behind the workflow icon" "$(_strip_ansi <<< "$raw")" "$mcp_icon zeta, Mail, Chrome, Cal"
+  assert_contains "one list behind the plug icon" "$(_strip_ansi <<< "$raw")" "$mcp_icon zeta, Mail, Chrome, Cal"
   assert_contains "needs-auth dimmed at the end" "$raw" $'Chrome, \033[38;2;118;103;107mCal'
   assert_not_contains "no per-source icons" "$(_strip_ansi <<< "$raw")" $'\xef\x92\xac'
   # A row too narrow for the list drops needs-auth first, then folds names
