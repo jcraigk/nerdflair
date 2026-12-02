@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## 1.3.0 — 2026-12-01
+
+### Added
+- `mcp-list` command switches the MCP list between `compact` and `grouped` (a list per source, each with its own icon, as in 1.2.0)
+
+### Changed
+- The MCP list is compact by default again: every server in one list behind the widgets icon, with connectors needing re-auth dimmed at the end. Run `mcp-list grouped` for the per-source groups
+- The output style segment gets a speech bubble icon, like the other segments, and its name is titleized (`Concise`, `Explain`). On a tight row the bubble drops first, then the style shortens to its circled initial
+- The context bar spans the auto-compact window instead of the model's full context, so on 1M models (which compact near 367K by default) it no longer leaves most of the bar unreachable. The window follows `/autocompact`, `autoCompactWindow` (user, project, local and managed settings), `CLAUDE_CODE_AUTO_COMPACT_WINDOW` and `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`, including `env` blocks in settings
+- The compaction marker moved from a fixed 80% to where compaction fires (about 33K short of the window, or the `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` point), and hides when auto-compaction is off. If usage ever passes the worked-out window (say, from a `--autocompact` launch flag the statusline can't see), the bar falls back to the full context with no marker
+- MCP server names use a softer color, and servers waiting on re-authentication show in a grayer shade of the same hue instead of the generic dim gray
+- The context label counts tokens exactly from `current_usage` (`91k`, not `90k` rounded from the whole percentage)
+
+### Fixed
+- The speedometer read near 0: Claude Code's `total_output_tokens` is only the last API call's output, so the session's output is now summed from the transcript (cached by transcript size). It hides when there is no transcript
+
 ## 1.2.1 — 2026-11-30
 
 ### Changed

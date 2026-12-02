@@ -29,6 +29,7 @@ nerdflair
 Current settings:
   layout: full   width: auto
   terminal-bell: on   chimes: on (BalladPiano)   color-palette: vibrant
+  mcp-list: compact
 
 Commands:
   /nerdflair chime-events       Show/toggle which events play chimes
@@ -39,6 +40,7 @@ Commands:
   /nerdflair layout [mode]      Set or cycle layout (full, compact, minimal)
   /nerdflair mcp-alias [name display]  List MCP overrides, or show a server under another name
   /nerdflair mcp-hide <name>    Leave an MCP server out of the statusline list
+  /nerdflair mcp-list [style]   Toggle or set the MCP list (compact, or grouped by source)
   /nerdflair mcp-show <name>    Remove an alias or hide for an MCP server
   /nerdflair info                Show current settings without changing anything
   /nerdflair install             Install or upgrade (font check, settings.json; preserves settings)
@@ -291,7 +293,8 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" spinner-verbs disable
 - **mono**: grayscale only -- all text and progress bar gradients use shades of gray
 
 ### MCP List
-- The full layout's third row lists MCP servers grouped by source: terminal for local servers, plug for plugin servers, cloud for claude.ai connectors, clicking mouse cursor for built-ins (Chrome). Connectors are taken from the session's live tool list, so removed or disconnected ones drop out; connectors needing re-auth appear dimmed at the end of the cloud group and are dropped first when space is short.
+- The full layout's third row lists MCP servers in one list behind the widgets icon (compact, the default), with connectors needing re-auth dimmed at the end. With `mcp-list grouped` they are grouped by source instead: terminal for local servers, plug for plugin servers, cloud for claude.ai connectors, clicking mouse cursor for built-ins (Chrome). Connectors are taken from the session's live tool list, so removed or disconnected ones drop out; connectors needing re-auth appear dimmed at the end of the cloud group and are dropped first when space is short.
+- **mcp-list**: toggles between `compact` (the default, every server in one list behind the widgets icon) and `grouped` (a list per source, each with its own icon); `mcp-list compact|grouped` sets it directly
 - **mcp-alias** (no args): list current overrides
 - **mcp-alias <name> <display>**: show a server under another name
 - **mcp-hide <name>**: leave a server out of the list (and its count)
@@ -300,6 +303,7 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" spinner-verbs disable
 - Well-known servers declared in lowercase show their brand spelling by default (`slack` as Slack, `github` as GitHub), Google Calendar shows as Cal and Gmail as Mail; an alias overrides that.
 
 ```bash
+bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" mcp-list grouped
 bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" mcp-alias Expedia Trips
 bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" mcp-hide "Gusto DEMO"
 bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" mcp-show Expedia

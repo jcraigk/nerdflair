@@ -37,7 +37,7 @@ Restart Claude Code after install for the changes to take effect.
 ## Features
 
 - **3 layout modes:** full (3 rows), compact (2 rows), minimal (1 row)
-- **Context bar:** color shifts from green to red as context fills, with a compaction threshold marker
+- **Context bar:** color shifts from green to red as context fills. The bar spans the auto-compact window (400K on 1M models by default, or whatever `/autocompact`, `autoCompactWindow` or `CLAUDE_CODE_AUTO_COMPACT_WINDOW` set), with a marker where compaction fires; with auto-compaction off it spans the full context and the marker hides
 - **3 color palettes**: vibrant (full color), muted (desaturated), mono (grayscale)
 - **Custom spinner verbs:** 150 themed thinking/working phrases
 - **Terminal bell**: (tab indicator) on Notification, PermissionRequest, and Stop events
@@ -45,8 +45,8 @@ Restart Claude Code after install for the changes to take effect.
 - **Project folder display:** always shows the launch directory, not the current subdirectory Claude may have navigated to
 - Git branch, files edited, and lines added/removed
 - **Multi-repo folders and worktrees:** launched in a folder that wraps several repos, the branch segment shows each repo that is off `main` as `repo:branch` (collapsing to "N branches", or "N repos" when all are on `main`); linked worktrees get a tree icon
-- Model name, followed by reasoning effort, extended thinking and fast mode (`xhigh~think~fast`) and the output style (`explain`), which condense to icons and then hide on narrow terminals
-- Active MCP servers, grouped by source with a glyph each: local, plugin, claude.ai connector, and built-in (Claude in Chrome)
+- Model name, followed by reasoning effort, extended thinking and fast mode (`xhigh~think~fast`) and the output style behind a speech bubble icon (`Explain`), which condense to icons and then hide on narrow terminals
+- Active MCP servers in one list, with connectors waiting on authentication dimmed at the end, or grouped by source with a glyph each (local, plugin, claude.ai connector, built-in) via `mcp-list grouped`
 - Session cost, API duration, and token throughput
 - Chime style label (shown for the random style before any cost is incurred)
 
@@ -107,6 +107,7 @@ Use the `/nerdflair` command to configure the statusline:
 | `/nerdflair layout [mode]` | Set or cycle layout (full, compact, minimal) |
 | `/nerdflair mcp-alias [name display]` | List MCP display overrides, or show a server under another name |
 | `/nerdflair mcp-hide <name>` | Leave an MCP server out of the list |
+| `/nerdflair mcp-list [compact\|grouped]` | Toggle or set the MCP list: compact (one list, the default) or grouped by source |
 | `/nerdflair mcp-show <name>` | Remove an alias or hide for an MCP server |
 | `/nerdflair spinner-verbs [enable\|disable]` | Toggle custom spinner verbs on/off |
 | `/nerdflair terminal-bell` | Toggle terminal bell on/off (tab indicator) |

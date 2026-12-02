@@ -43,6 +43,7 @@ _SL_COLOR_MODE="$NF_CUR_COLOR"
 _SL_CHIME_VOLUME="$NF_CUR_CHIME_VOLUME"
 _SL_CHIME_STYLE="$NF_CUR_CHIME_STYLE"
 _SL_LAST_SESSION="$NF_CUR_LAST_SESSION"
+_SL_MCP_LIST="$NF_CUR_MCP_LIST"
 # Per-session data (chime style) is stored in ~/.claude/nerdflair/sessions/<session_id>
 # by bell.sh on SessionStart. The statusline reads it from there.
 # ── Sanitize external strings ─────────────────────────────────────
@@ -60,7 +61,7 @@ _sanitize() { printf '%s' "$1" | LC_ALL=C tr -d '\\\000-\037\177'; }
 # would collapse empty values in read.
 IFS=$'\x1f' read -r cwd project_dir raw_model worktree_branch cost total_api_ms \
   output_style effort_level thinking_enabled fast_mode session_id \
-  used_pct output_tokens ctx_size transcript < <(printf '%s' "$input" | jq -r '[
+  used_pct output_tokens ctx_size transcript model_id ctx_used_tokens < <(printf '%s' "$input" | jq -r '[
     .workspace.current_dir // "",
     .workspace.project_dir // "",
     (if (.model | type) == "object" then (.model.display_name // .model.id // "") else (.model // "") end),
@@ -75,7 +76,10 @@ IFS=$'\x1f' read -r cwd project_dir raw_model worktree_branch cost total_api_ms 
     .context_window.used_percentage // "",
     .context_window.total_output_tokens // "",
     .context_window.context_window_size // "",
-    .transcript_path // ""
+    .transcript_path // "",
+    (if (.model | type) == "object" then (.model.id // "") else "" end),
+    (.context_window.current_usage
+      | if type == "object" then ((.input_tokens // 0) + (.cache_creation_input_tokens // 0) + (.cache_read_input_tokens // 0)) else "" end)
   ] | map(tostring) | join("\u001f")' 2>/dev/null)
 _nf_valid_session_id "$session_id" || session_id=""
 # Resolve symlinks so the path matches the key stored in ~/.claude.json
@@ -117,6 +121,7 @@ MCP_SRC_PLUGIN=2
 MCP_SRC_CONNECTOR=3
 MCP_SRC_NEEDS_AUTH=4  # connectors needing re-auth: shown dimmed at the end of the connector group
 MCP_SRC_BUILTIN=5
+MCP_SRC_ALL=6         # the single group of the compact list (mcp-list compact)
 mcp_enabled=0
 mcp_names=()
 _claude_json="$HOME/.claude.json"
@@ -480,8 +485,9 @@ CYAN="\033[38;2;86;182;194m"
 STATE_COLOR="\033[38;2;72;200;170m"
 # Muted: secondary info (timing, chime)
 MAUVE="\033[38;2;145;130;155m"
-# MCP tool list
-MCP_COLOR="\033[38;2;195;130;140m"
+# MCP tool list; servers waiting on re-authentication keep the hue, grayed
+MCP_COLOR="\033[38;2;175;135;142m"
+MCP_AUTH_COLOR="\033[38;2;118;103;107m"
 # Accent: dirty files
 MUSTARD="\033[38;2;180;155;95m"
 # Cost
@@ -504,7 +510,8 @@ if [[ "$_SL_COLOR_MODE" == "mono" ]]; then
   CYAN="\033[38;2;180;180;180m"
   STATE_COLOR="\033[38;2;150;150;150m"
   MAUVE="\033[38;2;140;140;140m"
-  MCP_COLOR="\033[38;2;170;170;170m"
+  MCP_COLOR="\033[38;2;160;160;160m"
+  MCP_AUTH_COLOR="\033[38;2;100;100;100m"
   MUSTARD="\033[38;2;185;185;185m"
   COST_GREEN="\033[38;2;150;150;150m"
   DIFF_PLUS="\033[38;2;160;160;160m"
@@ -517,7 +524,8 @@ elif [[ "$_SL_COLOR_MODE" == "muted" ]]; then
   CYAN="\033[38;2;130;165;170m"
   STATE_COLOR="\033[38;2;95;175;150m"
   MAUVE="\033[38;2;140;135;150m"
-  MCP_COLOR="\033[38;2;170;138;142m"
+  MCP_COLOR="\033[38;2;160;135;139m"
+  MCP_AUTH_COLOR="\033[38;2;110;100;103m"
   MUSTARD="\033[38;2;185;170;115m"
   COST_GREEN="\033[38;2;120;135;118m"
   DIFF_PLUS="\033[38;2;115;135;110m"
@@ -897,7 +905,10 @@ _fmt_duration() {
 }
 
 # ── MCP servers segment ─────────────────────────────────────────
-# Servers are shown in groups by source, each with its own glyph, so a
+# By default (mcp-list compact) every server is in one list behind the
+# widgets glyph; the rest of this describes mcp-list grouped, and compact is the same
+# machinery with a single group.
+# Grouped, servers are shown in groups by source, each with its own glyph, so a
 # connector or built-in is not mistaken for a server this project configured:
 #   terminal local, plug plugin, cloud claude.ai connector, clicking cursor built-in.
 # Connectors needing re-auth come last as a dimmed cloud group, shown only
@@ -912,6 +923,7 @@ MCP_ICON_LOCAL=$'\xee\xaa\x85'         # U+EA85 codicon terminal
 MCP_ICON_PLUGIN=$'\xef\x92\x92'        # U+F492 octicon plug
 MCP_ICON_CONNECTOR=$'\xef\x92\xac'      # U+F4AC octicon cloud
 MCP_ICON_BUILTIN=$'\xf3\xb0\xb3\xbe'    # U+F0CFE md cursor click outline
+MCP_ICON_ALL=$'\xf3\xb1\x8d\x95'        # U+F1355 md widgets outline (compact list)
 MCP_GROUP_SEP="  "
 # One entry per source group: its rank, first index into mcp_names_sorted,
 # size, and how many of its names are live (needs-auth connectors share the
@@ -924,11 +936,32 @@ _mcp_group_size=()
 _mcp_group_live=()
 _mcp_group_show=()
 _mcp_drop_auth=false
+# Compact list: one group behind the widgets icon, live servers in source order
+# and needs-auth connectors after them, so the shrinking below still drops
+# those first.
+if [[ "$_SL_MCP_LIST" == "compact" ]] && (( mcp_enabled > 0 )); then
+  _ml_names=() _ml_sources=() _ml_auth_names=()
+  for (( _k = 0; _k < mcp_enabled; _k++ )); do
+    if [[ "${mcp_sources_sorted[$_k]}" == "$MCP_SRC_NEEDS_AUTH" ]]; then
+      _ml_auth_names+=("${mcp_names_sorted[$_k]}")
+    else
+      _ml_names+=("${mcp_names_sorted[$_k]}")
+      _ml_sources+=("$MCP_SRC_ALL")
+    fi
+  done
+  for _n in ${_ml_auth_names[@]+"${_ml_auth_names[@]}"}; do
+    _ml_names+=("$_n")
+    _ml_sources+=("$MCP_SRC_NEEDS_AUTH")
+  done
+  mcp_names_sorted=("${_ml_names[@]}")
+  mcp_sources_sorted=("${_ml_sources[@]}")
+fi
 for (( _k = 0; _k < mcp_enabled; _k++ )); do
   _src=${mcp_sources_sorted[$_k]}
   _live=1
   if [[ "$_src" == "$MCP_SRC_NEEDS_AUTH" ]]; then
     _src=$MCP_SRC_CONNECTOR
+    [[ "$_SL_MCP_LIST" == "compact" ]] && _src=$MCP_SRC_ALL
     _live=0
   fi
   _g=$(( ${#_mcp_group_src[@]} - 1 ))
@@ -957,9 +990,10 @@ _mcp_render_groups() {
     _live=${_mcp_group_live[$_g]}
     [[ "$_mcp_drop_auth" == "true" ]] && _size=$_live
     _color="$MCP_COLOR"
-    (( _live == 0 )) && _color="$DIM"
+    (( _live == 0 )) && _color="$MCP_AUTH_COLOR"
     case "${_mcp_group_src[$_g]}" in
       "$MCP_SRC_PLUGIN")     _icon="$MCP_ICON_PLUGIN" ;;
+      "$MCP_SRC_ALL")        _icon="$MCP_ICON_ALL" ;;
       "$MCP_SRC_CONNECTOR")  _icon="$MCP_ICON_CONNECTOR" ;;
       "$MCP_SRC_BUILTIN")    _icon="$MCP_ICON_BUILTIN" ;;
       *)                     _icon="$MCP_ICON_LOCAL" ;;
@@ -969,7 +1003,7 @@ _mcp_render_groups() {
     _start=${_mcp_group_start[$_g]}
     for (( _k = 0; _k < _shown; _k++ )); do
       (( _k > 0 )) && _mcp_rendered+=", "
-      (( _k == _live && _live > 0 )) && _mcp_rendered+="${DIM}"
+      (( _k == _live && _live > 0 )) && _mcp_rendered+="${MCP_AUTH_COLOR}"
       _mcp_rendered+="${mcp_names_sorted[$(( _start + _k ))]}"
     done
     _hidden=$(( _size - _shown ))
@@ -1032,13 +1066,18 @@ pct=0
 
 if [[ -n "$used_pct" && -n "$ctx_size" ]]; then
   # used_pct is the authoritative context fill percentage from Claude Code.
-  # Derive total_used from it rather than cumulative token counts, which
-  # measure something different (total tokens across all API calls).
+  # current_usage holds the same numerator (input + cache tokens) exactly, so
+  # it is preferred; it is null after /compact until the next API call. The
+  # cumulative token counts measure something different (every API call).
   ctx_total="$ctx_size"
   # used_percentage may arrive as a float (e.g. 12.5); keep the integer part.
   pct="${used_pct%%.*}"
   [[ "$pct" =~ ^[0-9]+$ ]] || pct=0
-  total_used=$(( ctx_total * pct / 100 ))
+  if [[ "$ctx_used_tokens" =~ ^[0-9]+$ ]] && (( ctx_used_tokens > 0 )); then
+    total_used=$ctx_used_tokens
+  else
+    total_used=$(( ctx_total * pct / 100 ))
+  fi
 else
   # Fall back: parse last usage entry from transcript JSONL
   if [[ -n "$transcript" && -f "$transcript" ]]; then
@@ -1059,6 +1098,98 @@ fi
 if [[ -z "$total_used" ]] || ! (( total_used > 0 )) 2>/dev/null; then
   total_used=0
   pct=0
+fi
+
+# ── Auto-compact window ──────────────────────────────────────────
+# The bar spans the auto-compact window rather than the model's full context,
+# with its marker where compaction fires. Claude Code does not report either,
+# so they are worked out from its documented settings:
+#   - auto-compaction off (DISABLE_AUTO_COMPACT, DISABLE_COMPACT, or
+#     autoCompactEnabled false): the full context, no marker
+#   - window: CLAUDE_CODE_AUTO_COMPACT_WINDOW, else modelSettings.<model id>
+#     .autoCompactWindow (which /autocompact writes), else autoCompactWindow,
+#     else "auto": 400K on 1M models (the full 1M when
+#     CLAUDE_AUTOCOMPACT_PCT_OVERRIDE is set), the full context otherwise.
+#     Windows under 100K are ignored, and none exceeds the model's context.
+#   - trigger: COMPACT_BUFFER short of the window (400K compacts at about
+#     367K per the docs; the buffer for other windows is inferred), or
+#     CLAUDE_AUTOCOMPACT_PCT_OVERRIDE percent of it if that is earlier.
+# Settings merge user < project < local project < managed, and their "env"
+# blocks stand in for variables missing from the environment. A --autocompact
+# launch flag is invisible here.
+COMPACT_BUFFER=33000
+
+# Token count from a setting value: 400000, "400k", "1.5M". Prints nothing
+# for anything else ("auto", junk).
+_nf_tokens() {
+  awk -v v="$1" 'BEGIN {
+    if (v ~ /^[0-9]+(\.[0-9]+)?[kK]$/) printf "%d", v * 1000
+    else if (v ~ /^[0-9]+(\.[0-9]+)?[mM]$/) printf "%d", v * 1000000
+    else if (v ~ /^[0-9]+$/) printf "%d", v
+  }'
+}
+
+_ac_files=()
+for _f in "$HOME/.claude/settings.json" \
+          "${project_dir:+$project_dir/.claude/settings.json}" \
+          "${project_dir:+$project_dir/.claude/settings.local.json}" \
+          "/Library/Application Support/ClaudeCode/managed-settings.json" \
+          "/etc/claude-code/managed-settings.json"; do
+  [[ -n "$_f" && -f "$_f" ]] && _ac_files+=("$_f")
+done
+_ac_env_window="" _ac_env_pct="" _ac_env_off="" _ac_env_off_all=""
+_ac_enabled="" _ac_model_window="" _ac_window_setting=""
+if (( ${#_ac_files[@]} > 0 )); then
+  IFS=$'\x1f' read -r _ac_env_window _ac_env_pct _ac_env_off _ac_env_off_all \
+    _ac_enabled _ac_model_window _ac_window_setting < <(
+    jq -rs --arg m "$model_id" --arg m2 "${model_id%\[1m\]}" '
+      (reduce .[] as $s ({}; . * ($s | objects))) as $c
+      | ($c.modelSettings // {}) as $ms
+      | [ $c.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW, $c.env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE,
+          $c.env.DISABLE_AUTO_COMPACT, $c.env.DISABLE_COMPACT, $c.autoCompactEnabled,
+          (($ms[$m] // $ms[$m2] // {}) | .autoCompactWindow?), $c.autoCompactWindow ]
+      | map(if . == null then "" else tostring end) | join("\u001f")' \
+      "${_ac_files[@]}" 2>/dev/null)
+fi
+_ac_window_env="${CLAUDE_CODE_AUTO_COMPACT_WINDOW:-$_ac_env_window}"
+_ac_pct="${CLAUDE_AUTOCOMPACT_PCT_OVERRIDE:-$_ac_env_pct}"
+[[ "$_ac_pct" =~ ^[0-9]+$ ]] && (( _ac_pct >= 1 && _ac_pct <= 100 )) || _ac_pct=""
+
+compact_window=$ctx_total
+compact_mark=""
+if [[ "${DISABLE_AUTO_COMPACT:-$_ac_env_off}" != "1" && "${DISABLE_COMPACT:-$_ac_env_off_all}" != "1" \
+      && "$_ac_enabled" != "false" ]]; then
+  _ac_win=""
+  for _v in "$_ac_window_env" "$_ac_model_window" "$_ac_window_setting"; do
+    # "auto" (per-model only) picks the tuned window over anything below it.
+    [[ "$_v" == "auto" ]] && break
+    _ac_win=$(_nf_tokens "$_v")
+    [[ -n "$_ac_win" ]] && (( _ac_win >= 100000 )) && break
+    _ac_win=""
+  done
+  if [[ -z "$_ac_win" ]]; then
+    _ac_win=$ctx_total
+    (( ctx_total >= 1000000 )) && [[ -z "$_ac_pct" ]] && _ac_win=400000
+  fi
+  (( _ac_win > ctx_total )) && _ac_win=$ctx_total
+  # Usage past the window means the real one is bigger (a --autocompact launch
+  # flag, say): measure against the full context, with no marker to guess at.
+  _ac_trusted=1
+  if (( total_used > _ac_win )); then
+    _ac_win=$ctx_total
+    _ac_trusted=0
+  fi
+  compact_window=$_ac_win
+  _ac_trigger=$(( compact_window - COMPACT_BUFFER ))
+  if [[ -n "$_ac_pct" ]] && (( compact_window * _ac_pct / 100 < _ac_trigger )); then
+    _ac_trigger=$(( compact_window * _ac_pct / 100 ))
+  fi
+  (( _ac_trusted == 1 && _ac_trigger > 0 )) && compact_mark=$(( _ac_trigger * 100 / compact_window ))
+fi
+# The bar and its label measure against the window.
+if (( compact_window != ctx_total && compact_window > 0 )); then
+  ctx_total=$compact_window
+  pct=$(( total_used * 100 / ctx_total ))
 fi
 
 # ── Per-session data: chime style ────
@@ -1196,13 +1327,14 @@ model_text="$model"
 # after a single space, in the model's color. The output style is a system
 # prompt choice independent of the model, so it is its own bullet-separated
 # segment. Each has three forms: words, icons, or hidden, with the mode words
-# joined by tildes ("xhigh~think~fast") and the mode icons by spaces. When
-# row 1 is tight they condense
-# in this order, before the model name truncates:
-#   1. style words -> style icon
-#   2. modes words -> modes icons
-#   3. style hidden
-#   4. modes hidden
+# joined by tildes ("xhigh~think~fast") and the mode icons by spaces. The
+# style words also have a widest form led by a speech bubble icon. When row 1
+# is tight they condense in this order, before the model name truncates:
+#   1. style bubble dropped (words only)
+#   2. style words -> style icon
+#   3. modes words -> modes icons
+#   4. style hidden
+#   5. modes hidden
 # Every form is plain text (measured for width); color is applied at assembly.
 _think_icon=$'\xf3\xb0\x9f\x83'  # U+F07C3 nf-md-dots_horizontal_circle (thinking)
 _fast_icon=$'\xf3\xb0\xa0\xa0'   # U+F0820 nf-md-lightning_bolt_circle (fast)
@@ -1226,10 +1358,13 @@ if [[ "$fast_mode" == "true" ]]; then
 fi
 
 # Style words are short names for the built-ins; a custom style shows its own
-# name, lowercased and capped at STYLE_WORD_MAX. The icon is the initial in a
+# name. Both are titleized ("Concise", "My Custom") and capped at
+# STYLE_WORD_MAX. The icon is the initial in a
 # circle: filled for built-ins, outline for custom styles (so a custom style
 # starting with e/l/c/p never looks like a built-in).
 STYLE_WORD_MAX=10
+_style_bubble_icon=$'\xf3\xb0\x86\x89'  # U+F0189 nf-md-comment_text_outline (output style)
+style_full=""
 style_words=""
 style_icon=""
 if [[ -n "$output_style" && "$output_style" != "default" ]]; then
@@ -1241,10 +1376,12 @@ if [[ -n "$output_style" && "$output_style" != "default" ]]; then
     concise|proactive) style_words="$_style_lower" ;;
     *) style_words="$_style_lower"; _style_outline=1 ;;
   esac
+  style_words=$(awk '{ for (i = 1; i <= NF; i++) $i = toupper(substr($i, 1, 1)) substr($i, 2) } 1' <<< "$style_words")
   if (( ${#style_words} > STYLE_WORD_MAX )); then
     style_words="${style_words:0:$((STYLE_WORD_MAX - 1))}${ELLIPSIS}"
   fi
   style_icon=$(_alpha_circle_glyph "${_style_lower:0:1}" "$_style_outline")
+  style_full="${_style_bubble_icon} ${style_words}"
 fi
 
 # Chrome: folder or home icon(2) + bullet(3) + model_icon(2); a branch adds bullet(3) + branch_icon(2)
@@ -1265,12 +1402,13 @@ _seg_width() {
 }
 _seg_width modes_words_w "$modes_words" 1
 _seg_width modes_icons_w "$modes_icons" 1
+_seg_width style_full_w "$style_full"
 _seg_width style_words_w "$style_words"
 _seg_width style_icon_w "$style_icon"
 
 # Allocate: path/branch get priority, model (with its trailing segments) gets
 # the remainder. Start from the widest form; the ladder below condenses it.
-model_text_len=$(( ${#model_text} + modes_words_w + style_words_w ))
+model_text_len=$(( ${#model_text} + modes_words_w + style_full_w ))
 path_len=${#folder_name}
 # Visible width, not byte count: bullet/ELLIPSIS glyphs are multibyte but one
 # column, so ${#branch} would overcount and distort the budget.
@@ -1377,18 +1515,20 @@ fi
 # Condense the trailing segments in ladder order (see the modes/style block
 # above) until the model fits, then truncate the name as a last resort.
 modes_text="$modes_words"
-style_text="$style_words"
+style_text="$style_full"
 if (( model_text_len > model_budget )); then
   _name_len=${#model_text}
-  for _step in 1 2 3 4; do
+  for _step in 1 2 3 4 5; do
     case $_step in
-      1) style_text="$style_icon"
+      1) style_text="$style_words"
+         model_text_len=$(( _name_len + modes_words_w + style_words_w )) ;;
+      2) style_text="$style_icon"
          model_text_len=$(( _name_len + modes_words_w + style_icon_w )) ;;
-      2) modes_text="$modes_icons"
+      3) modes_text="$modes_icons"
          model_text_len=$(( _name_len + modes_icons_w + style_icon_w )) ;;
-      3) style_text=""
+      4) style_text=""
          model_text_len=$(( _name_len + modes_icons_w )) ;;
-      4) modes_text=""
+      5) modes_text=""
          model_text_len=$_name_len ;;
     esac
     (( model_text_len <= model_budget )) && break
@@ -1448,9 +1588,40 @@ if [[ -n "$total_api_ms" && "$total_api_ms" -gt 999 ]] 2>/dev/null; then
   time_segment="${TIME_COLOR}${api_fmt}${RESET}"
 fi
 
-# Token speed (output tokens / API seconds)
+# Token speed: the session's output tokens over its API seconds.
+# context_window.total_output_tokens is only the last API call's output, so
+# the session total is summed from the transcript. A reply is written as one
+# line per content block, each repeating the message id and usage, so each
+# message counts once, at its largest output figure. The sum is cached per
+# session with the transcript size it was read at; any growth rereads the
+# file (a grep, then jq over the usage lines only).
+output_tokens=0
+if [[ -n "$transcript" && -f "$transcript" ]]; then
+  _sp_size=$(wc -c < "$transcript" 2>/dev/null | tr -d ' ')
+  _sp_file=""
+  _sp_cached_size="" _sp_cached_total=""
+  if [[ -n "$session_id" ]]; then
+    _sp_file="$NF_CACHE_DIR/speed-${session_id}"
+    if [[ -f "$_sp_file" ]]; then
+      { IFS= read -r _sp_cached_size; IFS= read -r _sp_cached_total; } < "$_sp_file"
+    fi
+  fi
+  if [[ "$_sp_cached_size" == "$_sp_size" && "$_sp_cached_total" =~ ^[0-9]+$ ]]; then
+    output_tokens=$_sp_cached_total
+  else
+    output_tokens=$(grep -F '"output_tokens"' "$transcript" 2>/dev/null | jq -Rnr '
+      [inputs | fromjson? | select(.type == "assistant" and .message.id != null)
+        | {id: .message.id, out: (.message.usage.output_tokens // 0)}]
+      | group_by(.id) | map(map(.out) | max) | add // 0')
+    [[ "$output_tokens" =~ ^[0-9]+$ ]] || output_tokens=0
+    if [[ -n "$_sp_file" && "$_sp_size" =~ ^[0-9]+$ ]]; then
+      mkdir -p "$NF_CACHE_DIR" 2>/dev/null
+      printf '%s\n%s\n' "$_sp_size" "$output_tokens" > "$_sp_file" 2>/dev/null
+    fi
+  fi
+fi
 speed_segment=""
-if [[ -n "$output_tokens" && -n "$total_api_ms" ]] && (( output_tokens > 0 && total_api_ms > 0 )); then
+if [[ -n "$total_api_ms" ]] && (( output_tokens > 0 && total_api_ms > 0 )); then
   _tok_per_sec=$(( output_tokens * 1000 / total_api_ms ))
   if (( _tok_per_sec >= 1000 )); then
     _speed_fmt="$(( _tok_per_sec / 1000 )).$(( _tok_per_sec % 1000 / 100 ))k"
@@ -2031,7 +2202,7 @@ _render_bar() {
 
 # Render the real progress bar (skip in minimal — context pill is on row 1)
 if [[ "$_SL_MODE" != "minimal" ]]; then
-  _compact_mark=80
+  _compact_mark="$compact_mark"
   # In compact mode, show cost right-aligned inside the bar's empty area
   _bell_icon=""
   if awk -v v="${_SL_CHIME_VOLUME:-1}" 'BEGIN {exit (v <= 0) ? 0 : 1}'; then
@@ -2044,7 +2215,7 @@ if [[ "$_SL_MODE" != "minimal" ]]; then
   _bar_area_est=$(( bar_width - 2 ))
   (( _bar_area_est > MAX_BAR )) && _bar_area_est=$MAX_BAR
   (( _bar_area_est < 20 )) && _bar_area_est=20
-  _dark_zone=$(( _bar_area_est - _bar_area_est * 80 / 100 ))
+  _dark_zone=$(( _bar_area_est - _bar_area_est * ${compact_mark:-100} / 100 ))
 
   # Build compact mode right label: time  cost + bell, dropping time then cost if too wide
   _compact_time=""

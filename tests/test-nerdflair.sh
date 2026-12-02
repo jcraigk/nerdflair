@@ -13,6 +13,8 @@ set -euo pipefail
 # fixed terminal width. Tests that need something else set it explicitly.
 export LC_ALL=C
 export COLUMNS=120
+# Compaction settings from the developer's shell would move the context bar.
+unset CLAUDE_CODE_AUTO_COMPACT_WINDOW CLAUDE_AUTOCOMPACT_PCT_OVERRIDE DISABLE_AUTO_COMPACT DISABLE_COMPACT
 if [[ "${TRACE-0}" == "1" ]]; then
   set -o xtrace
 fi
@@ -280,19 +282,21 @@ test_renderer_shows_model_name() {
 
 # Modes (effort+thinking, fast) render as tilde-joined words right after the
 # model name, in the model's color; the output style follows as its own
-# bullet-separated segment in the modes color. Built-in styles get short
-# names; custom styles show their lowercased name, capped at 10 columns.
+# bullet-separated segment in the modes color, behind a speech bubble icon.
+# Built-in styles get short names; custom styles show their own name. Both are
+# titleized and capped at 10 columns.
 test_renderer_model_state_words() {
   _setup
+  local bubble=$'\xf3\xb0\x86\x89'
   local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
   local base input output style expected pair
   base=$(_make_input 42 5.00)
-  for pair in "explanatory|explain" "learning|learn" "concise|concise" \
-              "proactive|proactive" "Elegant|elegant" "My Custom Style|my custom"$'\xe2\x80\xa6'; do
+  for pair in "explanatory|Explain" "learning|Learn" "concise|Concise" \
+              "proactive|Proactive" "elegant|Elegant" "my CUSTOM style|My Custom"$'\xe2\x80\xa6'; do
     style="${pair%%|*}" expected="${pair#*|}"
     input=$(jq --arg s "$style" '.output_style.name = $s | .effort.level = "xhigh" | .thinking.enabled = true | .fast_mode = true' <<< "$base")
     output=$(_render "$state" "$input" | _strip_ansi | head -1)
-    assert_contains "modes and style words for $style" "$output" "Opus 4.6 xhigh~think~fast · $expected"
+    assert_contains "modes and style words for $style" "$output" "Opus 4.6 xhigh~think~fast · $bubble $expected"
   done
   # "@" separates filter from expected text, since jq filters contain "|".
   for pair in '.effort.level = "high"@high' '.thinking.enabled = true@think' \
@@ -329,15 +333,15 @@ test_renderer_model_state_colors() {
   input=$(jq '.output_style.name = "concise" | .effort.level = "high" | .thinking.enabled = true' <<< "$(_make_input 42 5.00)")
   raw=$(_render "$state" "$input" | head -1)
   assert_contains "modes share the model's color run" "$raw" "Opus 4.6 high~think"
-  assert_contains "style uses the modes color" "$raw" $'\033[38;2;72;200;170mconcise'
+  assert_contains "style uses the modes color" "$raw" $'\033[38;2;72;200;170m\xf3\xb0\x86\x89 Concise'
   _teardown
 }
 
-# As row 1 narrows, the trailing segments condense in order: style to its
-# icon, modes to icons, style hidden, modes hidden. The model name stays whole.
+# As row 1 narrows, the trailing segments condense in order: style drops its
+# bubble, style to its icon, modes to icons, style hidden, modes hidden. The model name stays whole.
 test_renderer_model_state_condenses() {
   _setup
-  local think=$'\xf3\xb0\x9f\x83' fast=$'\xf3\xb0\xa0\xa0' e_icon=$'\xf3\xb0\xaf\xb8'
+  local think=$'\xf3\xb0\x9f\x83' fast=$'\xf3\xb0\xa0\xa0' e_icon=$'\xf3\xb0\xaf\xb8' bubble=$'\xf3\xb0\x86\x89'
   local input row w stage last="" seq=""
   input=$(jq '.output_style.name = "explanatory" | .effort.level = "xhigh" | .thinking.enabled = true | .fast_mode = true' <<< "$(_make_input 42 5.00)")
   for (( w = 120; w >= 30; w-- )); do
@@ -348,14 +352,15 @@ test_renderer_model_state_condenses() {
       *) stage="n" ;;
     esac
     case "$row" in
-      *" · explain"*) stage+="w" ;;
+      *" · $bubble Explain"*) stage+="b" ;;
+      *" · Explain"*) stage+="w" ;;
       *" · $e_icon"*) stage+="i" ;;
       *) stage+="n" ;;
     esac
     [[ "$stage" != "$last" ]] && seq+="${seq:+ }$stage" && last="$stage"
     assert_contains "model name intact at width $w" "$row" "Opus 4.6"
   done
-  assert_equals "condense order" "$seq" "ww wi ii in nn"
+  assert_equals "condense order" "$seq" "wb ww wi ii in nn"
   _teardown
 }
 
@@ -647,6 +652,7 @@ test_renderer_removes_buffer_when_killed() {
 # the cap "1" was light-on-empty and only "500k/" = 5 glyphs were covered.
 test_renderer_label_covers_transition_cap() {
   _setup
+  echo '{"autoCompactWindow": 1000000}' > "$FAKE_HOME/.claude/settings.json"
   local state='{"mode": "full", "width": "94", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
   local input
   input=$(cat <<EOF
@@ -687,6 +693,148 @@ for line in sys.stdin.read().split("\n"):
 ')
   # "500k/1" = 6 covered glyphs on the fill (was 5 before the cap fix).
   assert_equals "label covers transition cap (covered glyph count)" "$covered" "6"
+  _teardown
+}
+
+# ── Context bar: auto-compact window ──
+# The bar spans the auto-compact window, not the model's full context, and
+# its marker sits where compaction fires (window minus a 33K buffer). 1M
+# models default to a 400K window; settings and env vars change it.
+_ctx_state='{"mode": "full", "width": "120", "terminal_bell": "off", "chime_volume": "0", "chime_style": "random", "chime_events": "", "color": "vibrant"}'
+
+# Input for a model with the given context size and tokens in context.
+_ctx_input() {
+  local size="$1" used="$2" model="${3:-claude-opus-5-5}"
+  jq -n --arg cwd "$FAKE_CWD" --arg m "$model" --argjson size "$size" --argjson used "$used" '{
+    workspace: {current_dir: $cwd, project_dir: $cwd},
+    model: {id: $m},
+    session_id: "test-session-ctx",
+    context_window: {
+      used_percentage: ($used * 100 / $size | floor),
+      context_window_size: $size,
+      current_usage: {input_tokens: 2, output_tokens: 50, cache_creation_input_tokens: 0, cache_read_input_tokens: ($used - 2)}
+    }}'
+}
+
+_ctx_label() {
+  _render "$_ctx_state" "$1" | _strip_ansi | grep -o '[0-9.]*[kM]*/[0-9.]*[kM]* [0-9]*%' | head -1
+}
+
+# Where the compaction marker falls along the bar, as a whole percentage of
+# the bar's width (the first cell drawn on the darker past-the-marker
+# background), or "none".
+_ctx_mark() {
+  _render "$_ctx_state" "$1" | python3 -c '
+import re, sys
+for line in sys.stdin.read().split("\n"):
+    if "%" not in line or "/" not in line:
+        continue
+    bg = ""; col = 0; mark = None
+    for part in re.split(r"(\x1b\[[0-9;]*m)", line):
+        m = re.match(r"\x1b\[([0-9;]*)m", part)
+        if m:
+            c = m.group(1)
+            if c.startswith("48;2;"): bg = c[5:]
+            elif c == "0": bg = ""
+            continue
+        for ch in part:
+            if mark is None and bg == "18;20;25": mark = col
+            col += 1
+    print("none" if mark is None else round(mark * 100 / col)); break
+'
+}
+
+test_renderer_ctx_1m_defaults_to_400k_window() {
+  _setup
+  assert_equals "1M model bar spans 400K" "$(_ctx_label "$(_ctx_input 1000000 91354)")" "91k/400k 22%"
+  _teardown
+}
+
+test_renderer_ctx_200k_window_unchanged() {
+  _setup
+  assert_equals "200K model bar spans 200K" "$(_ctx_label "$(_ctx_input 200000 84000 claude-sonnet-4-6)")" "84k/200k 42%"
+  _teardown
+}
+
+test_renderer_ctx_mark_at_compaction_point() {
+  _setup
+  local m
+  m=$(_ctx_mark "$(_ctx_input 1000000 91354)")
+  # 367K of 400K is 92%; allow a cell either way for rounding.
+  assert_equals "marker near 92% of a 400K window" "$(( m >= 90 && m <= 93 ))" "1"
+  m=$(_ctx_mark "$(_ctx_input 200000 40000 claude-sonnet-4-6)")
+  # 167K of 200K is 84%.
+  assert_equals "marker near 84% of a 200K window" "$(( m >= 82 && m <= 85 ))" "1"
+  _teardown
+}
+
+test_renderer_ctx_window_from_env() {
+  _setup
+  local input label
+  input=$(_ctx_input 1000000 91354)
+  label=$(CLAUDE_CODE_AUTO_COMPACT_WINDOW=600k _ctx_label "$input")
+  assert_equals "suffixed env window" "$label" "91k/600k 15%"
+  label=$(CLAUDE_CODE_AUTO_COMPACT_WINDOW=250000 _ctx_label "$input")
+  assert_equals "bare env window is tokens" "$label" "91k/250k 36%"
+  label=$(CLAUDE_CODE_AUTO_COMPACT_WINDOW=5000000 _ctx_label "$input")
+  assert_equals "env window capped at the model's context" "$label" "91k/1M 9%"
+  label=$(CLAUDE_CODE_AUTO_COMPACT_WINDOW=200 _ctx_label "$input")
+  assert_equals "env window under 100K ignored" "$label" "91k/400k 22%"
+  _teardown
+}
+
+test_renderer_ctx_window_from_settings() {
+  _setup
+  local input
+  input=$(_ctx_input 1000000 91354)
+  echo '{"autoCompactWindow": 300000}' > "$FAKE_HOME/.claude/settings.json"
+  assert_equals "top-level setting" "$(_ctx_label "$input")" "91k/300k 30%"
+  echo '{"autoCompactWindow": 300000, "modelSettings": {"claude-opus-5-5": {"autoCompactWindow": 500000}}}' > "$FAKE_HOME/.claude/settings.json"
+  assert_equals "per-model setting wins" "$(_ctx_label "$input")" "91k/500k 18%"
+  echo '{"autoCompactWindow": 300000, "modelSettings": {"claude-opus-5-5": {"autoCompactWindow": "auto"}}}' > "$FAKE_HOME/.claude/settings.json"
+  assert_equals "per-model auto" "$(_ctx_label "$input")" "91k/400k 22%"
+  mkdir -p "$FAKE_CWD/.claude"
+  echo '{"modelSettings": {}}' > "$FAKE_HOME/.claude/settings.json"
+  echo '{"autoCompactWindow": 300000}' > "$FAKE_CWD/.claude/settings.json"
+  echo '{"autoCompactWindow": 700000}' > "$FAKE_CWD/.claude/settings.local.json"
+  assert_equals "local project settings win" "$(_ctx_label "$input")" "91k/700k 13%"
+  echo '{"env": {"CLAUDE_CODE_AUTO_COMPACT_WINDOW": "800k"}}' > "$FAKE_CWD/.claude/settings.local.json"
+  assert_equals "env block in settings" "$(_ctx_label "$input")" "91k/800k 11%"
+  _teardown
+}
+
+test_renderer_ctx_pct_override() {
+  _setup
+  local input m
+  input=$(_ctx_input 1000000 91354)
+  # On 1M models the override makes the default window the full 1M.
+  assert_equals "override widens 1M default" "$(CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=50 _ctx_label "$input")" "91k/1M 9%"
+  m=$(CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=50 _ctx_mark "$input")
+  assert_equals "override puts the marker at 50%" "$(( m >= 49 && m <= 51 ))" "1"
+  _teardown
+}
+
+# Usage past the worked-out window means the real window is bigger (a
+# --autocompact launch flag, say), so the bar falls back to the full context
+# and drops the marker rather than reading over 100%.
+test_renderer_ctx_usage_past_window_falls_back() {
+  _setup
+  local input
+  input=$(_ctx_input 1000000 830000)
+  assert_equals "past window: full context" "$(_ctx_label "$input")" "830k/1M 83%"
+  assert_equals "past window: no marker" "$(_ctx_mark "$input")" "none"
+  _teardown
+}
+
+test_renderer_ctx_auto_compact_off() {
+  _setup
+  local input
+  input=$(_ctx_input 1000000 91354)
+  assert_equals "disabled: full window" "$(DISABLE_AUTO_COMPACT=1 _ctx_label "$input")" "91k/1M 9%"
+  assert_equals "disabled: no marker" "$(DISABLE_AUTO_COMPACT=1 _ctx_mark "$input")" "none"
+  echo '{"autoCompactEnabled": false}' > "$FAKE_HOME/.claude/settings.json"
+  assert_equals "setting off: full window" "$(_ctx_label "$input")" "91k/1M 9%"
+  assert_equals "setting off: no marker" "$(_ctx_mark "$input")" "none"
   _teardown
 }
 
@@ -767,7 +915,7 @@ test_renderer_mcp_display_names_shortened() {
 # project come first: local, then plugin, then connector, then built-in.
 test_renderer_mcp_ordered_by_source() {
   _setup
-  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped"}'
   local pd="$FAKE_HOME/.claude/plugins"
   mkdir -p "$pd/cache/m/pl/1"
   echo '{"mcpServers":{"mid-srv":{"type":"http"}}}' > "$pd/cache/m/pl/1/.mcp.json"
@@ -787,7 +935,7 @@ test_renderer_mcp_ordered_by_source() {
 # (last source first), each with its own "+N" hidden count.
 test_renderer_mcp_truncation_keeps_groups() {
   _setup
-  local state='{"mode": "full", "width": "40", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "40", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped"}'
   jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Asana","claude.ai Basecamp","claude.ai Confluence","claude.ai Dropbox"],
     claudeInChromeDefaultEnabled:true}' > "$FAKE_HOME/.claude.json"
   local output
@@ -804,7 +952,7 @@ test_renderer_mcp_truncation_keeps_groups() {
 # last source first, so every tool type stays on the row.
 test_renderer_mcp_groups_collapse_to_counts() {
   _setup
-  local state='{"mode": "full", "width": "50", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "50", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped"}'
   jq -n '{mcpServers:{zeta:{}},
     claudeAiMcpEverConnected:["claude.ai Asana Enterprise Workspace","claude.ai Basecamp Enterprise Workspace"],
     claudeInChromeDefaultEnabled:true}' > "$FAKE_HOME/.claude.json"
@@ -820,7 +968,7 @@ test_renderer_mcp_groups_collapse_to_counts() {
 # (uncounted) when there is not.
 test_renderer_mcp_needs_auth_connector_dimmed_when_room() {
   _setup
-  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped"}'
   jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Asana","claude.ai Gusto"], claudeInChromeDefaultEnabled:true}' \
     > "$FAKE_HOME/.claude.json"
   echo '{"claude.ai Gusto":{"timestamp":1}}' > "$FAKE_HOME/.claude/mcp-needs-auth-cache.json"
@@ -829,14 +977,14 @@ test_renderer_mcp_needs_auth_connector_dimmed_when_room() {
   output=$(printf '%s' "$raw" | _strip_ansi)
   local cloud=$'\xef\x92\xac' globe=$'\xf3\xb0\xb3\xbe'
   assert_contains "needs-auth connector last in the connector group" "$output" "$cloud Asana, Gusto  $globe Chrome"
-  assert_contains "needs-auth connector name dimmed" "$raw" $', \033[38;2;85;90;100mGusto'
+  assert_contains "needs-auth connector name dimmed" "$raw" $', \033[38;2;118;103;107mGusto'
   assert_not_contains "no separate needs-auth group" "$output" "Chrome  $cloud"
   _teardown
 }
 
 test_renderer_mcp_needs_auth_connector_dropped_first() {
   _setup
-  local state='{"mode": "full", "width": "40", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "40", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped"}'
   jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Asana","claude.ai Gusto Payroll Demo Sandbox Account"]}' \
     > "$FAKE_HOME/.claude.json"
   echo '{"claude.ai Gusto Payroll Demo Sandbox Account":{"timestamp":1}}' > "$FAKE_HOME/.claude/mcp-needs-auth-cache.json"
@@ -853,7 +1001,7 @@ test_renderer_mcp_needs_auth_connector_dropped_first() {
 # server by its default display name; a hidden server is not counted.
 test_renderer_mcp_user_overrides() {
   _setup
-  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_aliases": {"Calendar": "Cal", "Gusto": null, "zeta": "Zed"}}'
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped", "mcp_aliases": {"Calendar": "Cal", "Gusto": null, "zeta": "Zed"}}'
   jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Google Calendar","claude.ai Gusto","claude.ai Asana"]}' \
     > "$FAKE_HOME/.claude.json"
   local output
@@ -890,7 +1038,7 @@ test_renderer_mcp_builtin_display_names() {
 
 test_renderer_mcp_builtin_display_names_security_tools() {
   _setup
-  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped"}'
   jq -n '{mcpServers:{onelayer:{}, runlayer:{}}, claudeAiMcpEverConnected:["claude.ai claude_security"]}' > "$FAKE_HOME/.claude.json"
   local output
   output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
@@ -903,7 +1051,7 @@ test_renderer_mcp_builtin_display_names_security_tools() {
 # in any case, so `mcp-alias slack slack` restores the lowercase name.
 test_renderer_mcp_override_matches_configured_name() {
   _setup
-  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_aliases": {"github": "gh", "CAL": "Calendar"}}'
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped", "mcp_aliases": {"github": "gh", "CAL": "Calendar"}}'
   jq -n '{mcpServers:{github:{}}, claudeAiMcpEverConnected:["claude.ai Google Calendar"]}' > "$FAKE_HOME/.claude.json"
   local output
   output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
@@ -929,7 +1077,53 @@ _transcript_delta() {
     --args -- ${added[@]+"${added[@]/#/+}"} ${removed[@]+"${removed[@]/#/-}"} >> "$file"
 }
 
-_connector_state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+# Claude Code writes an assistant reply to the transcript as one line per
+# content block, each repeating the message id and usage. Appends one line.
+_transcript_reply() {
+  jq -cn --arg id "$2" --argjson out "$3" \
+    '{type: "assistant", message: {id: $id, usage: {input_tokens: 2, output_tokens: $out}}}' >> "$1"
+}
+
+_speed_state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+
+# context_window.total_output_tokens is only the last API call's output, so
+# the speedometer sums the session's output from the transcript instead,
+# counting each message once (its largest usage figure), over API time.
+test_renderer_speed_sums_transcript_output() {
+  _setup
+  local t="$TMPDIR_ROOT/session.jsonl" input output
+  echo '{"type":"user","message":{"content":"\"output_tokens\": 99999"}}' > "$t"
+  _transcript_reply "$t" msg_a 10
+  _transcript_reply "$t" msg_a 6000
+  _transcript_reply "$t" msg_b 6000
+  input=$(jq --arg t "$t" '.transcript_path = $t | .context_window.total_output_tokens = 21' <<< "$(_make_input 42 5.00)")
+  output=$(_render "$_speed_state" "$input" | _strip_ansi)
+  assert_contains "speed from transcript total over API time" "$output" $'\xf3\xb0\x93\x85 100 '
+  _teardown
+}
+
+test_renderer_speed_follows_growing_transcript() {
+  _setup
+  local t="$TMPDIR_ROOT/session.jsonl" input output
+  _transcript_reply "$t" msg_a 1200
+  input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
+  _render "$_speed_state" "$input" > /dev/null
+  _transcript_reply "$t" msg_b 2400
+  output=$(_render "$_speed_state" "$input" | _strip_ansi)
+  assert_contains "speed updated after transcript grew" "$output" $'\xf3\xb0\x93\x85 30 '
+  _teardown
+}
+
+test_renderer_speed_hidden_without_transcript() {
+  _setup
+  local input output
+  input=$(jq '.context_window.total_output_tokens = 120000' <<< "$(_make_input 42 5.00)")
+  output=$(_render "$_speed_state" "$input" | _strip_ansi)
+  assert_not_contains "no speed without a transcript" "$output" $'\xf3\xb0\x93\x85'
+  _teardown
+}
+
+_connector_state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped"}'
 
 # ~/.claude.json lists every connector ever connected; the transcript says
 # which ones this session actually has, so removed connectors drop out.
@@ -961,7 +1155,36 @@ test_renderer_connector_with_only_auth_tools_needs_auth() {
   local input raw
   input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
   raw=$(_render "$_connector_state" "$input")
-  assert_contains "needs-auth connector dimmed at the end of its group" "$raw" $'Mail, \033[38;2;85;90;100mCal'
+  assert_contains "needs-auth connector dimmed at the end of its group" "$raw" $'Mail, \033[38;2;118;103;107mCal'
+  _teardown
+}
+
+# The compact MCP list (the default) puts every server in one list behind the
+# widgets icon, live servers in source order, then needs-auth connectors dimmed
+# at the end.
+test_renderer_mcp_compact_list() {
+  _setup
+  jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Gmail","claude.ai Google Calendar"], claudeInChromeDefaultEnabled:true}' \
+    > "$FAKE_HOME/.claude.json"
+  local t="$TMPDIR_ROOT/session.jsonl"
+  _transcript_delta "$t" mcp__claude_ai_Gmail__search_threads \
+    mcp__claude_ai_Google_Calendar__authenticate mcp__claude_ai_Google_Calendar__complete_authentication
+  local input raw state widgets=$'\xf3\xb1\x8d\x95'
+  input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
+  state=$(jq -c 'del(.mcp_list)' <<< "$_connector_state")
+  raw=$(_render "$state" "$input")
+  assert_contains "one list behind the widgets icon" "$(_strip_ansi <<< "$raw")" "$widgets zeta, Mail, Chrome, Cal"
+  assert_contains "needs-auth dimmed at the end" "$raw" $'Chrome, \033[38;2;118;103;107mCal'
+  assert_not_contains "no per-source icons" "$(_strip_ansi <<< "$raw")" $'\xef\x92\xac'
+  # A row too narrow for the list drops needs-auth first, then folds names
+  # into a count.
+  jq -n '{mcpServers:{zeta:{}, "long-server-one":{}, "long-server-two":{}, "long-server-three":{}},
+          claudeAiMcpEverConnected:["claude.ai Gmail","claude.ai Google Calendar"], claudeInChromeDefaultEnabled:true}' \
+    > "$FAKE_HOME/.claude.json"
+  state=$(jq -c '.mcp_list = "compact" | .width = "80"' <<< "$_connector_state")
+  raw=$(_render "$state" "$input" | _strip_ansi)
+  assert_not_contains "narrow: needs-auth dropped" "$raw" "Cal"
+  assert_contains "narrow: hidden count" "$raw" "+"
   _teardown
 }
 
@@ -974,7 +1197,7 @@ test_renderer_connector_group_all_needs_auth_dimmed() {
   local input raw
   input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
   raw=$(_render "$_connector_state" "$input")
-  assert_contains "icon and name dimmed" "$raw" $'\033[38;2;85;90;100m\xef\x92\xac Cal'
+  assert_contains "icon and name dimmed" "$raw" $'\033[38;2;118;103;107m\xef\x92\xac Cal'
   _teardown
 }
 
@@ -1242,6 +1465,25 @@ test_config_color_direct_set() {
   _setup
   _configure color-palette mono >/dev/null 2>&1
   assert_equals "set mono" "$(_state_field "color")" "mono"
+  _teardown
+}
+
+test_config_mcp_list() {
+  _setup
+  _configure layout full >/dev/null 2>&1
+  assert_equals "compact by default" "$(_state_field mcp_list)" "compact"
+  _configure mcp-list >/dev/null 2>&1
+  assert_equals "toggle to grouped" "$(_state_field mcp_list)" "grouped"
+  _configure layout compact >/dev/null 2>&1
+  assert_equals "kept through other settings" "$(_state_field mcp_list)" "grouped"
+  _configure mcp-list >/dev/null 2>&1
+  assert_equals "toggle back to compact" "$(_state_field mcp_list)" "compact"
+  _configure mcp-list grouped >/dev/null 2>&1
+  assert_equals "set directly" "$(_state_field mcp_list)" "grouped"
+  local rc=0
+  _configure mcp-list sideways >/dev/null 2>&1 || rc=$?
+  assert_exit_code "unknown value exits nonzero" "1" "$rc"
+  assert_contains "info shows it" "$(_configure info 2>&1)" "mcp-list: grouped"
   _teardown
 }
 
