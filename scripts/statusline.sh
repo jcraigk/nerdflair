@@ -1457,9 +1457,40 @@ if [[ -n "$total_api_ms" && "$total_api_ms" -gt 999 ]] 2>/dev/null; then
   time_segment="${TIME_COLOR}${api_fmt}${RESET}"
 fi
 
-# Token speed (output tokens / API seconds)
+# Token speed: the session's output tokens over its API seconds.
+# context_window.total_output_tokens is only the last API call's output, so
+# the session total is summed from the transcript. A reply is written as one
+# line per content block, each repeating the message id and usage, so each
+# message counts once, at its largest output figure. The sum is cached per
+# session with the transcript size it was read at; any growth rereads the
+# file (a grep, then jq over the usage lines only).
+output_tokens=0
+if [[ -n "$transcript" && -f "$transcript" ]]; then
+  _sp_size=$(wc -c < "$transcript" 2>/dev/null | tr -d ' ')
+  _sp_file=""
+  _sp_cached_size="" _sp_cached_total=""
+  if [[ -n "$session_id" ]]; then
+    _sp_file="$NF_CACHE_DIR/speed-${session_id}"
+    if [[ -f "$_sp_file" ]]; then
+      { IFS= read -r _sp_cached_size; IFS= read -r _sp_cached_total; } < "$_sp_file"
+    fi
+  fi
+  if [[ "$_sp_cached_size" == "$_sp_size" && "$_sp_cached_total" =~ ^[0-9]+$ ]]; then
+    output_tokens=$_sp_cached_total
+  else
+    output_tokens=$(grep -F '"output_tokens"' "$transcript" 2>/dev/null | jq -Rnr '
+      [inputs | fromjson? | select(.type == "assistant" and .message.id != null)
+        | {id: .message.id, out: (.message.usage.output_tokens // 0)}]
+      | group_by(.id) | map(map(.out) | max) | add // 0')
+    [[ "$output_tokens" =~ ^[0-9]+$ ]] || output_tokens=0
+    if [[ -n "$_sp_file" && "$_sp_size" =~ ^[0-9]+$ ]]; then
+      mkdir -p "$NF_CACHE_DIR" 2>/dev/null
+      printf '%s\n%s\n' "$_sp_size" "$output_tokens" > "$_sp_file" 2>/dev/null
+    fi
+  fi
+fi
 speed_segment=""
-if [[ -n "$output_tokens" && -n "$total_api_ms" ]] && (( output_tokens > 0 && total_api_ms > 0 )); then
+if [[ -n "$total_api_ms" ]] && (( output_tokens > 0 && total_api_ms > 0 )); then
   _tok_per_sec=$(( output_tokens * 1000 / total_api_ms ))
   if (( _tok_per_sec >= 1000 )); then
     _speed_fmt="$(( _tok_per_sec / 1000 )).$(( _tok_per_sec % 1000 / 100 ))k"

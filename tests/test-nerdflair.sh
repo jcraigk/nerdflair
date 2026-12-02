@@ -932,6 +932,52 @@ _transcript_delta() {
     --args -- ${added[@]+"${added[@]/#/+}"} ${removed[@]+"${removed[@]/#/-}"} >> "$file"
 }
 
+# Claude Code writes an assistant reply to the transcript as one line per
+# content block, each repeating the message id and usage. Appends one line.
+_transcript_reply() {
+  jq -cn --arg id "$2" --argjson out "$3" \
+    '{type: "assistant", message: {id: $id, usage: {input_tokens: 2, output_tokens: $out}}}' >> "$1"
+}
+
+_speed_state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+
+# context_window.total_output_tokens is only the last API call's output, so
+# the speedometer sums the session's output from the transcript instead,
+# counting each message once (its largest usage figure), over API time.
+test_renderer_speed_sums_transcript_output() {
+  _setup
+  local t="$TMPDIR_ROOT/session.jsonl" input output
+  echo '{"type":"user","message":{"content":"\"output_tokens\": 99999"}}' > "$t"
+  _transcript_reply "$t" msg_a 10
+  _transcript_reply "$t" msg_a 6000
+  _transcript_reply "$t" msg_b 6000
+  input=$(jq --arg t "$t" '.transcript_path = $t | .context_window.total_output_tokens = 21' <<< "$(_make_input 42 5.00)")
+  output=$(_render "$_speed_state" "$input" | _strip_ansi)
+  assert_contains "speed from transcript total over API time" "$output" $'\xf3\xb0\x93\x85 100 '
+  _teardown
+}
+
+test_renderer_speed_follows_growing_transcript() {
+  _setup
+  local t="$TMPDIR_ROOT/session.jsonl" input output
+  _transcript_reply "$t" msg_a 1200
+  input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
+  _render "$_speed_state" "$input" > /dev/null
+  _transcript_reply "$t" msg_b 2400
+  output=$(_render "$_speed_state" "$input" | _strip_ansi)
+  assert_contains "speed updated after transcript grew" "$output" $'\xf3\xb0\x93\x85 30 '
+  _teardown
+}
+
+test_renderer_speed_hidden_without_transcript() {
+  _setup
+  local input output
+  input=$(jq '.context_window.total_output_tokens = 120000' <<< "$(_make_input 42 5.00)")
+  output=$(_render "$_speed_state" "$input" | _strip_ansi)
+  assert_not_contains "no speed without a transcript" "$output" $'\xf3\xb0\x93\x85'
+  _teardown
+}
+
 _connector_state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
 
 # ~/.claude.json lists every connector ever connected; the transcript says

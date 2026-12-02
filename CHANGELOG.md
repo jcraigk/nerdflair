@@ -5,6 +5,9 @@
 ### Changed
 - The output style segment gets a speech bubble icon, like the other segments, and its name is titleized (`Concise`, `Explain`). On a tight row the bubble drops first, then the style shortens to its circled initial
 
+### Fixed
+- The speedometer read near 0: Claude Code's `total_output_tokens` is only the last API call's output, so the session's output is now summed from the transcript (cached by transcript size). It hides when there is no transcript
+
 ## 1.2.1 — 2026-11-30
 
 ### Changed
