@@ -534,12 +534,12 @@ elif [[ "$_SL_COLOR_MODE" == "muted" ]]; then
 fi
 
 SEP="  "
-BULLET="${DIM} · ${RESET}"
-# Row 1 separates its segments with spaces, no bullets: the icons already
-# mark where each one starts, and most Nerd Font icons spill into the space
-# after them, so two spaces still leave more room before an icon than after.
-ROW1_SEP="  "
-ROW1_SEP_W=${#ROW1_SEP}
+# Rows 1 and 3 separate their segments with spaces, no bullets: the icons
+# already mark where each one starts, and most Nerd Font icons spill into the
+# space after them, so two spaces still leave more room before an icon than
+# after.
+SEG_SEP="  "
+SEG_SEP_W=${#SEG_SEP}
 
 # ── Detect effective git repo (current dir or one level deep) ────
 # Sets one of: git_dir (cwd is a repo, or wraps exactly one), or
@@ -713,11 +713,10 @@ MIN_BRANCH_FIT=15
 # truncated, before the colon and ELLIPSIS.
 _MULTI_SIDE_MIN=5
 
-# Separator between entries. Rendered inside the magenta branch run, so it reads
-# as a purple bullet. The cached list uses ", " internally; this is applied only
-# when joining for display. _MULTI_SEP_W is its visible width.
-_MULTI_SEP=" · "
-_MULTI_SEP_W=3
+# Separator between entries: a comma, like the MCP list, since spaces alone
+# would read as separate row 1 segments. _MULTI_SEP_W is its visible width.
+_MULTI_SEP=", "
+_MULTI_SEP_W=${#_MULTI_SEP}
 
 # ── Render one "repo:branch" entry to a target visible width ────────
 # Truncates repo and/or branch independently (start kept, ELLIPSIS appended),
@@ -1291,17 +1290,17 @@ right_width=$(_vis_len "$row1_right")
 _extra_reserve=0
 if [[ "$_SL_MODE" == "minimal" ]]; then
   # separator + pill: cap(1) + space(1) + label ("NN%") + space(1) + cap(1)
-  _extra_reserve=$(( ROW1_SEP_W + ${#pct} + 5 ))
+  _extra_reserve=$(( SEG_SEP_W + ${#pct} + 5 ))
   # dirty segment (if present): separator + dirty visual width
   if [[ -n "$dirty_segment" ]]; then
-    _extra_reserve=$(( _extra_reserve + ROW1_SEP_W + $(_vis_len "$dirty_segment") ))
+    _extra_reserve=$(( _extra_reserve + SEG_SEP_W + $(_vis_len "$dirty_segment") ))
   fi
 fi
 left_budget=$(( ROW_WIDTH - right_width - 3 - _extra_reserve ))
 (( left_budget < 20 )) && left_budget=20
 
 # Chrome overhead on the left side (icons + spaces, not counting text):
-#   folder: "󰉋 " (2)  branch: "󰘬 " (2)  separator: ROW1_SEP_W  model: "icon " (2)
+#   folder: "󰉋 " (2)  branch: "󰘬 " (2)  separator: SEG_SEP_W  model: "icon " (2)
 # With branch:  2 + folder_name + sep + 2 + branch + sep + 2 + model_text
 # Without branch: 2 + folder_name + sep + 2 + model_text
 model_icon=$'\xef\x94\x9b'  # U+F51B
@@ -1330,8 +1329,8 @@ model_text="$model"
 # ── Model-state segments: modes (effort/thinking/fast) and output style ──
 # Modes describe how the model is configured, so they follow the model name
 # after a single space, in the model's color. The output style is a system
-# prompt choice independent of the model, so it is its own bullet-separated
-# segment. Each has three forms: words, icons, or hidden, with the mode words
+# prompt choice independent of the model, so it is its own segment, SEG_SEP
+# after the model. Each has three forms: words, icons, or hidden, with the mode words
 # joined by tildes ("xhigh~think~fast") and the mode icons by spaces. The
 # style words also have a widest form led by a speech bubble icon. When row 1
 # is tight they condense in this order, before the model name truncates:
@@ -1390,33 +1389,31 @@ if [[ -n "$output_style" && "$output_style" != "default" ]]; then
 fi
 
 # Chrome: folder or home icon(2) + separator + model_icon(2); a branch adds separator + branch_icon(2)
-chrome=$(( 4 + ROW1_SEP_W ))
-[[ -n "$branch" ]] && chrome=$(( 6 + 2 * ROW1_SEP_W ))
+chrome=$(( 4 + SEG_SEP_W ))
+[[ -n "$branch" ]] && chrome=$(( 6 + 2 * SEG_SEP_W ))
 
 # Available text budget after chrome
 text_budget=$(( left_budget - chrome ))
 (( text_budget < 10 )) && text_budget=10
 
-# Width of a trailing segment: its text plus its leading separator ($3 cols,
-# default 3 for a BULLET), or 0 when the text is empty. Sets the variable
-# named by $1 (no subshell).
+# Width of a trailing segment: its text plus its leading separator ($3 cols),
+# or 0 when the text is empty. Sets the variable named by $1 (no subshell).
 _seg_width() {
   local n=${#2}
-  (( n > 0 )) && n=$(( n + ${3:-3} ))
+  (( n > 0 )) && n=$(( n + $3 ))
   printf -v "$1" '%d' "$n"
 }
 _seg_width modes_words_w "$modes_words" 1
 _seg_width modes_icons_w "$modes_icons" 1
-_seg_width style_full_w "$style_full" "$ROW1_SEP_W"
-_seg_width style_words_w "$style_words" "$ROW1_SEP_W"
-_seg_width style_icon_w "$style_icon" "$ROW1_SEP_W"
+_seg_width style_full_w "$style_full" "$SEG_SEP_W"
+_seg_width style_words_w "$style_words" "$SEG_SEP_W"
+_seg_width style_icon_w "$style_icon" "$SEG_SEP_W"
 
 # Allocate: path/branch get priority, model (with its trailing segments) gets
 # the remainder. Start from the widest form; the ladder below condenses it.
 model_text_len=$(( ${#model_text} + modes_words_w + style_full_w ))
 path_len=${#folder_name}
-# Visible width, not byte count: bullet/ELLIPSIS glyphs are multibyte but one
-# column, so ${#branch} would overcount and distort the budget.
+# Visible width, not byte count: ELLIPSIS is multibyte but one column, so ${#branch} would overcount and distort the budget.
 branch_len=$(_vis_len "$branch")
 path_branch_len=$(( path_len + branch_len ))
 
@@ -1548,31 +1545,31 @@ fi
 # Assemble folder segment
 if [[ "${_is_home:-0}" == "1" ]]; then
   if [[ -n "$branch" ]]; then
-    folder_segment="${BLUE} ${ROW1_SEP}${MAGENTA}󰘬 ${branch}${RESET}"
+    folder_segment="${BLUE} ${SEG_SEP}${MAGENTA}󰘬 ${branch}${RESET}"
   else
     folder_segment="${BLUE} ${RESET}"
   fi
 elif [[ -n "$folder_name" ]]; then
   if [[ -n "$branch" ]]; then
-    folder_segment="${BLUE}${folder_icon} ${folder_name}${ROW1_SEP}${MAGENTA}󰘬 ${branch}${RESET}"
+    folder_segment="${BLUE}${folder_icon} ${folder_name}${SEG_SEP}${MAGENTA}󰘬 ${branch}${RESET}"
   else
     folder_segment="${BLUE}${folder_icon} ${folder_name}${RESET}"
   fi
 fi
 
 # Assemble model segment: icon + name + modes in the model's color, then the
-# output style behind a ROW1_SEP in STATE_COLOR.
+# output style behind a SEG_SEP in STATE_COLOR.
 model_segment=""
 if [[ -n "$model_text" ]]; then
   model_segment="${CYAN}${model_icon} ${model_text}${modes_text:+ ${modes_text}}${RESET}"
-  [[ -n "$style_text" ]] && model_segment+="${ROW1_SEP}${STATE_COLOR}${style_text}${RESET}"
+  [[ -n "$style_text" ]] && model_segment+="${SEG_SEP}${STATE_COLOR}${style_text}${RESET}"
 fi
 
 # Build row 1 left
 row1_left="\033[0m"
 [[ -n "$folder_segment" ]] && row1_left+="$folder_segment"
 if [[ -n "$model_segment" ]]; then
-  [[ -n "$folder_segment" ]] && row1_left+="${ROW1_SEP}"
+  [[ -n "$folder_segment" ]] && row1_left+="${SEG_SEP}"
   row1_left+="$model_segment"
 fi
 
@@ -1644,7 +1641,7 @@ if [[ "$formatted_cost" != "0.00" ]]; then
   cost_segment="${COST_COLOR}${cost_icon}${formatted_cost}${RESET}"
 fi
 
-# ── Row 3 (built here, printed last): left: mcp | right: time · cost
+# ── Row 3 (built here, printed last): left: mcp | right: speed, time, cost
 # Build right side first so we can measure it for MCP name fit check
 row3_right="\033[0m"
 
@@ -1688,13 +1685,13 @@ fi
 
 if [[ -n "$cost_segment" ]]; then
   if [[ -n "$_chime_segment" ]]; then
-    row3_right+="${_chime_segment}${BULLET}"
+    row3_right+="${_chime_segment}${SEG_SEP}"
   fi
   if [[ -n "$speed_segment" ]]; then
-    row3_right+="${speed_segment}${BULLET}"
+    row3_right+="${speed_segment}${SEG_SEP}"
   fi
   if [[ -n "$time_segment" ]]; then
-    row3_right+="${time_segment}${BULLET}"
+    row3_right+="${time_segment}${SEG_SEP}"
   fi
   row3_right+="$cost_segment"
 elif [[ -n "$_chime_segment" ]]; then
@@ -1739,13 +1736,13 @@ elif [[ -n "$time_segment" || -n "$cost_segment" || -n "$_chime_segment" || -n "
   # No MCP servers — show cost/time/speed/chime on the left instead of right
   if [[ -n "$cost_segment" ]]; then
     row3_left+="$cost_segment"
-    [[ -n "$time_segment" ]] && row3_left+="${BULLET}${time_segment}"
-    [[ -n "$speed_segment" ]] && row3_left+="${BULLET}${speed_segment}"
+    [[ -n "$time_segment" ]] && row3_left+="${SEG_SEP}${time_segment}"
+    [[ -n "$speed_segment" ]] && row3_left+="${SEG_SEP}${speed_segment}"
   elif [[ -n "$time_segment" ]]; then
     row3_left+="$time_segment"
-    [[ -n "$speed_segment" ]] && row3_left+="${BULLET}${speed_segment}"
+    [[ -n "$speed_segment" ]] && row3_left+="${SEG_SEP}${speed_segment}"
   fi
-  [[ -n "$_chime_segment" ]] && { [[ "$row3_left" != "\033[0m" ]] && row3_left+="${BULLET}"; row3_left+="$_chime_segment"; }
+  [[ -n "$_chime_segment" ]] && { [[ "$row3_left" != "\033[0m" ]] && row3_left+="${SEG_SEP}"; row3_left+="$_chime_segment"; }
   # Clear right side to avoid duplication
   row3_right="\033[0m"
   _row3_right_len=$(_vis_len "$row3_right")
@@ -1898,11 +1895,11 @@ if [[ "$_SL_MODE" == "minimal" ]]; then
   _PILL_TEXT_FG="\033[38;2;18;20;25m"
   pill_label="${pct}%"
   pill_segment="${_PILL_FG}${PL_LEFT}${_PILL_BG}${_PILL_TEXT_FG} ${pill_label} ${RESET}${_PILL_FG}${PL_RIGHT}${RESET}"
-  # Append bullet + pill to row 1 left
-  row1_left+="${ROW1_SEP}${pill_segment}"
-  # Move dirty segment from right to left with bullet (if present)
+  # Append the pill to row 1 left
+  row1_left+="${SEG_SEP}${pill_segment}"
+  # Move dirty segment from right to left (if present)
   if [[ -n "$dirty_segment" ]]; then
-    row1_left+="${ROW1_SEP}${dirty_segment}"
+    row1_left+="${SEG_SEP}${dirty_segment}"
   fi
   _justified_row "$ROW_WIDTH" "$row1_left" "\033[0m"
 fi

@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Changed
-- Row 1 drops the bullets between folder, branch, model and output style; two spaces separate them, since each segment already starts with an icon
+- No more bullets between segments: row 1 (folder, branch, model, output style) and row 3 (speed, time, cost) use two spaces, since each segment already starts with an icon or reads clearly on its own. A folder wrapping several repos lists them with commas (`api:main, web:fix`)
 
 ### Fixed
 - The minimal layout's percentage pill colored itself against a fixed 80% compaction point, so it turned orange early now that the bar spans the auto-compact window; it uses the real marker, like the bar

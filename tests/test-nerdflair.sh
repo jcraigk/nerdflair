@@ -313,7 +313,7 @@ test_renderer_model_state_words() {
 }
 
 # Row 1 separates folder, branch, model and style with spaces, not bullets,
-# in every layout.
+# in every layout; so does row 3's speed, time and cost.
 test_renderer_row1_has_no_bullets() {
   _setup
   local mode row input
@@ -323,6 +323,29 @@ test_renderer_row1_has_no_bullets() {
     assert_contains "$mode: segments spaced" "$row" "my-project  "
     assert_not_contains "$mode: no bullets" "$row" "·"
   done
+  row=$(_render '{"mode": "full", "width": "120", "terminal_bell": "off", "chime_volume": "0", "chime_style": "random", "chime_events": "", "color": "vibrant"}' "$input" | _strip_ansi | tail -1)
+  assert_contains "row 3: time and cost spaced" "$row" "2m  "
+  assert_not_contains "row 3: no bullets" "$row" "·"
+  _teardown
+}
+
+# A folder wrapping several repos lists each one off main in the branch
+# segment, joined with commas like the MCP list, not bullets.
+test_renderer_multi_repo_list_uses_commas() {
+  _setup
+  local wrap="$TMPDIR_ROOT/workspace/wrap" r input row
+  for r in alpha:feat-a beta:feat-b; do
+    mkdir -p "$wrap/${r%%:*}"
+    (
+      cd "$wrap/${r%%:*}"
+      git init -q && git checkout -q -b main
+      git -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m init
+      git checkout -q -b "${r#*:}"
+    )
+  done
+  input=$(jq --arg w "$wrap" '.workspace = {current_dir: $w, project_dir: $w}' <<< "$(_make_input 42 5.00)")
+  row=$(_render '{"mode": "full", "width": "120", "terminal_bell": "off", "chime_volume": "0", "chime_style": "random", "chime_events": "", "color": "vibrant"}' "$input" | _strip_ansi | head -1)
+  assert_contains "repos joined with commas" "$row" "alpha:feat-a, beta:feat-b"
   _teardown
 }
 
