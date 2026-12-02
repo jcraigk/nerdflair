@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.3.0 — 2026-12-01
+
 ### Added
 - `mcp-list` command switches the MCP list between `compact` and `grouped` (a list per source, each with its own icon, as in 1.2.0)
 
