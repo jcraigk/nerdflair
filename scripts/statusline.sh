@@ -534,7 +534,12 @@ elif [[ "$_SL_COLOR_MODE" == "muted" ]]; then
 fi
 
 SEP="  "
-BULLET="${DIM} · ${RESET}"
+# Rows 1 and 3 separate their segments with spaces, no bullets: the icons
+# already mark where each one starts, and most Nerd Font icons spill into the
+# space after them, so two spaces still leave more room before an icon than
+# after.
+SEG_SEP="  "
+SEG_SEP_W=${#SEG_SEP}
 
 # ── Detect effective git repo (current dir or one level deep) ────
 # Sets one of: git_dir (cwd is a repo, or wraps exactly one), or
@@ -708,11 +713,10 @@ MIN_BRANCH_FIT=15
 # truncated, before the colon and ELLIPSIS.
 _MULTI_SIDE_MIN=5
 
-# Separator between entries. Rendered inside the magenta branch run, so it reads
-# as a purple bullet. The cached list uses ", " internally; this is applied only
-# when joining for display. _MULTI_SEP_W is its visible width.
-_MULTI_SEP=" · "
-_MULTI_SEP_W=3
+# Separator between entries: a comma, like the MCP list, since spaces alone
+# would read as separate row 1 segments. _MULTI_SEP_W is its visible width.
+_MULTI_SEP=", "
+_MULTI_SEP_W=${#_MULTI_SEP}
 
 # ── Render one "repo:branch" entry to a target visible width ────────
 # Truncates repo and/or branch independently (start kept, ELLIPSIS appended),
@@ -906,7 +910,7 @@ _fmt_duration() {
 
 # ── MCP servers segment ─────────────────────────────────────────
 # By default (mcp-list compact) every server is in one list behind the
-# widgets glyph; the rest of this describes mcp-list grouped, and compact is the same
+# plug glyph; the rest of this describes mcp-list grouped, and compact is the same
 # machinery with a single group.
 # Grouped, servers are shown in groups by source, each with its own glyph, so a
 # connector or built-in is not mistaken for a server this project configured:
@@ -923,7 +927,7 @@ MCP_ICON_LOCAL=$'\xee\xaa\x85'         # U+EA85 codicon terminal
 MCP_ICON_PLUGIN=$'\xef\x92\x92'        # U+F492 octicon plug
 MCP_ICON_CONNECTOR=$'\xef\x92\xac'      # U+F4AC octicon cloud
 MCP_ICON_BUILTIN=$'\xf3\xb0\xb3\xbe'    # U+F0CFE md cursor click outline
-MCP_ICON_ALL=$'\xf3\xb1\x8d\x95'        # U+F1355 md widgets outline (compact list)
+MCP_ICON_ALL=$'\xef\x87\xa6'            # U+F1E6 fa plug (compact list)
 MCP_GROUP_SEP="  "
 # One entry per source group: its rank, first index into mcp_names_sorted,
 # size, and how many of its names are live (needs-auth connectors share the
@@ -936,7 +940,7 @@ _mcp_group_size=()
 _mcp_group_live=()
 _mcp_group_show=()
 _mcp_drop_auth=false
-# Compact list: one group behind the widgets icon, live servers in source order
+# Compact list: one group behind the plug icon, live servers in source order
 # and needs-auth connectors after them, so the shrinking below still drops
 # those first.
 if [[ "$_SL_MCP_LIST" == "compact" ]] && (( mcp_enabled > 0 )); then
@@ -1285,20 +1289,20 @@ right_width=$(_vis_len "$row1_right")
 # In minimal mode, reserve space for pill + dirty (both appended to left later)
 _extra_reserve=0
 if [[ "$_SL_MODE" == "minimal" ]]; then
-  # bullet(3) + pill: cap(1) + space(1) + label + space(1) + cap(1) = label_len + 7
-  _extra_reserve=$(( ${#pct} + 8 ))
-  # dirty segment (if present): bullet(3) + dirty visual width
+  # separator + pill: cap(1) + space(1) + label ("NN%") + space(1) + cap(1)
+  _extra_reserve=$(( SEG_SEP_W + ${#pct} + 5 ))
+  # dirty segment (if present): separator + dirty visual width
   if [[ -n "$dirty_segment" ]]; then
-    _extra_reserve=$(( _extra_reserve + 3 + $(_vis_len "$dirty_segment") ))
+    _extra_reserve=$(( _extra_reserve + SEG_SEP_W + $(_vis_len "$dirty_segment") ))
   fi
 fi
 left_budget=$(( ROW_WIDTH - right_width - 3 - _extra_reserve ))
 (( left_budget < 20 )) && left_budget=20
 
 # Chrome overhead on the left side (icons + spaces, not counting text):
-#   folder: "󰉋 " (2)  branch: " 󰘬 " (3)  bullet: " · " (3)  model: "icon " (2)
-# With branch:  2 + folder_name + 3 + branch + 3 + 2 + model_text = 10 + text
-# Without branch: 2 + folder_name + 3 + 2 + model_text = 7 + text
+#   folder: "󰉋 " (2)  branch: "󰘬 " (2)  separator: SEG_SEP_W  model: "icon " (2)
+# With branch:  2 + folder_name + sep + 2 + branch + sep + 2 + model_text
+# Without branch: 2 + folder_name + sep + 2 + model_text
 model_icon=$'\xef\x94\x9b'  # U+F51B
 
 # Print the circled-letter glyph for a lowercase letter: nf-md-alpha_<x>_circle
@@ -1325,8 +1329,8 @@ model_text="$model"
 # ── Model-state segments: modes (effort/thinking/fast) and output style ──
 # Modes describe how the model is configured, so they follow the model name
 # after a single space, in the model's color. The output style is a system
-# prompt choice independent of the model, so it is its own bullet-separated
-# segment. Each has three forms: words, icons, or hidden, with the mode words
+# prompt choice independent of the model, so it is its own segment, SEG_SEP
+# after the model. Each has three forms: words, icons, or hidden, with the mode words
 # joined by tildes ("xhigh~think~fast") and the mode icons by spaces. The
 # style words also have a widest form led by a speech bubble icon. When row 1
 # is tight they condense in this order, before the model name truncates:
@@ -1384,34 +1388,32 @@ if [[ -n "$output_style" && "$output_style" != "default" ]]; then
   style_full="${_style_bubble_icon} ${style_words}"
 fi
 
-# Chrome: folder or home icon(2) + bullet(3) + model_icon(2); a branch adds bullet(3) + branch_icon(2)
-chrome=7
-[[ -n "$branch" ]] && chrome=12
+# Chrome: folder or home icon(2) + separator + model_icon(2); a branch adds separator + branch_icon(2)
+chrome=$(( 4 + SEG_SEP_W ))
+[[ -n "$branch" ]] && chrome=$(( 6 + 2 * SEG_SEP_W ))
 
 # Available text budget after chrome
 text_budget=$(( left_budget - chrome ))
 (( text_budget < 10 )) && text_budget=10
 
-# Width of a trailing segment: its text plus its leading separator ($3 cols,
-# default 3 for a BULLET), or 0 when the text is empty. Sets the variable
-# named by $1 (no subshell).
+# Width of a trailing segment: its text plus its leading separator ($3 cols),
+# or 0 when the text is empty. Sets the variable named by $1 (no subshell).
 _seg_width() {
   local n=${#2}
-  (( n > 0 )) && n=$(( n + ${3:-3} ))
+  (( n > 0 )) && n=$(( n + $3 ))
   printf -v "$1" '%d' "$n"
 }
 _seg_width modes_words_w "$modes_words" 1
 _seg_width modes_icons_w "$modes_icons" 1
-_seg_width style_full_w "$style_full"
-_seg_width style_words_w "$style_words"
-_seg_width style_icon_w "$style_icon"
+_seg_width style_full_w "$style_full" "$SEG_SEP_W"
+_seg_width style_words_w "$style_words" "$SEG_SEP_W"
+_seg_width style_icon_w "$style_icon" "$SEG_SEP_W"
 
 # Allocate: path/branch get priority, model (with its trailing segments) gets
 # the remainder. Start from the widest form; the ladder below condenses it.
 model_text_len=$(( ${#model_text} + modes_words_w + style_full_w ))
 path_len=${#folder_name}
-# Visible width, not byte count: bullet/ELLIPSIS glyphs are multibyte but one
-# column, so ${#branch} would overcount and distort the budget.
+# Visible width, not byte count: ELLIPSIS is multibyte but one column, so ${#branch} would overcount and distort the budget.
 branch_len=$(_vis_len "$branch")
 path_branch_len=$(( path_len + branch_len ))
 
@@ -1543,31 +1545,31 @@ fi
 # Assemble folder segment
 if [[ "${_is_home:-0}" == "1" ]]; then
   if [[ -n "$branch" ]]; then
-    folder_segment="${BLUE} ${BULLET}${MAGENTA}󰘬 ${branch}${RESET}"
+    folder_segment="${BLUE} ${SEG_SEP}${MAGENTA}󰘬 ${branch}${RESET}"
   else
     folder_segment="${BLUE} ${RESET}"
   fi
 elif [[ -n "$folder_name" ]]; then
   if [[ -n "$branch" ]]; then
-    folder_segment="${BLUE}${folder_icon} ${folder_name}${BULLET}${MAGENTA}󰘬 ${branch}${RESET}"
+    folder_segment="${BLUE}${folder_icon} ${folder_name}${SEG_SEP}${MAGENTA}󰘬 ${branch}${RESET}"
   else
     folder_segment="${BLUE}${folder_icon} ${folder_name}${RESET}"
   fi
 fi
 
 # Assemble model segment: icon + name + modes in the model's color, then the
-# output style behind a BULLET in STATE_COLOR.
+# output style behind a SEG_SEP in STATE_COLOR.
 model_segment=""
 if [[ -n "$model_text" ]]; then
   model_segment="${CYAN}${model_icon} ${model_text}${modes_text:+ ${modes_text}}${RESET}"
-  [[ -n "$style_text" ]] && model_segment+="${BULLET}${STATE_COLOR}${style_text}${RESET}"
+  [[ -n "$style_text" ]] && model_segment+="${SEG_SEP}${STATE_COLOR}${style_text}${RESET}"
 fi
 
 # Build row 1 left
 row1_left="\033[0m"
 [[ -n "$folder_segment" ]] && row1_left+="$folder_segment"
 if [[ -n "$model_segment" ]]; then
-  [[ -n "$folder_segment" ]] && row1_left+="${BULLET}"
+  [[ -n "$folder_segment" ]] && row1_left+="${SEG_SEP}"
   row1_left+="$model_segment"
 fi
 
@@ -1639,7 +1641,7 @@ if [[ "$formatted_cost" != "0.00" ]]; then
   cost_segment="${COST_COLOR}${cost_icon}${formatted_cost}${RESET}"
 fi
 
-# ── Row 3 (built here, printed last): left: mcp | right: time · cost
+# ── Row 3 (built here, printed last): left: mcp | right: speed, time, cost
 # Build right side first so we can measure it for MCP name fit check
 row3_right="\033[0m"
 
@@ -1683,13 +1685,13 @@ fi
 
 if [[ -n "$cost_segment" ]]; then
   if [[ -n "$_chime_segment" ]]; then
-    row3_right+="${_chime_segment}${BULLET}"
+    row3_right+="${_chime_segment}${SEG_SEP}"
   fi
   if [[ -n "$speed_segment" ]]; then
-    row3_right+="${speed_segment}${BULLET}"
+    row3_right+="${speed_segment}${SEG_SEP}"
   fi
   if [[ -n "$time_segment" ]]; then
-    row3_right+="${time_segment}${BULLET}"
+    row3_right+="${time_segment}${SEG_SEP}"
   fi
   row3_right+="$cost_segment"
 elif [[ -n "$_chime_segment" ]]; then
@@ -1734,13 +1736,13 @@ elif [[ -n "$time_segment" || -n "$cost_segment" || -n "$_chime_segment" || -n "
   # No MCP servers — show cost/time/speed/chime on the left instead of right
   if [[ -n "$cost_segment" ]]; then
     row3_left+="$cost_segment"
-    [[ -n "$time_segment" ]] && row3_left+="${BULLET}${time_segment}"
-    [[ -n "$speed_segment" ]] && row3_left+="${BULLET}${speed_segment}"
+    [[ -n "$time_segment" ]] && row3_left+="${SEG_SEP}${time_segment}"
+    [[ -n "$speed_segment" ]] && row3_left+="${SEG_SEP}${speed_segment}"
   elif [[ -n "$time_segment" ]]; then
     row3_left+="$time_segment"
-    [[ -n "$speed_segment" ]] && row3_left+="${BULLET}${speed_segment}"
+    [[ -n "$speed_segment" ]] && row3_left+="${SEG_SEP}${speed_segment}"
   fi
-  [[ -n "$_chime_segment" ]] && { [[ "$row3_left" != "\033[0m" ]] && row3_left+="${BULLET}"; row3_left+="$_chime_segment"; }
+  [[ -n "$_chime_segment" ]] && { [[ "$row3_left" != "\033[0m" ]] && row3_left+="${SEG_SEP}"; row3_left+="$_chime_segment"; }
   # Clear right side to avoid duplication
   row3_right="\033[0m"
   _row3_right_len=$(_vis_len "$row3_right")
@@ -1882,7 +1884,8 @@ PL_LEFT=$'\xee\x82\xb6'   # U+E0B6 left semicircle (opening cap)
 # A compact Powerline-capped badge showing just the percentage, colored
 # with the same tier gradient the full progress bar would use.
 if [[ "$_SL_MODE" == "minimal" ]]; then
-  _pill_pct=$(( pct * 100 / 80 ))
+  # Same scale as the bar: full color at the compaction marker.
+  _pill_pct=$(( pct * 100 / ${compact_mark:-100} ))
   (( _pill_pct > 100 )) && _pill_pct=100
   _pill_tier=$(( _pill_pct / 10 ))
   (( _pill_tier > 9 )) && _pill_tier=9
@@ -1892,11 +1895,11 @@ if [[ "$_SL_MODE" == "minimal" ]]; then
   _PILL_TEXT_FG="\033[38;2;18;20;25m"
   pill_label="${pct}%"
   pill_segment="${_PILL_FG}${PL_LEFT}${_PILL_BG}${_PILL_TEXT_FG} ${pill_label} ${RESET}${_PILL_FG}${PL_RIGHT}${RESET}"
-  # Append bullet + pill to row 1 left
-  row1_left+="${BULLET}${pill_segment}"
-  # Move dirty segment from right to left with bullet (if present)
+  # Append the pill to row 1 left
+  row1_left+="${SEG_SEP}${pill_segment}"
+  # Move dirty segment from right to left (if present)
   if [[ -n "$dirty_segment" ]]; then
-    row1_left+="${BULLET}${dirty_segment}"
+    row1_left+="${SEG_SEP}${dirty_segment}"
   fi
   _justified_row "$ROW_WIDTH" "$row1_left" "\033[0m"
 fi
