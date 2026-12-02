@@ -1887,7 +1887,8 @@ PL_LEFT=$'\xee\x82\xb6'   # U+E0B6 left semicircle (opening cap)
 # A compact Powerline-capped badge showing just the percentage, colored
 # with the same tier gradient the full progress bar would use.
 if [[ "$_SL_MODE" == "minimal" ]]; then
-  _pill_pct=$(( pct * 100 / 80 ))
+  # Same scale as the bar: full color at the compaction marker.
+  _pill_pct=$(( pct * 100 / ${compact_mark:-100} ))
   (( _pill_pct > 100 )) && _pill_pct=100
   _pill_tier=$(( _pill_pct / 10 ))
   (( _pill_tier > 9 )) && _pill_tier=9

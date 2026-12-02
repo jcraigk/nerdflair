@@ -784,6 +784,17 @@ test_renderer_ctx_mark_at_compaction_point() {
   _teardown
 }
 
+# The minimal layout's pill colors on the same scale as the bar: full color
+# at the compaction marker. 300K of a 400K window is 75%, 82% of the way to
+# the marker at 91%, so the pill takes the 81-90 tier, not the top one.
+test_renderer_ctx_pill_scales_to_marker() {
+  _setup
+  local raw state='{"mode": "minimal", "width": "120", "terminal_bell": "off", "chime_volume": "0", "chime_style": "random", "chime_events": "", "color": "vibrant"}'
+  raw=$(_render "$state" "$(_ctx_input 1000000 300000)")
+  assert_contains "pill in the 81-90 tier" "$raw" $'\033[48;2;148;125;60m\033[38;2;18;20;25m 75%'
+  _teardown
+}
+
 test_renderer_ctx_window_from_env() {
   _setup
   local input label

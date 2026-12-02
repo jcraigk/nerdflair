@@ -5,6 +5,9 @@
 ### Changed
 - Row 1 drops the bullets between folder, branch, model and output style; two spaces separate them, since each segment already starts with an icon
 
+### Fixed
+- The minimal layout's percentage pill colored itself against a fixed 80% compaction point, so it turned orange early now that the bar spans the auto-compact window; it uses the real marker, like the bar
+
 ## 1.3.1 — 2026-12-01
 
 ### Fixed
