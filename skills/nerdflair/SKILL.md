@@ -135,7 +135,7 @@ After giving instructions, tell the user they can verify with `echo ""` -- if th
 bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" install
 ```
 
-This is idempotent: on first install it creates state with defaults; on upgrade it preserves existing settings. It also points the `statusLine` entry in `~/.claude/settings.json` at this plugin's `scripts/statusline.sh` (absolute, quoted path).
+This is idempotent: on first install it creates state with defaults; on upgrade it preserves existing settings. It also copies `scripts/launcher.sh` to `~/.claude/nerdflair/statusline.sh` and points the `statusLine` entry in `~/.claude/settings.json` at that copy (absolute, quoted path). The launcher finds the current plugin version on every refresh, so later plugin updates apply without re-running install.
 
 Before running, check if a **non-nerdflair** statusLine is already configured:
 

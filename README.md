@@ -123,6 +123,7 @@ Three bash scripts, a shared library (`scripts/lib.sh`), and one JSON state file
 ![NerdFlair architecture](assets/images/architecture.svg)
 
 - **Renderer** (`scripts/statusline.sh`) — Claude Code pipes session JSON on every refresh. Reads state, outputs ANSI-colored statusline.
+- **Launcher** (`scripts/launcher.sh`, installed as `~/.claude/nerdflair/statusline.sh`) — What `statusLine` runs. Finds the current plugin version in `~/.claude/plugins/installed_plugins.json` and hands over to its renderer, so plugin updates apply without re-running install.
 - **Configurator** (`scripts/nerdflair.sh`) — Handles `/nerdflair` commands. Reads and writes the state file.
 - **Hook Handler** (`hooks/bell.sh`) — Fired on Claude Code events. Sends terminal bell and plays audio chimes (macOS, Linux) based on user-defined config.
 
@@ -133,10 +134,11 @@ All settings persist in `~/.claude/nerdflair/state.json`. Per-session data (chim
 
 ```
 /plugin update nerdflair
-/nerdflair install
 ```
 
-`/plugin update` pulls the latest version. `/nerdflair install` refreshes the statusline config while preserving your existing settings. Restart Claude Code after updating.
+Restart Claude Code after updating. The statusline picks up the new version on its own.
+
+Coming from 1.3.0 or earlier? Run `/nerdflair install` once after updating. Those versions pointed the statusline at a specific plugin version's folder; install switches it to the launcher, which follows updates from then on. Your settings are kept.
 
 
 ## Uninstall

@@ -409,8 +409,13 @@ while [[ $# -gt 0 ]]; do
         printf '%b✓ Existing settings preserved%b\n' "$NF_GREEN" "$NF_RST"
       fi
 
-      # Configure statusLine
-      _sl_cmd="bash \"${SCRIPT_DIR}/statusline.sh\""  # quoted: the plugin path may contain spaces
+      # Configure statusLine: a launcher at a fixed path that finds the current
+      # plugin version on every refresh (see launcher.sh), plus the folder this
+      # install ran from, for development checkouts and as a fallback.
+      mkdir -p "$HOME/.claude/nerdflair"
+      cp "$SCRIPT_DIR/launcher.sh" "$HOME/.claude/nerdflair/statusline.sh"
+      (cd "$SCRIPT_DIR/.." && pwd) > "$HOME/.claude/nerdflair/plugin_root"
+      _sl_cmd="bash \"$HOME/.claude/nerdflair/statusline.sh\""  # quoted: the path may contain spaces
       if [[ ! -f "$NF_SETTINGS_FILE" ]]; then
         echo '{}' > "$NF_SETTINGS_FILE"
       fi

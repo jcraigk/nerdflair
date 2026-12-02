@@ -22,6 +22,7 @@ fi
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PLUGIN_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 RENDERER="$PLUGIN_ROOT/scripts/statusline.sh"
+LAUNCHER="$PLUGIN_ROOT/scripts/launcher.sh"
 CONFIGURATOR="$PLUGIN_ROOT/scripts/nerdflair.sh"
 BELL="$PLUGIN_ROOT/hooks/bell.sh"
 
@@ -1291,6 +1292,76 @@ test_config_install_quotes_statusline_path() {
   cmd=$(jq -r '.statusLine.command' "$FAKE_HOME/.claude/settings.json")
   assert_contains "statusline path is quoted" "$cmd" 'bash "'
   assert_contains "statusline path ends quoted" "$cmd" 'statusline.sh"'
+  _teardown
+}
+
+# ── Launcher ──
+# statusLine runs a launcher at a fixed path in ~/.claude/nerdflair, which
+# finds the current plugin version on every refresh, so a plugin update takes
+# effect without re-running install.
+
+# A stand-in plugin whose renderer prints its label and the stdin it got.
+_fake_plugin() {
+  mkdir -p "$1/scripts"
+  printf '#!/bin/bash\nprintf "%%s:%%s" "%s" "$(cat)"\n' "$2" > "$1/scripts/statusline.sh"
+}
+
+_launch() {
+  printf 'in' | HOME="$FAKE_HOME" bash "$LAUNCHER"
+}
+
+test_config_install_points_statusline_at_launcher() {
+  _setup
+  _configure install >/dev/null 2>&1 || true
+  local launcher="$FAKE_HOME/.claude/nerdflair/statusline.sh"
+  assert_equals "statusLine runs the launcher" "$(jq -r '.statusLine.command' "$FAKE_HOME/.claude/settings.json")" "bash \"$launcher\""
+  assert_equals "launcher installed" "$(cmp -s "$LAUNCHER" "$launcher" && echo same)" "same"
+  assert_equals "plugin root recorded" "$(cat "$FAKE_HOME/.claude/nerdflair/plugin_root")" "$PLUGIN_ROOT"
+  _teardown
+}
+
+test_launcher_follows_plugin_updates() {
+  _setup
+  local cache="$FAKE_HOME/.claude/plugins/cache/mkt/nerdflair"
+  _fake_plugin "$cache/1.0.0" v1
+  _fake_plugin "$cache/2.0.0" v2
+  echo "$cache/1.0.0" > "$FAKE_HOME/.claude/nerdflair/plugin_root"
+  jq -n --arg p "$cache/2.0.0" '{version: 2, plugins: {"other@mkt": [{installPath: "/nowhere"}], "nerdflair@mkt": [{installPath: $p}]}}' \
+    > "$FAKE_HOME/.claude/plugins/installed_plugins.json"
+  assert_equals "runs the installed version, with stdin" "$(_launch)" "v2:in"
+  _teardown
+}
+
+test_launcher_keeps_dev_checkout() {
+  _setup
+  local cache="$FAKE_HOME/.claude/plugins/cache/mkt/nerdflair"
+  _fake_plugin "$cache/2.0.0" v2
+  _fake_plugin "$TMPDIR_ROOT/checkout" dev
+  echo "$TMPDIR_ROOT/checkout" > "$FAKE_HOME/.claude/nerdflair/plugin_root"
+  jq -n --arg p "$cache/2.0.0" '{version: 2, plugins: {"nerdflair@mkt": [{installPath: $p}]}}' \
+    > "$FAKE_HOME/.claude/plugins/installed_plugins.json"
+  assert_equals "installed from a checkout: stays on it" "$(_launch)" "dev:in"
+  _teardown
+}
+
+test_launcher_falls_back_to_recorded_root() {
+  _setup
+  local cache="$FAKE_HOME/.claude/plugins/cache/mkt/nerdflair"
+  _fake_plugin "$cache/1.0.0" v1
+  echo "$cache/1.0.0" > "$FAKE_HOME/.claude/nerdflair/plugin_root"
+  assert_equals "no plugin list: recorded root" "$(_launch)" "v1:in"
+  jq -n '{version: 2, plugins: {"nerdflair@mkt": [{installPath: "/gone/2.0.0"}]}}' \
+    > "$FAKE_HOME/.claude/plugins/installed_plugins.json"
+  assert_equals "listed path missing: recorded root" "$(_launch)" "v1:in"
+  _teardown
+}
+
+test_launcher_without_plugin_says_how_to_fix() {
+  _setup
+  local out rc=0
+  out=$(_launch) || rc=$?
+  assert_exit_code "exits cleanly" "0" "$rc"
+  assert_contains "says to reinstall" "$out" "/nerdflair install"
   _teardown
 }
 
