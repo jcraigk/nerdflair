@@ -3,9 +3,10 @@
 ## Unreleased
 
 ### Added
-- `mcp-list` command switches the MCP list between `grouped` (by source, the default) and `compact`: every server in one list behind the plug icon, with connectors needing re-auth still dimmed at the end
+- `mcp-list` command switches the MCP list between `compact` and `grouped` (a list per source, each with its own icon, as in 1.2.0)
 
 ### Changed
+- The MCP list is compact by default again: every server in one list behind the plug icon, with connectors needing re-auth dimmed at the end. Run `mcp-list grouped` for the per-source groups
 - The output style segment gets a speech bubble icon, like the other segments, and its name is titleized (`Concise`, `Explain`). On a tight row the bubble drops first, then the style shortens to its circled initial
 - The context bar spans the auto-compact window instead of the model's full context, so on 1M models (which compact near 367K by default) it no longer leaves most of the bar unreachable. The window follows `/autocompact`, `autoCompactWindow` (user, project, local and managed settings), `CLAUDE_CODE_AUTO_COMPACT_WINDOW` and `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE`, including `env` blocks in settings
 - The compaction marker moved from a fixed 80% to where compaction fires (about 33K short of the window, or the `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` point), and hides when auto-compaction is off. If usage ever passes the worked-out window (say, from a `--autocompact` launch flag the statusline can't see), the bar falls back to the full context with no marker

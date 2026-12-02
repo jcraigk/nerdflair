@@ -915,7 +915,7 @@ test_renderer_mcp_display_names_shortened() {
 # project come first: local, then plugin, then connector, then built-in.
 test_renderer_mcp_ordered_by_source() {
   _setup
-  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped"}'
   local pd="$FAKE_HOME/.claude/plugins"
   mkdir -p "$pd/cache/m/pl/1"
   echo '{"mcpServers":{"mid-srv":{"type":"http"}}}' > "$pd/cache/m/pl/1/.mcp.json"
@@ -935,7 +935,7 @@ test_renderer_mcp_ordered_by_source() {
 # (last source first), each with its own "+N" hidden count.
 test_renderer_mcp_truncation_keeps_groups() {
   _setup
-  local state='{"mode": "full", "width": "40", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "40", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped"}'
   jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Asana","claude.ai Basecamp","claude.ai Confluence","claude.ai Dropbox"],
     claudeInChromeDefaultEnabled:true}' > "$FAKE_HOME/.claude.json"
   local output
@@ -952,7 +952,7 @@ test_renderer_mcp_truncation_keeps_groups() {
 # last source first, so every tool type stays on the row.
 test_renderer_mcp_groups_collapse_to_counts() {
   _setup
-  local state='{"mode": "full", "width": "50", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "50", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped"}'
   jq -n '{mcpServers:{zeta:{}},
     claudeAiMcpEverConnected:["claude.ai Asana Enterprise Workspace","claude.ai Basecamp Enterprise Workspace"],
     claudeInChromeDefaultEnabled:true}' > "$FAKE_HOME/.claude.json"
@@ -968,7 +968,7 @@ test_renderer_mcp_groups_collapse_to_counts() {
 # (uncounted) when there is not.
 test_renderer_mcp_needs_auth_connector_dimmed_when_room() {
   _setup
-  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped"}'
   jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Asana","claude.ai Gusto"], claudeInChromeDefaultEnabled:true}' \
     > "$FAKE_HOME/.claude.json"
   echo '{"claude.ai Gusto":{"timestamp":1}}' > "$FAKE_HOME/.claude/mcp-needs-auth-cache.json"
@@ -984,7 +984,7 @@ test_renderer_mcp_needs_auth_connector_dimmed_when_room() {
 
 test_renderer_mcp_needs_auth_connector_dropped_first() {
   _setup
-  local state='{"mode": "full", "width": "40", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "40", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped"}'
   jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Asana","claude.ai Gusto Payroll Demo Sandbox Account"]}' \
     > "$FAKE_HOME/.claude.json"
   echo '{"claude.ai Gusto Payroll Demo Sandbox Account":{"timestamp":1}}' > "$FAKE_HOME/.claude/mcp-needs-auth-cache.json"
@@ -1001,7 +1001,7 @@ test_renderer_mcp_needs_auth_connector_dropped_first() {
 # server by its default display name; a hidden server is not counted.
 test_renderer_mcp_user_overrides() {
   _setup
-  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_aliases": {"Calendar": "Cal", "Gusto": null, "zeta": "Zed"}}'
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped", "mcp_aliases": {"Calendar": "Cal", "Gusto": null, "zeta": "Zed"}}'
   jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Google Calendar","claude.ai Gusto","claude.ai Asana"]}' \
     > "$FAKE_HOME/.claude.json"
   local output
@@ -1038,7 +1038,7 @@ test_renderer_mcp_builtin_display_names() {
 
 test_renderer_mcp_builtin_display_names_security_tools() {
   _setup
-  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped"}'
   jq -n '{mcpServers:{onelayer:{}, runlayer:{}}, claudeAiMcpEverConnected:["claude.ai claude_security"]}' > "$FAKE_HOME/.claude.json"
   local output
   output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
@@ -1051,7 +1051,7 @@ test_renderer_mcp_builtin_display_names_security_tools() {
 # in any case, so `mcp-alias slack slack` restores the lowercase name.
 test_renderer_mcp_override_matches_configured_name() {
   _setup
-  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_aliases": {"github": "gh", "CAL": "Calendar"}}'
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped", "mcp_aliases": {"github": "gh", "CAL": "Calendar"}}'
   jq -n '{mcpServers:{github:{}}, claudeAiMcpEverConnected:["claude.ai Google Calendar"]}' > "$FAKE_HOME/.claude.json"
   local output
   output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
@@ -1123,7 +1123,7 @@ test_renderer_speed_hidden_without_transcript() {
   _teardown
 }
 
-_connector_state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+_connector_state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped"}'
 
 # ~/.claude.json lists every connector ever connected; the transcript says
 # which ones this session actually has, so removed connectors drop out.
@@ -1159,8 +1159,9 @@ test_renderer_connector_with_only_auth_tools_needs_auth() {
   _teardown
 }
 
-# The compact MCP list puts every server in one list behind the plug icon,
-# live servers in source order, then needs-auth connectors dimmed at the end.
+# The compact MCP list (the default) puts every server in one list behind the
+# plug icon, live servers in source order, then needs-auth connectors dimmed
+# at the end.
 test_renderer_mcp_compact_list() {
   _setup
   jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Gmail","claude.ai Google Calendar"], claudeInChromeDefaultEnabled:true}' \
@@ -1170,7 +1171,7 @@ test_renderer_mcp_compact_list() {
     mcp__claude_ai_Google_Calendar__authenticate mcp__claude_ai_Google_Calendar__complete_authentication
   local input raw state plug=$'\xef\x92\x92'
   input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
-  state=$(jq -c '.mcp_list = "compact"' <<< "$_connector_state")
+  state=$(jq -c 'del(.mcp_list)' <<< "$_connector_state")
   raw=$(_render "$state" "$input")
   assert_contains "one list behind the plug icon" "$(_strip_ansi <<< "$raw")" "$plug zeta, Mail, Chrome, Cal"
   assert_contains "needs-auth dimmed at the end" "$raw" $'Chrome, \033[38;2;118;103;107mCal'
@@ -1470,18 +1471,19 @@ test_config_color_direct_set() {
 test_config_mcp_list() {
   _setup
   _configure layout full >/dev/null 2>&1
+  assert_equals "compact by default" "$(_state_field mcp_list)" "compact"
   _configure mcp-list >/dev/null 2>&1
-  assert_equals "toggle to compact" "$(_state_field mcp_list)" "compact"
+  assert_equals "toggle to grouped" "$(_state_field mcp_list)" "grouped"
   _configure layout compact >/dev/null 2>&1
-  assert_equals "kept through other settings" "$(_state_field mcp_list)" "compact"
+  assert_equals "kept through other settings" "$(_state_field mcp_list)" "grouped"
   _configure mcp-list >/dev/null 2>&1
-  assert_equals "toggle back to grouped" "$(_state_field mcp_list)" "grouped"
-  _configure mcp-list compact >/dev/null 2>&1
-  assert_equals "set directly" "$(_state_field mcp_list)" "compact"
+  assert_equals "toggle back to compact" "$(_state_field mcp_list)" "compact"
+  _configure mcp-list grouped >/dev/null 2>&1
+  assert_equals "set directly" "$(_state_field mcp_list)" "grouped"
   local rc=0
   _configure mcp-list sideways >/dev/null 2>&1 || rc=$?
   assert_exit_code "unknown value exits nonzero" "1" "$rc"
-  assert_contains "info shows it" "$(_configure info 2>&1)" "mcp-list: compact"
+  assert_contains "info shows it" "$(_configure info 2>&1)" "mcp-list: grouped"
   _teardown
 }
 

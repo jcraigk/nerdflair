@@ -18,7 +18,7 @@ set -euo pipefail
 #   nerdflair spinner-verbs         # toggle nerdflair spinner verbs on/off
 #   nerdflair spinner-verbs enable  # enable nerdflair spinner verbs
 #   nerdflair spinner-verbs disable # disable (restore Claude Code defaults)
-#   nerdflair mcp-list             # toggle the MCP list: grouped by source, or compact (one list)
+#   nerdflair mcp-list             # toggle the MCP list: compact (one list, the default) or grouped by source
 #   nerdflair mcp-list compact     # set the MCP list style directly
 #   nerdflair mcp-alias            # list MCP display overrides
 #   nerdflair mcp-alias Expedia Trips # show the "Expedia" MCP server as "Trips"
@@ -351,7 +351,7 @@ while [[ $# -gt 0 ]]; do
       fi
       ;;
     mcp-list)
-      # One list per source (grouped), or every server in one list (compact).
+      # Every server in one list (compact, the default), or one list per source (grouped).
       case "${2:-}" in
         grouped|compact) _ml="$2" ;;
         "") if [[ "$NF_CUR_MCP_LIST" == "compact" ]]; then _ml="grouped"; else _ml="compact"; fi ;;
@@ -531,10 +531,10 @@ if [[ "$show_info" == "true" ]]; then
   else
     printf ' %bspinner-verbs: off%b' "$NF_DIM" "$NF_RST"
   fi
-  if [[ "$NF_CUR_MCP_LIST" == "compact" ]]; then
-    printf ' %bmcp-list: compact%b' "$NF_GREEN" "$NF_RST"
+  if [[ "$NF_CUR_MCP_LIST" == "grouped" ]]; then
+    printf ' %bmcp-list: grouped%b' "$NF_GREEN" "$NF_RST"
   else
-    printf ' %bmcp-list: grouped%b' "$NF_DIM" "$NF_RST"
+    printf ' %bmcp-list: compact%b' "$NF_DIM" "$NF_RST"
   fi
   printf '\n'
   exit 0

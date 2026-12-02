@@ -904,7 +904,10 @@ _fmt_duration() {
 }
 
 # ── MCP servers segment ─────────────────────────────────────────
-# Servers are shown in groups by source, each with its own glyph, so a
+# By default (mcp-list compact) every server is in one list behind the plug
+# glyph; the rest of this describes mcp-list grouped, and compact is the same
+# machinery with a single group.
+# Grouped, servers are shown in groups by source, each with its own glyph, so a
 # connector or built-in is not mistaken for a server this project configured:
 #   terminal local, plug plugin, cloud claude.ai connector, clicking cursor built-in.
 # Connectors needing re-auth come last as a dimmed cloud group, shown only

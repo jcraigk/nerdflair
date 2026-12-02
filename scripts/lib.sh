@@ -17,7 +17,7 @@ NF_DEFAULT_CHIME_SOUND="Glass"
 NF_DEFAULT_CHIME_STYLE="random"
 NF_DEFAULT_CHIME_EVENTS="Notification,PermissionRequest,PreCompact,SessionEnd,SessionStart,Stop"
 NF_DEFAULT_CHIME_VOLUME="0.6"
-NF_DEFAULT_MCP_LIST="grouped"  # grouped: a list per source; compact: one list
+NF_DEFAULT_MCP_LIST="compact"  # compact: one list; grouped: a list per source
 
 NF_ALL_CHIME_EVENTS="Notification PermissionRequest PreCompact SessionEnd SessionStart Stop UserPromptSubmit"
 NF_VALID_MODES="full compact minimal"
