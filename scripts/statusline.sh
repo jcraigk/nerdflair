@@ -535,6 +535,11 @@ fi
 
 SEP="  "
 BULLET="${DIM} · ${RESET}"
+# Row 1 separates its segments with spaces, no bullets: the icons already
+# mark where each one starts, and most Nerd Font icons spill into the space
+# after them, so two spaces still leave more room before an icon than after.
+ROW1_SEP="  "
+ROW1_SEP_W=${#ROW1_SEP}
 
 # ── Detect effective git repo (current dir or one level deep) ────
 # Sets one of: git_dir (cwd is a repo, or wraps exactly one), or
@@ -1285,20 +1290,20 @@ right_width=$(_vis_len "$row1_right")
 # In minimal mode, reserve space for pill + dirty (both appended to left later)
 _extra_reserve=0
 if [[ "$_SL_MODE" == "minimal" ]]; then
-  # bullet(3) + pill: cap(1) + space(1) + label + space(1) + cap(1) = label_len + 7
-  _extra_reserve=$(( ${#pct} + 8 ))
-  # dirty segment (if present): bullet(3) + dirty visual width
+  # separator + pill: cap(1) + space(1) + label ("NN%") + space(1) + cap(1)
+  _extra_reserve=$(( ROW1_SEP_W + ${#pct} + 5 ))
+  # dirty segment (if present): separator + dirty visual width
   if [[ -n "$dirty_segment" ]]; then
-    _extra_reserve=$(( _extra_reserve + 3 + $(_vis_len "$dirty_segment") ))
+    _extra_reserve=$(( _extra_reserve + ROW1_SEP_W + $(_vis_len "$dirty_segment") ))
   fi
 fi
 left_budget=$(( ROW_WIDTH - right_width - 3 - _extra_reserve ))
 (( left_budget < 20 )) && left_budget=20
 
 # Chrome overhead on the left side (icons + spaces, not counting text):
-#   folder: "󰉋 " (2)  branch: " 󰘬 " (3)  bullet: " · " (3)  model: "icon " (2)
-# With branch:  2 + folder_name + 3 + branch + 3 + 2 + model_text = 10 + text
-# Without branch: 2 + folder_name + 3 + 2 + model_text = 7 + text
+#   folder: "󰉋 " (2)  branch: "󰘬 " (2)  separator: ROW1_SEP_W  model: "icon " (2)
+# With branch:  2 + folder_name + sep + 2 + branch + sep + 2 + model_text
+# Without branch: 2 + folder_name + sep + 2 + model_text
 model_icon=$'\xef\x94\x9b'  # U+F51B
 
 # Print the circled-letter glyph for a lowercase letter: nf-md-alpha_<x>_circle
@@ -1384,9 +1389,9 @@ if [[ -n "$output_style" && "$output_style" != "default" ]]; then
   style_full="${_style_bubble_icon} ${style_words}"
 fi
 
-# Chrome: folder or home icon(2) + bullet(3) + model_icon(2); a branch adds bullet(3) + branch_icon(2)
-chrome=7
-[[ -n "$branch" ]] && chrome=12
+# Chrome: folder or home icon(2) + separator + model_icon(2); a branch adds separator + branch_icon(2)
+chrome=$(( 4 + ROW1_SEP_W ))
+[[ -n "$branch" ]] && chrome=$(( 6 + 2 * ROW1_SEP_W ))
 
 # Available text budget after chrome
 text_budget=$(( left_budget - chrome ))
@@ -1402,9 +1407,9 @@ _seg_width() {
 }
 _seg_width modes_words_w "$modes_words" 1
 _seg_width modes_icons_w "$modes_icons" 1
-_seg_width style_full_w "$style_full"
-_seg_width style_words_w "$style_words"
-_seg_width style_icon_w "$style_icon"
+_seg_width style_full_w "$style_full" "$ROW1_SEP_W"
+_seg_width style_words_w "$style_words" "$ROW1_SEP_W"
+_seg_width style_icon_w "$style_icon" "$ROW1_SEP_W"
 
 # Allocate: path/branch get priority, model (with its trailing segments) gets
 # the remainder. Start from the widest form; the ladder below condenses it.
@@ -1543,31 +1548,31 @@ fi
 # Assemble folder segment
 if [[ "${_is_home:-0}" == "1" ]]; then
   if [[ -n "$branch" ]]; then
-    folder_segment="${BLUE} ${BULLET}${MAGENTA}󰘬 ${branch}${RESET}"
+    folder_segment="${BLUE} ${ROW1_SEP}${MAGENTA}󰘬 ${branch}${RESET}"
   else
     folder_segment="${BLUE} ${RESET}"
   fi
 elif [[ -n "$folder_name" ]]; then
   if [[ -n "$branch" ]]; then
-    folder_segment="${BLUE}${folder_icon} ${folder_name}${BULLET}${MAGENTA}󰘬 ${branch}${RESET}"
+    folder_segment="${BLUE}${folder_icon} ${folder_name}${ROW1_SEP}${MAGENTA}󰘬 ${branch}${RESET}"
   else
     folder_segment="${BLUE}${folder_icon} ${folder_name}${RESET}"
   fi
 fi
 
 # Assemble model segment: icon + name + modes in the model's color, then the
-# output style behind a BULLET in STATE_COLOR.
+# output style behind a ROW1_SEP in STATE_COLOR.
 model_segment=""
 if [[ -n "$model_text" ]]; then
   model_segment="${CYAN}${model_icon} ${model_text}${modes_text:+ ${modes_text}}${RESET}"
-  [[ -n "$style_text" ]] && model_segment+="${BULLET}${STATE_COLOR}${style_text}${RESET}"
+  [[ -n "$style_text" ]] && model_segment+="${ROW1_SEP}${STATE_COLOR}${style_text}${RESET}"
 fi
 
 # Build row 1 left
 row1_left="\033[0m"
 [[ -n "$folder_segment" ]] && row1_left+="$folder_segment"
 if [[ -n "$model_segment" ]]; then
-  [[ -n "$folder_segment" ]] && row1_left+="${BULLET}"
+  [[ -n "$folder_segment" ]] && row1_left+="${ROW1_SEP}"
   row1_left+="$model_segment"
 fi
 
@@ -1893,10 +1898,10 @@ if [[ "$_SL_MODE" == "minimal" ]]; then
   pill_label="${pct}%"
   pill_segment="${_PILL_FG}${PL_LEFT}${_PILL_BG}${_PILL_TEXT_FG} ${pill_label} ${RESET}${_PILL_FG}${PL_RIGHT}${RESET}"
   # Append bullet + pill to row 1 left
-  row1_left+="${BULLET}${pill_segment}"
+  row1_left+="${ROW1_SEP}${pill_segment}"
   # Move dirty segment from right to left with bullet (if present)
   if [[ -n "$dirty_segment" ]]; then
-    row1_left+="${BULLET}${dirty_segment}"
+    row1_left+="${ROW1_SEP}${dirty_segment}"
   fi
   _justified_row "$ROW_WIDTH" "$row1_left" "\033[0m"
 fi

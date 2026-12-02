@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- Row 1 drops the bullets between folder, branch, model and output style; two spaces separate them, since each segment already starts with an icon
+
 ## 1.3.1 — 2026-12-01
 
 ### Fixed

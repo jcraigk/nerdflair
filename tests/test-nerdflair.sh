@@ -283,7 +283,8 @@ test_renderer_shows_model_name() {
 
 # Modes (effort+thinking, fast) render as tilde-joined words right after the
 # model name, in the model's color; the output style follows as its own
-# bullet-separated segment in the modes color, behind a speech bubble icon.
+# segment (two spaces on, as row 1 has no bullets) in the modes color,
+# behind a speech bubble icon.
 # Built-in styles get short names; custom styles show their own name. Both are
 # titleized and capped at 10 columns.
 test_renderer_model_state_words() {
@@ -297,7 +298,7 @@ test_renderer_model_state_words() {
     style="${pair%%|*}" expected="${pair#*|}"
     input=$(jq --arg s "$style" '.output_style.name = $s | .effort.level = "xhigh" | .thinking.enabled = true | .fast_mode = true' <<< "$base")
     output=$(_render "$state" "$input" | _strip_ansi | head -1)
-    assert_contains "modes and style words for $style" "$output" "Opus 4.6 xhigh~think~fast · $bubble $expected"
+    assert_contains "modes and style words for $style" "$output" "Opus 4.6 xhigh~think~fast  $bubble $expected"
   done
   # "@" separates filter from expected text, since jq filters contain "|".
   for pair in '.effort.level = "high"@high' '.thinking.enabled = true@think' \
@@ -308,6 +309,20 @@ test_renderer_model_state_words() {
   done
   output=$(_render "$state" "$base" | _strip_ansi | head -1)
   assert_not_contains "no trailing bullet without modes or style" "$output" "Opus 4.6 ·"
+  _teardown
+}
+
+# Row 1 separates folder, branch, model and style with spaces, not bullets,
+# in every layout.
+test_renderer_row1_has_no_bullets() {
+  _setup
+  local mode row input
+  input=$(jq '.output_style.name = "explanatory" | .effort.level = "high"' <<< "$(_make_input 42 5.00)")
+  for mode in full compact minimal; do
+    row=$(_render "{\"mode\": \"$mode\", \"width\": \"120\", \"terminal_bell\": \"off\", \"chime_volume\": \"0\", \"chime_style\": \"random\", \"chime_events\": \"\", \"color\": \"vibrant\"}" "$input" | _strip_ansi | head -1)
+    assert_contains "$mode: segments spaced" "$row" "my-project  "
+    assert_not_contains "$mode: no bullets" "$row" "·"
+  done
   _teardown
 }
 
@@ -353,9 +368,9 @@ test_renderer_model_state_condenses() {
       *) stage="n" ;;
     esac
     case "$row" in
-      *" · $bubble Explain"*) stage+="b" ;;
-      *" · Explain"*) stage+="w" ;;
-      *" · $e_icon"*) stage+="i" ;;
+      *"  $bubble Explain"*) stage+="b" ;;
+      *"  Explain"*) stage+="w" ;;
+      *"  $e_icon"*) stage+="i" ;;
       *) stage+="n" ;;
     esac
     [[ "$stage" != "$last" ]] && seq+="${seq:+ }$stage" && last="$stage"
