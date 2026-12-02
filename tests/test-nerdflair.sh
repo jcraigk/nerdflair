@@ -965,7 +965,7 @@ test_renderer_mcp_needs_auth_connector_dimmed_when_room() {
   output=$(printf '%s' "$raw" | _strip_ansi)
   local cloud=$'\xef\x92\xac' globe=$'\xf3\xb0\xb3\xbe'
   assert_contains "needs-auth connector last in the connector group" "$output" "$cloud Asana, Gusto  $globe Chrome"
-  assert_contains "needs-auth connector name dimmed" "$raw" $', \033[38;2;85;90;100mGusto'
+  assert_contains "needs-auth connector name dimmed" "$raw" $', \033[38;2;118;103;107mGusto'
   assert_not_contains "no separate needs-auth group" "$output" "Chrome  $cloud"
   _teardown
 }
@@ -1143,7 +1143,7 @@ test_renderer_connector_with_only_auth_tools_needs_auth() {
   local input raw
   input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
   raw=$(_render "$_connector_state" "$input")
-  assert_contains "needs-auth connector dimmed at the end of its group" "$raw" $'Mail, \033[38;2;85;90;100mCal'
+  assert_contains "needs-auth connector dimmed at the end of its group" "$raw" $'Mail, \033[38;2;118;103;107mCal'
   _teardown
 }
 
@@ -1156,7 +1156,7 @@ test_renderer_connector_group_all_needs_auth_dimmed() {
   local input raw
   input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
   raw=$(_render "$_connector_state" "$input")
-  assert_contains "icon and name dimmed" "$raw" $'\033[38;2;85;90;100m\xef\x92\xac Cal'
+  assert_contains "icon and name dimmed" "$raw" $'\033[38;2;118;103;107m\xef\x92\xac Cal'
   _teardown
 }
 

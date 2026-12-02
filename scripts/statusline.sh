@@ -483,8 +483,9 @@ CYAN="\033[38;2;86;182;194m"
 STATE_COLOR="\033[38;2;72;200;170m"
 # Muted: secondary info (timing, chime)
 MAUVE="\033[38;2;145;130;155m"
-# MCP tool list
-MCP_COLOR="\033[38;2;195;130;140m"
+# MCP tool list; servers waiting on re-authentication keep the hue, grayed
+MCP_COLOR="\033[38;2;175;135;142m"
+MCP_AUTH_COLOR="\033[38;2;118;103;107m"
 # Accent: dirty files
 MUSTARD="\033[38;2;180;155;95m"
 # Cost
@@ -507,7 +508,8 @@ if [[ "$_SL_COLOR_MODE" == "mono" ]]; then
   CYAN="\033[38;2;180;180;180m"
   STATE_COLOR="\033[38;2;150;150;150m"
   MAUVE="\033[38;2;140;140;140m"
-  MCP_COLOR="\033[38;2;170;170;170m"
+  MCP_COLOR="\033[38;2;160;160;160m"
+  MCP_AUTH_COLOR="\033[38;2;100;100;100m"
   MUSTARD="\033[38;2;185;185;185m"
   COST_GREEN="\033[38;2;150;150;150m"
   DIFF_PLUS="\033[38;2;160;160;160m"
@@ -520,7 +522,8 @@ elif [[ "$_SL_COLOR_MODE" == "muted" ]]; then
   CYAN="\033[38;2;130;165;170m"
   STATE_COLOR="\033[38;2;95;175;150m"
   MAUVE="\033[38;2;140;135;150m"
-  MCP_COLOR="\033[38;2;170;138;142m"
+  MCP_COLOR="\033[38;2;160;135;139m"
+  MCP_AUTH_COLOR="\033[38;2;110;100;103m"
   MUSTARD="\033[38;2;185;170;115m"
   COST_GREEN="\033[38;2;120;135;118m"
   DIFF_PLUS="\033[38;2;115;135;110m"
@@ -960,7 +963,7 @@ _mcp_render_groups() {
     _live=${_mcp_group_live[$_g]}
     [[ "$_mcp_drop_auth" == "true" ]] && _size=$_live
     _color="$MCP_COLOR"
-    (( _live == 0 )) && _color="$DIM"
+    (( _live == 0 )) && _color="$MCP_AUTH_COLOR"
     case "${_mcp_group_src[$_g]}" in
       "$MCP_SRC_PLUGIN")     _icon="$MCP_ICON_PLUGIN" ;;
       "$MCP_SRC_CONNECTOR")  _icon="$MCP_ICON_CONNECTOR" ;;
@@ -972,7 +975,7 @@ _mcp_render_groups() {
     _start=${_mcp_group_start[$_g]}
     for (( _k = 0; _k < _shown; _k++ )); do
       (( _k > 0 )) && _mcp_rendered+=", "
-      (( _k == _live && _live > 0 )) && _mcp_rendered+="${DIM}"
+      (( _k == _live && _live > 0 )) && _mcp_rendered+="${MCP_AUTH_COLOR}"
       _mcp_rendered+="${mcp_names_sorted[$(( _start + _k ))]}"
     done
     _hidden=$(( _size - _shown ))
