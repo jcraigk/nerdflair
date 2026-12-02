@@ -1159,6 +1159,34 @@ test_renderer_connector_with_only_auth_tools_needs_auth() {
   _teardown
 }
 
+# The compact MCP list puts every server in one list behind the plug icon,
+# live servers in source order, then needs-auth connectors dimmed at the end.
+test_renderer_mcp_compact_list() {
+  _setup
+  jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Gmail","claude.ai Google Calendar"], claudeInChromeDefaultEnabled:true}' \
+    > "$FAKE_HOME/.claude.json"
+  local t="$TMPDIR_ROOT/session.jsonl"
+  _transcript_delta "$t" mcp__claude_ai_Gmail__search_threads \
+    mcp__claude_ai_Google_Calendar__authenticate mcp__claude_ai_Google_Calendar__complete_authentication
+  local input raw state plug=$'\xef\x92\x92'
+  input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
+  state=$(jq -c '.mcp_list = "compact"' <<< "$_connector_state")
+  raw=$(_render "$state" "$input")
+  assert_contains "one list behind the plug icon" "$(_strip_ansi <<< "$raw")" "$plug zeta, Mail, Chrome, Cal"
+  assert_contains "needs-auth dimmed at the end" "$raw" $'Chrome, \033[38;2;118;103;107mCal'
+  assert_not_contains "no per-source icons" "$(_strip_ansi <<< "$raw")" $'\xef\x92\xac'
+  # A row too narrow for the list drops needs-auth first, then folds names
+  # into a count.
+  jq -n '{mcpServers:{zeta:{}, "long-server-one":{}, "long-server-two":{}, "long-server-three":{}},
+          claudeAiMcpEverConnected:["claude.ai Gmail","claude.ai Google Calendar"], claudeInChromeDefaultEnabled:true}' \
+    > "$FAKE_HOME/.claude.json"
+  state=$(jq -c '.mcp_list = "compact" | .width = "80"' <<< "$_connector_state")
+  raw=$(_render "$state" "$input" | _strip_ansi)
+  assert_not_contains "narrow: needs-auth dropped" "$raw" "Cal"
+  assert_contains "narrow: hidden count" "$raw" "+"
+  _teardown
+}
+
 # When every connector needs re-auth, the whole group, icon included, is dim.
 test_renderer_connector_group_all_needs_auth_dimmed() {
   _setup
@@ -1436,6 +1464,24 @@ test_config_color_direct_set() {
   _setup
   _configure color-palette mono >/dev/null 2>&1
   assert_equals "set mono" "$(_state_field "color")" "mono"
+  _teardown
+}
+
+test_config_mcp_list() {
+  _setup
+  _configure layout full >/dev/null 2>&1
+  _configure mcp-list >/dev/null 2>&1
+  assert_equals "toggle to compact" "$(_state_field mcp_list)" "compact"
+  _configure layout compact >/dev/null 2>&1
+  assert_equals "kept through other settings" "$(_state_field mcp_list)" "compact"
+  _configure mcp-list >/dev/null 2>&1
+  assert_equals "toggle back to grouped" "$(_state_field mcp_list)" "grouped"
+  _configure mcp-list compact >/dev/null 2>&1
+  assert_equals "set directly" "$(_state_field mcp_list)" "compact"
+  local rc=0
+  _configure mcp-list sideways >/dev/null 2>&1 || rc=$?
+  assert_exit_code "unknown value exits nonzero" "1" "$rc"
+  assert_contains "info shows it" "$(_configure info 2>&1)" "mcp-list: compact"
   _teardown
 }
 

@@ -107,6 +107,7 @@ Use the `/nerdflair` command to configure the statusline:
 | `/nerdflair layout [mode]` | Set or cycle layout (full, compact, minimal) |
 | `/nerdflair mcp-alias [name display]` | List MCP display overrides, or show a server under another name |
 | `/nerdflair mcp-hide <name>` | Leave an MCP server out of the list |
+| `/nerdflair mcp-list [grouped\|compact]` | Toggle or set the MCP list: grouped by source, or compact (one list) |
 | `/nerdflair mcp-show <name>` | Remove an alias or hide for an MCP server |
 | `/nerdflair spinner-verbs [enable\|disable]` | Toggle custom spinner verbs on/off |
 | `/nerdflair terminal-bell` | Toggle terminal bell on/off (tab indicator) |

@@ -17,6 +17,7 @@ NF_DEFAULT_CHIME_SOUND="Glass"
 NF_DEFAULT_CHIME_STYLE="random"
 NF_DEFAULT_CHIME_EVENTS="Notification,PermissionRequest,PreCompact,SessionEnd,SessionStart,Stop"
 NF_DEFAULT_CHIME_VOLUME="0.6"
+NF_DEFAULT_MCP_LIST="grouped"  # grouped: a list per source; compact: one list
 
 NF_ALL_CHIME_EVENTS="Notification PermissionRequest PreCompact SessionEnd SessionStart Stop UserPromptSubmit"
 NF_VALID_MODES="full compact minimal"
@@ -75,6 +76,7 @@ _nf_read_state() {
       .chime_volume // "",
       .last_session // "",
       .spinner_verbs // "",
+      .mcp_list // "",
       .bell // "",
       .audio_style // "",
       .audio_events // "",
@@ -89,7 +91,7 @@ _nf_read_state() {
       NF_CUR_MODE NF_CUR_WIDTH NF_CUR_COLOR \
       NF_CUR_TERMINAL_BELL NF_CUR_CHIME_SOUND NF_CUR_CHIME_STYLE \
       NF_CUR_CHIME_EVENTS NF_CUR_CHIME_VOLUME NF_CUR_LAST_SESSION NF_CUR_SPINNER_VERBS \
-      _old_bell _old_audio_style _old_audio_events _old_bell_volume \
+      NF_CUR_MCP_LIST _old_bell _old_audio_style _old_audio_events _old_bell_volume \
       <<< "$_json"
   fi
 
@@ -104,6 +106,7 @@ _nf_read_state() {
   NF_CUR_CHIME_VOLUME="${NF_CUR_CHIME_VOLUME:-}"
   NF_CUR_LAST_SESSION="${NF_CUR_LAST_SESSION:-}"
   NF_CUR_SPINNER_VERBS="${NF_CUR_SPINNER_VERBS:-}"  # on|off; empty = predates the marker
+  case "${NF_CUR_MCP_LIST:-}" in grouped|compact) ;; *) NF_CUR_MCP_LIST="$NF_DEFAULT_MCP_LIST" ;; esac
 
   # Legacy migration: "default" color becomes "vibrant"
   if [[ "$NF_CUR_COLOR" == "default" ]]; then
@@ -204,6 +207,7 @@ _nf_write_state_unlocked() {
     --arg color "$NF_CUR_COLOR" \
     --arg last_session "$NF_CUR_LAST_SESSION" \
     --arg spinner_verbs "$NF_CUR_SPINNER_VERBS" \
+    --arg mcp_list "$NF_CUR_MCP_LIST" \
     --argjson recent "$recent_styles" \
     --argjson mcp_aliases "$mcp_aliases" \
     '{
@@ -217,6 +221,7 @@ _nf_write_state_unlocked() {
       color: $color,
       last_session: $last_session,
       spinner_verbs: $spinner_verbs,
+      mcp_list: $mcp_list,
       chime_recent_styles: $recent,
       mcp_aliases: $mcp_aliases
     }'

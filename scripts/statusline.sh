@@ -43,6 +43,7 @@ _SL_COLOR_MODE="$NF_CUR_COLOR"
 _SL_CHIME_VOLUME="$NF_CUR_CHIME_VOLUME"
 _SL_CHIME_STYLE="$NF_CUR_CHIME_STYLE"
 _SL_LAST_SESSION="$NF_CUR_LAST_SESSION"
+_SL_MCP_LIST="$NF_CUR_MCP_LIST"
 # Per-session data (chime style) is stored in ~/.claude/nerdflair/sessions/<session_id>
 # by bell.sh on SessionStart. The statusline reads it from there.
 # ── Sanitize external strings ─────────────────────────────────────
@@ -930,11 +931,32 @@ _mcp_group_size=()
 _mcp_group_live=()
 _mcp_group_show=()
 _mcp_drop_auth=false
+# Compact list: one group behind the plug icon, live servers in source order
+# and needs-auth connectors after them, so the shrinking below still drops
+# those first.
+if [[ "$_SL_MCP_LIST" == "compact" ]] && (( mcp_enabled > 0 )); then
+  _ml_names=() _ml_sources=() _ml_auth_names=()
+  for (( _k = 0; _k < mcp_enabled; _k++ )); do
+    if [[ "${mcp_sources_sorted[$_k]}" == "$MCP_SRC_NEEDS_AUTH" ]]; then
+      _ml_auth_names+=("${mcp_names_sorted[$_k]}")
+    else
+      _ml_names+=("${mcp_names_sorted[$_k]}")
+      _ml_sources+=("$MCP_SRC_PLUGIN")
+    fi
+  done
+  for _n in ${_ml_auth_names[@]+"${_ml_auth_names[@]}"}; do
+    _ml_names+=("$_n")
+    _ml_sources+=("$MCP_SRC_NEEDS_AUTH")
+  done
+  mcp_names_sorted=("${_ml_names[@]}")
+  mcp_sources_sorted=("${_ml_sources[@]}")
+fi
 for (( _k = 0; _k < mcp_enabled; _k++ )); do
   _src=${mcp_sources_sorted[$_k]}
   _live=1
   if [[ "$_src" == "$MCP_SRC_NEEDS_AUTH" ]]; then
     _src=$MCP_SRC_CONNECTOR
+    [[ "$_SL_MCP_LIST" == "compact" ]] && _src=$MCP_SRC_PLUGIN
     _live=0
   fi
   _g=$(( ${#_mcp_group_src[@]} - 1 ))

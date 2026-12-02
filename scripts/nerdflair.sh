@@ -18,6 +18,8 @@ set -euo pipefail
 #   nerdflair spinner-verbs         # toggle nerdflair spinner verbs on/off
 #   nerdflair spinner-verbs enable  # enable nerdflair spinner verbs
 #   nerdflair spinner-verbs disable # disable (restore Claude Code defaults)
+#   nerdflair mcp-list             # toggle the MCP list: grouped by source, or compact (one list)
+#   nerdflair mcp-list compact     # set the MCP list style directly
 #   nerdflair mcp-alias            # list MCP display overrides
 #   nerdflair mcp-alias Expedia Trips # show the "Expedia" MCP server as "Trips"
 #   nerdflair mcp-hide "Gusto DEMO"   # leave a server out of the MCP list
@@ -348,6 +350,19 @@ while [[ $# -gt 0 ]]; do
         shift
       fi
       ;;
+    mcp-list)
+      # One list per source (grouped), or every server in one list (compact).
+      case "${2:-}" in
+        grouped|compact) _ml="$2" ;;
+        "") if [[ "$NF_CUR_MCP_LIST" == "compact" ]]; then _ml="grouped"; else _ml="compact"; fi ;;
+        *) printf '%b✗ Unknown MCP list style "%s"%b\n' "$NF_RED" "$2" "$NF_RST"
+           printf '  Valid styles: grouped, compact\n'
+           exit 1 ;;
+      esac
+      _nf_update_field mcp_list "$_ml"
+      printf '%b✓ MCP list: %s%b\n' "$NF_GREEN" "$_ml" "$NF_RST"
+      exit 0
+      ;;
     mcp-alias|mcp-hide|mcp-show)
       # Display overrides for the MCP list, keyed by the name shown by default.
       _mcp_cmd="$1"
@@ -464,7 +479,7 @@ while [[ $# -gt 0 ]]; do
         if ! _nf_valid_mode "$1"; then
           printf '%b✗ Unknown command "%s"%b\n' "$NF_RED" "$1" "$NF_RST"
           printf '  Commands: chime-events, chime-session, chime-style, chime-volume,\n'
-          printf '            color-palette, layout, mcp-alias, mcp-hide, mcp-show,\n'
+          printf '            color-palette, layout, mcp-alias, mcp-hide, mcp-list, mcp-show,\n'
           printf '            spinner-verbs, terminal-bell, uninstall, width\n'
           exit 1
         fi
@@ -515,6 +530,11 @@ if [[ "$show_info" == "true" ]]; then
     printf ' %bspinner-verbs: on (%s)%b' "$NF_GREEN" "$_sv_count" "$NF_RST"
   else
     printf ' %bspinner-verbs: off%b' "$NF_DIM" "$NF_RST"
+  fi
+  if [[ "$NF_CUR_MCP_LIST" == "compact" ]]; then
+    printf ' %bmcp-list: compact%b' "$NF_GREEN" "$NF_RST"
+  else
+    printf ' %bmcp-list: grouped%b' "$NF_DIM" "$NF_RST"
   fi
   printf '\n'
   exit 0
