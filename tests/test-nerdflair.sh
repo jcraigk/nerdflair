@@ -280,10 +280,12 @@ test_renderer_shows_model_name() {
 
 # Modes (effort+thinking, fast) render as tilde-joined words right after the
 # model name, in the model's color; the output style follows as its own
-# bullet-separated segment in the modes color. Built-in styles get short
-# names; custom styles show their lowercased name, capped at 10 columns.
+# bullet-separated segment in the modes color, behind a speech bubble icon.
+# Built-in styles get short names; custom styles show their lowercased name,
+# capped at 10 columns.
 test_renderer_model_state_words() {
   _setup
+  local bubble=$'\xef\x81\xb5'
   local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
   local base input output style expected pair
   base=$(_make_input 42 5.00)
@@ -292,7 +294,7 @@ test_renderer_model_state_words() {
     style="${pair%%|*}" expected="${pair#*|}"
     input=$(jq --arg s "$style" '.output_style.name = $s | .effort.level = "xhigh" | .thinking.enabled = true | .fast_mode = true' <<< "$base")
     output=$(_render "$state" "$input" | _strip_ansi | head -1)
-    assert_contains "modes and style words for $style" "$output" "Opus 4.6 xhigh~think~fast · $expected"
+    assert_contains "modes and style words for $style" "$output" "Opus 4.6 xhigh~think~fast · $bubble $expected"
   done
   # "@" separates filter from expected text, since jq filters contain "|".
   for pair in '.effort.level = "high"@high' '.thinking.enabled = true@think' \
@@ -329,15 +331,15 @@ test_renderer_model_state_colors() {
   input=$(jq '.output_style.name = "concise" | .effort.level = "high" | .thinking.enabled = true' <<< "$(_make_input 42 5.00)")
   raw=$(_render "$state" "$input" | head -1)
   assert_contains "modes share the model's color run" "$raw" "Opus 4.6 high~think"
-  assert_contains "style uses the modes color" "$raw" $'\033[38;2;72;200;170mconcise'
+  assert_contains "style uses the modes color" "$raw" $'\033[38;2;72;200;170m\xef\x81\xb5 concise'
   _teardown
 }
 
-# As row 1 narrows, the trailing segments condense in order: style to its
-# icon, modes to icons, style hidden, modes hidden. The model name stays whole.
+# As row 1 narrows, the trailing segments condense in order: style drops its
+# bubble, style to its icon, modes to icons, style hidden, modes hidden. The model name stays whole.
 test_renderer_model_state_condenses() {
   _setup
-  local think=$'\xf3\xb0\x9f\x83' fast=$'\xf3\xb0\xa0\xa0' e_icon=$'\xf3\xb0\xaf\xb8'
+  local think=$'\xf3\xb0\x9f\x83' fast=$'\xf3\xb0\xa0\xa0' e_icon=$'\xf3\xb0\xaf\xb8' bubble=$'\xef\x81\xb5'
   local input row w stage last="" seq=""
   input=$(jq '.output_style.name = "explanatory" | .effort.level = "xhigh" | .thinking.enabled = true | .fast_mode = true' <<< "$(_make_input 42 5.00)")
   for (( w = 120; w >= 30; w-- )); do
@@ -348,6 +350,7 @@ test_renderer_model_state_condenses() {
       *) stage="n" ;;
     esac
     case "$row" in
+      *" · $bubble explain"*) stage+="b" ;;
       *" · explain"*) stage+="w" ;;
       *" · $e_icon"*) stage+="i" ;;
       *) stage+="n" ;;
@@ -355,7 +358,7 @@ test_renderer_model_state_condenses() {
     [[ "$stage" != "$last" ]] && seq+="${seq:+ }$stage" && last="$stage"
     assert_contains "model name intact at width $w" "$row" "Opus 4.6"
   done
-  assert_equals "condense order" "$seq" "ww wi ii in nn"
+  assert_equals "condense order" "$seq" "wb ww wi ii in nn"
   _teardown
 }
 

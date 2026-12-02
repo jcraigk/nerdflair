@@ -1196,13 +1196,14 @@ model_text="$model"
 # after a single space, in the model's color. The output style is a system
 # prompt choice independent of the model, so it is its own bullet-separated
 # segment. Each has three forms: words, icons, or hidden, with the mode words
-# joined by tildes ("xhigh~think~fast") and the mode icons by spaces. When
-# row 1 is tight they condense
-# in this order, before the model name truncates:
-#   1. style words -> style icon
-#   2. modes words -> modes icons
-#   3. style hidden
-#   4. modes hidden
+# joined by tildes ("xhigh~think~fast") and the mode icons by spaces. The
+# style words also have a widest form led by a speech bubble icon. When row 1
+# is tight they condense in this order, before the model name truncates:
+#   1. style bubble dropped (words only)
+#   2. style words -> style icon
+#   3. modes words -> modes icons
+#   4. style hidden
+#   5. modes hidden
 # Every form is plain text (measured for width); color is applied at assembly.
 _think_icon=$'\xf3\xb0\x9f\x83'  # U+F07C3 nf-md-dots_horizontal_circle (thinking)
 _fast_icon=$'\xf3\xb0\xa0\xa0'   # U+F0820 nf-md-lightning_bolt_circle (fast)
@@ -1230,6 +1231,8 @@ fi
 # circle: filled for built-ins, outline for custom styles (so a custom style
 # starting with e/l/c/p never looks like a built-in).
 STYLE_WORD_MAX=10
+_style_bubble_icon=$'\xef\x81\xb5'  # U+F075 nf-fa-comment (output style)
+style_full=""
 style_words=""
 style_icon=""
 if [[ -n "$output_style" && "$output_style" != "default" ]]; then
@@ -1245,6 +1248,7 @@ if [[ -n "$output_style" && "$output_style" != "default" ]]; then
     style_words="${style_words:0:$((STYLE_WORD_MAX - 1))}${ELLIPSIS}"
   fi
   style_icon=$(_alpha_circle_glyph "${_style_lower:0:1}" "$_style_outline")
+  style_full="${_style_bubble_icon} ${style_words}"
 fi
 
 # Chrome: folder or home icon(2) + bullet(3) + model_icon(2); a branch adds bullet(3) + branch_icon(2)
@@ -1265,12 +1269,13 @@ _seg_width() {
 }
 _seg_width modes_words_w "$modes_words" 1
 _seg_width modes_icons_w "$modes_icons" 1
+_seg_width style_full_w "$style_full"
 _seg_width style_words_w "$style_words"
 _seg_width style_icon_w "$style_icon"
 
 # Allocate: path/branch get priority, model (with its trailing segments) gets
 # the remainder. Start from the widest form; the ladder below condenses it.
-model_text_len=$(( ${#model_text} + modes_words_w + style_words_w ))
+model_text_len=$(( ${#model_text} + modes_words_w + style_full_w ))
 path_len=${#folder_name}
 # Visible width, not byte count: bullet/ELLIPSIS glyphs are multibyte but one
 # column, so ${#branch} would overcount and distort the budget.
@@ -1377,18 +1382,20 @@ fi
 # Condense the trailing segments in ladder order (see the modes/style block
 # above) until the model fits, then truncate the name as a last resort.
 modes_text="$modes_words"
-style_text="$style_words"
+style_text="$style_full"
 if (( model_text_len > model_budget )); then
   _name_len=${#model_text}
-  for _step in 1 2 3 4; do
+  for _step in 1 2 3 4 5; do
     case $_step in
-      1) style_text="$style_icon"
+      1) style_text="$style_words"
+         model_text_len=$(( _name_len + modes_words_w + style_words_w )) ;;
+      2) style_text="$style_icon"
          model_text_len=$(( _name_len + modes_words_w + style_icon_w )) ;;
-      2) modes_text="$modes_icons"
+      3) modes_text="$modes_icons"
          model_text_len=$(( _name_len + modes_icons_w + style_icon_w )) ;;
-      3) style_text=""
+      4) style_text=""
          model_text_len=$(( _name_len + modes_icons_w )) ;;
-      4) modes_text=""
+      5) modes_text=""
          model_text_len=$_name_len ;;
     esac
     (( model_text_len <= model_budget )) && break

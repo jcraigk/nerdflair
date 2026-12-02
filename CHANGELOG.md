@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- The output style segment gets a speech bubble icon, like the other segments. On a tight row the bubble drops first, then the style shortens to its circled initial
+
 ## 1.2.1 — 2026-11-30
 
 ### Changed
