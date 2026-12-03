@@ -1586,7 +1586,6 @@ fi
 
 # ── Build time + cost segments for row 3 ─────────────────────────
 time_segment=""
-cost_icon=$'\xef\x85\x95'       # U+F155 dollar
 
 TIME_COLOR="$MAUVE"
 api_fmt=""
@@ -1600,7 +1599,7 @@ formatted_cost=$(printf '%.2f' "${cost:-0}")
 formatted_cost="$(_fmt_num "${formatted_cost%.*}").${formatted_cost#*.}"
 cost_segment=""
 if [[ "$formatted_cost" != "0.00" ]]; then
-  cost_segment="${COST_COLOR}${cost_icon}${formatted_cost}${RESET}"
+  cost_segment="${COST_COLOR}\$${formatted_cost}${RESET}"
 fi
 
 # ── Row 3 (built here, printed last): left: mcp | right: time, cost

@@ -465,6 +465,8 @@ test_renderer_shows_cost() {
   local output
   output=$(_render "$state" "$(_make_input 42 12.50)" | _strip_ansi)
   assert_contains "cost in output" "$output" "12.50"
+  assert_contains "cost uses a plain dollar sign" "$output" '$12.50'
+  assert_not_contains "no Nerd Font dollar glyph" "$output" $'\xef\x85\x95'
   _teardown
 }
 
