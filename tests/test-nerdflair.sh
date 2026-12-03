@@ -313,7 +313,7 @@ test_renderer_model_state_words() {
 }
 
 # Row 1 separates folder, branch, model and style with spaces, not bullets,
-# in every layout; so does row 3's speed, time and cost.
+# in every layout; so does row 3's time and cost.
 test_renderer_row1_has_no_bullets() {
   _setup
   local mode row input
@@ -914,7 +914,7 @@ EOF
 # any mcpServers block of ~/.claude.json, so each source is read separately.
 test_renderer_mcp_servers_from_plugins_and_connectors() {
   _setup
-  local state='{"mode": "full", "width": "200", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "200", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped"}'
   local pd="$FAKE_HOME/.claude/plugins"
   # Installed plugin: server via plugin.json path reference; one enabled, one not
   mkdir -p "$pd/cache/m/on/1/.claude-plugin" "$pd/cache/m/off/1"
@@ -1067,7 +1067,7 @@ test_renderer_mcp_user_overrides() {
 # Calendar shortens to Cal. Names a user cased themselves are left alone.
 test_renderer_mcp_builtin_display_names() {
   _setup
-  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped"}'
   jq -n '{mcpServers:{github:{}, "laravel-boost":{}, gitLab:{}, zeta:{}},
     claudeAiMcpEverConnected:["claude.ai Google Calendar","claude.ai Gmail"]}' > "$FAKE_HOME/.claude.json"
   local pd="$FAKE_HOME/.claude/plugins"
@@ -1127,49 +1127,16 @@ _transcript_delta() {
     --args -- ${added[@]+"${added[@]/#/+}"} ${removed[@]+"${removed[@]/#/-}"} >> "$file"
 }
 
-# Claude Code writes an assistant reply to the transcript as one line per
-# content block, each repeating the message id and usage. Appends one line.
-_transcript_reply() {
-  jq -cn --arg id "$2" --argjson out "$3" \
-    '{type: "assistant", message: {id: $id, usage: {input_tokens: 2, output_tokens: $out}}}' >> "$1"
-}
-
-_speed_state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
-
-# context_window.total_output_tokens is only the last API call's output, so
-# the speedometer sums the session's output from the transcript instead,
-# counting each message once (its largest usage figure), over API time.
-test_renderer_speed_sums_transcript_output() {
+# The speedometer was removed: a session-wide average of output tokens over
+# API time barely moved and mostly reflected the mix of tool calls.
+test_renderer_has_no_speedometer() {
   _setup
   local t="$TMPDIR_ROOT/session.jsonl" input output
-  echo '{"type":"user","message":{"content":"\"output_tokens\": 99999"}}' > "$t"
-  _transcript_reply "$t" msg_a 10
-  _transcript_reply "$t" msg_a 6000
-  _transcript_reply "$t" msg_b 6000
-  input=$(jq --arg t "$t" '.transcript_path = $t | .context_window.total_output_tokens = 21' <<< "$(_make_input 42 5.00)")
-  output=$(_render "$_speed_state" "$input" | _strip_ansi)
-  assert_contains "speed from transcript total over API time" "$output" $'\xf3\xb0\x93\x85 100 '
-  _teardown
-}
-
-test_renderer_speed_follows_growing_transcript() {
-  _setup
-  local t="$TMPDIR_ROOT/session.jsonl" input output
-  _transcript_reply "$t" msg_a 1200
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  echo '{"type":"assistant","message":{"id":"msg_a","usage":{"output_tokens":6000}}}' > "$t"
   input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
-  _render "$_speed_state" "$input" > /dev/null
-  _transcript_reply "$t" msg_b 2400
-  output=$(_render "$_speed_state" "$input" | _strip_ansi)
-  assert_contains "speed updated after transcript grew" "$output" $'\xf3\xb0\x93\x85 30 '
-  _teardown
-}
-
-test_renderer_speed_hidden_without_transcript() {
-  _setup
-  local input output
-  input=$(jq '.context_window.total_output_tokens = 120000' <<< "$(_make_input 42 5.00)")
-  output=$(_render "$_speed_state" "$input" | _strip_ansi)
-  assert_not_contains "no speed without a transcript" "$output" $'\xf3\xb0\x93\x85'
+  output=$(_render "$state" "$input" | _strip_ansi)
+  assert_not_contains "no speedometer on row 3" "$output" $'\xf3\xb0\x93\x85'
   _teardown
 }
 
@@ -1210,8 +1177,8 @@ test_renderer_connector_with_only_auth_tools_needs_auth() {
 }
 
 # The compact MCP list (the default) puts every server in one list behind the
-# plug icon, live servers in source order, then needs-auth connectors dimmed
-# at the end.
+# plug icon, live servers alphabetized (ignoring case), then needs-auth
+# connectors dimmed at the end.
 test_renderer_mcp_compact_list() {
   _setup
   jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Gmail","claude.ai Google Calendar"], claudeInChromeDefaultEnabled:true}' \
@@ -1223,8 +1190,8 @@ test_renderer_mcp_compact_list() {
   input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
   state=$(jq -c 'del(.mcp_list)' <<< "$_connector_state")
   raw=$(_render "$state" "$input")
-  assert_contains "one list behind the plug icon" "$(_strip_ansi <<< "$raw")" "$mcp_icon zeta, Mail, Chrome, Cal"
-  assert_contains "needs-auth dimmed at the end" "$raw" $'Chrome, \033[38;2;118;103;107mCal'
+  assert_contains "one list behind the plug icon" "$(_strip_ansi <<< "$raw")" "$mcp_icon Chrome, Mail, zeta, Cal"
+  assert_contains "needs-auth dimmed at the end" "$raw" $'zeta, \033[38;2;118;103;107mCal'
   assert_not_contains "no per-source icons" "$(_strip_ansi <<< "$raw")" $'\xef\x92\xac'
   # A row too narrow for the list drops needs-auth first, then folds names
   # into a count.

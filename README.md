@@ -47,7 +47,7 @@ Restart Claude Code after install for the changes to take effect.
 - **Multi-repo folders and worktrees:** launched in a folder that wraps several repos, the branch segment shows each repo that is off `main` as `repo:branch` (collapsing to "N branches", or "N repos" when all are on `main`); linked worktrees get a tree icon
 - Model name, followed by reasoning effort, extended thinking and fast mode (`xhigh~think~fast`) and the output style behind a speech bubble icon (`Explain`), which condense to icons and then hide on narrow terminals
 - Active MCP servers in one list, with connectors waiting on authentication dimmed at the end, or grouped by source with a glyph each (local, plugin, claude.ai connector, built-in) via `mcp-list grouped`
-- Session cost, API duration, and token throughput
+- Session cost and API duration
 - Chime style label (shown for the random style before any cost is incurred)
 
 
@@ -107,7 +107,7 @@ Use the `/nerdflair` command to configure the statusline:
 | `/nerdflair layout [mode]` | Set or cycle layout (full, compact, minimal) |
 | `/nerdflair mcp-alias [name display]` | List MCP display overrides, or show a server under another name |
 | `/nerdflair mcp-hide <name>` | Leave an MCP server out of the list |
-| `/nerdflair mcp-list [compact\|grouped]` | Toggle or set the MCP list: compact (one list, the default) or grouped by source |
+| `/nerdflair mcp-list [compact\|grouped]` | Toggle or set the MCP list: compact (one alphabetized list, the default) or grouped by source |
 | `/nerdflair mcp-show <name>` | Remove an alias or hide for an MCP server |
 | `/nerdflair spinner-verbs [enable\|disable]` | Toggle custom spinner verbs on/off |
 | `/nerdflair terminal-bell` | Toggle terminal bell on/off (tab indicator) |
