@@ -1081,8 +1081,8 @@ test_renderer_mcp_builtin_display_names() {
   assert_contains "brand casing for plugin servers" "$output" "Slack"
   assert_contains "Calendar shortened" "$output" " Cal"
   assert_not_contains "Calendar long form gone" "$output" "Calendar"
-  assert_contains "Gmail shown as Mail" "$output" "Cal, Mail"
-  assert_not_contains "Gmail long form gone" "$output" "Gmail"
+  assert_contains "Gmail keeps its name" "$output" "Cal, Gmail"
+  assert_not_contains "Gmail not shortened" "$output" "Mail,"
   _teardown
 }
 
@@ -1156,7 +1156,7 @@ test_renderer_connectors_follow_transcript() {
   local input output
   input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
   output=$(_render "$_connector_state" "$input" | _strip_ansi)
-  assert_contains "live connectors shown" "$output" "Docs, Mail"
+  assert_contains "live connectors shown" "$output" "Docs, Gmail"
   assert_not_contains "never-live connector hidden" "$output" "Gusto"
   assert_not_contains "disconnected connector hidden" "$output" "Expedia"
   _teardown
@@ -1172,7 +1172,7 @@ test_renderer_connector_with_only_auth_tools_needs_auth() {
   local input raw
   input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
   raw=$(_render "$_connector_state" "$input")
-  assert_contains "needs-auth connector dimmed at the end of its group" "$raw" $'Mail, \033[38;2;118;103;107mCal'
+  assert_contains "needs-auth connector dimmed at the end of its group" "$raw" $'Gmail, \033[38;2;118;103;107mCal'
   _teardown
 }
 
@@ -1190,7 +1190,7 @@ test_renderer_mcp_compact_list() {
   input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
   state=$(jq -c 'del(.mcp_list)' <<< "$_connector_state")
   raw=$(_render "$state" "$input")
-  assert_contains "one list behind the plug icon" "$(_strip_ansi <<< "$raw")" "$mcp_icon Chrome, Mail, zeta, Cal"
+  assert_contains "one list behind the plug icon" "$(_strip_ansi <<< "$raw")" "$mcp_icon Chrome, Gmail, zeta, Cal"
   assert_contains "needs-auth dimmed at the end" "$raw" $'zeta, \033[38;2;118;103;107mCal'
   assert_not_contains "no per-source icons" "$(_strip_ansi <<< "$raw")" $'\xef\x92\xac'
   # A row too narrow for the list drops needs-auth first, then folds names
@@ -1228,7 +1228,7 @@ test_renderer_connectors_without_transcript_deltas() {
   local input output
   input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
   output=$(_render "$_connector_state" "$input" | _strip_ansi)
-  assert_contains "falls back to ever-connected" "$output" "Gusto DEMO, Mail"
+  assert_contains "falls back to ever-connected" "$output" "Gmail, Gusto DEMO"
   _teardown
 }
 
@@ -1249,10 +1249,10 @@ test_renderer_connectors_read_incrementally() {
   assert_not_contains "partial line not applied" "$output" "Expedia"
   printf 'edia__search_flights"],"removedNames":[]}}\n' >> "$t"
   output=$(_render "$_connector_state" "$input" | _strip_ansi)
-  assert_contains "completed line applied" "$output" "Expedia, Mail"
+  assert_contains "completed line applied" "$output" "Expedia, Gmail"
   _transcript_delta "$t" -mcp__claude_ai_Gmail__search_threads
   output=$(_render "$_connector_state" "$input" | _strip_ansi)
-  assert_not_contains "later removal applied" "$output" "Mail"
+  assert_not_contains "later removal applied" "$output" "Gmail"
   _teardown
 }
 

@@ -300,7 +300,7 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" spinner-verbs disable
 - **mcp-hide <name>**: leave a server out of the list (and its count)
 - **mcp-show <name>**: remove the alias or hide
 - `<name>` is the server's configured name or the name the statusline shows, in any case (e.g. `slack`, `Cal`, `Chrome`, `Gusto DEMO`). Quote names with spaces.
-- Well-known servers declared in lowercase show their brand spelling by default (`slack` as Slack, `github` as GitHub), Google Calendar shows as Cal and Gmail as Mail; an alias overrides that.
+- Well-known servers declared in lowercase show their brand spelling by default (`slack` as Slack, `github` as GitHub), Google Calendar shows as Cal; an alias overrides that.
 
 ```bash
 bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" mcp-list grouped

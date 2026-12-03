@@ -4,6 +4,7 @@
 
 ### Changed
 - The compact MCP list is alphabetized (ignoring case) instead of following the grouped list's source order, with servers waiting on re-authentication still dimmed at the end
+- Gmail shows as "Gmail" instead of "Mail". An `mcp-alias` or `mcp-hide` set on "Mail" needs to be set again on "Gmail"
 
 ### Removed
 - The tokens-per-second speedometer on row 3. It averaged the whole session's output over its API time, so it barely moved, and it mostly reflected how many tool calls a session made rather than how fast the model was generating

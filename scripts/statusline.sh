@@ -415,7 +415,6 @@ _mcp_builtin_display() {
     terraform)     _mcp_display="Terraform" ;;
     vercel)        _mcp_display="Vercel" ;;
     Calendar)      _mcp_display="Cal" ;;
-    Gmail)         _mcp_display="Mail" ;;  # like Cal, Drive, Docs: no vendor mark
     claude_security) _mcp_display="Security" ;;  # like Docs: no "Claude" prefix
     *)             _mcp_display="$1" ;;
   esac
