@@ -61,7 +61,7 @@ _sanitize() { printf '%s' "$1" | LC_ALL=C tr -d '\\\000-\037\177'; }
 # would collapse empty values in read.
 IFS=$'\x1f' read -r cwd project_dir raw_model worktree_branch cost total_api_ms \
   output_style effort_level thinking_enabled fast_mode session_id \
-  used_pct output_tokens ctx_size transcript model_id ctx_used_tokens < <(printf '%s' "$input" | jq -r '[
+  used_pct ctx_size transcript model_id ctx_used_tokens < <(printf '%s' "$input" | jq -r '[
     .workspace.current_dir // "",
     .workspace.project_dir // "",
     (if (.model | type) == "object" then (.model.display_name // .model.id // "") else (.model // "") end),
@@ -74,7 +74,6 @@ IFS=$'\x1f' read -r cwd project_dir raw_model worktree_branch cost total_api_ms 
     .fast_mode // "",
     .session_id // "",
     .context_window.used_percentage // "",
-    .context_window.total_output_tokens // "",
     .context_window.context_window_size // "",
     .transcript_path // "",
     (if (.model | type) == "object" then (.model.id // "") else "" end),
@@ -416,7 +415,6 @@ _mcp_builtin_display() {
     terraform)     _mcp_display="Terraform" ;;
     vercel)        _mcp_display="Vercel" ;;
     Calendar)      _mcp_display="Cal" ;;
-    Gmail)         _mcp_display="Mail" ;;  # like Cal, Drive, Docs: no vendor mark
     claude_security) _mcp_display="Security" ;;  # like Docs: no "Claude" prefix
     *)             _mcp_display="$1" ;;
   esac
@@ -940,23 +938,30 @@ _mcp_group_size=()
 _mcp_group_live=()
 _mcp_group_show=()
 _mcp_drop_auth=false
-# Compact list: one group behind the plug icon, live servers in source order
-# and needs-auth connectors after them, so the shrinking below still drops
-# those first.
+# Compact list: one group behind the plug icon, live servers alphabetized
+# (ignoring case) and needs-auth connectors after them, also alphabetized,
+# so the shrinking below still drops those first.
 if [[ "$_SL_MCP_LIST" == "compact" ]] && (( mcp_enabled > 0 )); then
-  _ml_names=() _ml_sources=() _ml_auth_names=()
+  _ml_live=() _ml_auth=() _ml_names=() _ml_sources=()
   for (( _k = 0; _k < mcp_enabled; _k++ )); do
     if [[ "${mcp_sources_sorted[$_k]}" == "$MCP_SRC_NEEDS_AUTH" ]]; then
-      _ml_auth_names+=("${mcp_names_sorted[$_k]}")
+      _ml_auth+=("${mcp_names_sorted[$_k]}")
     else
-      _ml_names+=("${mcp_names_sorted[$_k]}")
-      _ml_sources+=("$MCP_SRC_ALL")
+      _ml_live+=("${mcp_names_sorted[$_k]}")
     fi
   done
-  for _n in ${_ml_auth_names[@]+"${_ml_auth_names[@]}"}; do
-    _ml_names+=("$_n")
-    _ml_sources+=("$MCP_SRC_NEEDS_AUTH")
-  done
+  if (( ${#_ml_live[@]} > 0 )); then
+    while IFS= read -r _n; do
+      _ml_names+=("$_n")
+      _ml_sources+=("$MCP_SRC_ALL")
+    done < <(printf '%s\n' "${_ml_live[@]}" | LC_ALL=C sort -f)
+  fi
+  if (( ${#_ml_auth[@]} > 0 )); then
+    while IFS= read -r _n; do
+      _ml_names+=("$_n")
+      _ml_sources+=("$MCP_SRC_NEEDS_AUTH")
+    done < <(printf '%s\n' "${_ml_auth[@]}" | LC_ALL=C sort -f)
+  fi
   mcp_names_sorted=("${_ml_names[@]}")
   mcp_sources_sorted=("${_ml_sources[@]}")
 fi
@@ -1581,7 +1586,6 @@ fi
 
 # ── Build time + cost segments for row 3 ─────────────────────────
 time_segment=""
-cost_icon=$'\xef\x85\x95'       # U+F155 dollar
 
 TIME_COLOR="$MAUVE"
 api_fmt=""
@@ -1590,58 +1594,15 @@ if [[ -n "$total_api_ms" && "$total_api_ms" -gt 999 ]] 2>/dev/null; then
   time_segment="${TIME_COLOR}${api_fmt}${RESET}"
 fi
 
-# Token speed: the session's output tokens over its API seconds.
-# context_window.total_output_tokens is only the last API call's output, so
-# the session total is summed from the transcript. A reply is written as one
-# line per content block, each repeating the message id and usage, so each
-# message counts once, at its largest output figure. The sum is cached per
-# session with the transcript size it was read at; any growth rereads the
-# file (a grep, then jq over the usage lines only).
-output_tokens=0
-if [[ -n "$transcript" && -f "$transcript" ]]; then
-  _sp_size=$(wc -c < "$transcript" 2>/dev/null | tr -d ' ')
-  _sp_file=""
-  _sp_cached_size="" _sp_cached_total=""
-  if [[ -n "$session_id" ]]; then
-    _sp_file="$NF_CACHE_DIR/speed-${session_id}"
-    if [[ -f "$_sp_file" ]]; then
-      { IFS= read -r _sp_cached_size; IFS= read -r _sp_cached_total; } < "$_sp_file"
-    fi
-  fi
-  if [[ "$_sp_cached_size" == "$_sp_size" && "$_sp_cached_total" =~ ^[0-9]+$ ]]; then
-    output_tokens=$_sp_cached_total
-  else
-    output_tokens=$(grep -F '"output_tokens"' "$transcript" 2>/dev/null | jq -Rnr '
-      [inputs | fromjson? | select(.type == "assistant" and .message.id != null)
-        | {id: .message.id, out: (.message.usage.output_tokens // 0)}]
-      | group_by(.id) | map(map(.out) | max) | add // 0')
-    [[ "$output_tokens" =~ ^[0-9]+$ ]] || output_tokens=0
-    if [[ -n "$_sp_file" && "$_sp_size" =~ ^[0-9]+$ ]]; then
-      mkdir -p "$NF_CACHE_DIR" 2>/dev/null
-      printf '%s\n%s\n' "$_sp_size" "$output_tokens" > "$_sp_file" 2>/dev/null
-    fi
-  fi
-fi
-speed_segment=""
-if [[ -n "$total_api_ms" ]] && (( output_tokens > 0 && total_api_ms > 0 )); then
-  _tok_per_sec=$(( output_tokens * 1000 / total_api_ms ))
-  if (( _tok_per_sec >= 1000 )); then
-    _speed_fmt="$(( _tok_per_sec / 1000 )).$(( _tok_per_sec % 1000 / 100 ))k"
-  else
-    _speed_fmt="$_tok_per_sec"
-  fi
-  speed_segment="${MAUVE}󰓅 ${_speed_fmt}${RESET}"
-fi
-
 COST_COLOR="${COST_GREEN}"
 formatted_cost=$(printf '%.2f' "${cost:-0}")
 formatted_cost="$(_fmt_num "${formatted_cost%.*}").${formatted_cost#*.}"
 cost_segment=""
 if [[ "$formatted_cost" != "0.00" ]]; then
-  cost_segment="${COST_COLOR}${cost_icon}${formatted_cost}${RESET}"
+  cost_segment="${COST_COLOR}\$${formatted_cost}${RESET}"
 fi
 
-# ── Row 3 (built here, printed last): left: mcp | right: speed, time, cost
+# ── Row 3 (built here, printed last): left: mcp | right: time, cost
 # Build right side first so we can measure it for MCP name fit check
 row3_right="\033[0m"
 
@@ -1687,9 +1648,6 @@ if [[ -n "$cost_segment" ]]; then
   if [[ -n "$_chime_segment" ]]; then
     row3_right+="${_chime_segment}${SEG_SEP}"
   fi
-  if [[ -n "$speed_segment" ]]; then
-    row3_right+="${speed_segment}${SEG_SEP}"
-  fi
   if [[ -n "$time_segment" ]]; then
     row3_right+="${time_segment}${SEG_SEP}"
   fi
@@ -1732,15 +1690,13 @@ fi
 row3_left="\033[0m"
 if [[ -n "$_mcp_to_use" ]]; then
   row3_left+="${_mcp_to_use}"
-elif [[ -n "$time_segment" || -n "$cost_segment" || -n "$_chime_segment" || -n "$speed_segment" ]]; then
-  # No MCP servers — show cost/time/speed/chime on the left instead of right
+elif [[ -n "$time_segment" || -n "$cost_segment" || -n "$_chime_segment" ]]; then
+  # No MCP servers — show cost/time/chime on the left instead of right
   if [[ -n "$cost_segment" ]]; then
     row3_left+="$cost_segment"
     [[ -n "$time_segment" ]] && row3_left+="${SEG_SEP}${time_segment}"
-    [[ -n "$speed_segment" ]] && row3_left+="${SEG_SEP}${speed_segment}"
   elif [[ -n "$time_segment" ]]; then
     row3_left+="$time_segment"
-    [[ -n "$speed_segment" ]] && row3_left+="${SEG_SEP}${speed_segment}"
   fi
   [[ -n "$_chime_segment" ]] && { [[ "$row3_left" != "\033[0m" ]] && row3_left+="${SEG_SEP}"; row3_left+="$_chime_segment"; }
   # Clear right side to avoid duplication

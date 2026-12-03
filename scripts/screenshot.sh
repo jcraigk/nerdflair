@@ -37,7 +37,6 @@ SESSION_ID="screenshot-session-fixed-id-0001"
 COST_USD="12.83"
 API_DURATION_MS="1560000"  # 26 minutes
 CONTEXT_USED_PCT="33"  # of 1M: 330K, most of the 400K auto-compact window
-OUTPUT_TOKENS="165000"  # session output, read from the transcript: sets the tokens/s readout
 CTX_WINDOW_SIZE="1000000"
 # Edit stats: 3 dirty files, +153 / -14 lines
 DIRTY_FILE_COUNT=3
@@ -100,11 +99,6 @@ printf '{"version":2,"plugins":{"slack@official":[{"installPath":"%s"}]}}\n' "$_
   > "$FAKE_HOME/.claude/plugins/installed_plugins.json"
 echo '{"enabledPlugins":{"slack@official":true}}' > "$FAKE_HOME/.claude/settings.json"
 
-
-# Session transcript: the speedometer sums its replies' output tokens.
-TRANSCRIPT="$TMPDIR_ROOT/session.jsonl"
-jq -cn --argjson out "$OUTPUT_TOKENS" \
-  '{type: "assistant", message: {id: "msg_screenshot", usage: {output_tokens: $out}}}' > "$TRANSCRIPT"
 
 # ── Helper: write state file and render ──────────────────────────
 render_variation() {
@@ -169,11 +163,9 @@ STATEEOF
     "name": "$OUTPUT_STYLE"
   },
   "session_id": "$SESSION_ID",
-  "transcript_path": "$TRANSCRIPT",
   "context_window": {
     "used_percentage": $json_pct,
     "total_input_tokens": $json_tokens,
-    "total_output_tokens": $OUTPUT_TOKENS,
     "context_window_size": $CTX_WINDOW_SIZE
   }
 }
