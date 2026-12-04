@@ -9,6 +9,7 @@
 #   chime_style:   style folder name from audio/ (or "random")
 #   chime_events:  comma-separated list of enabled events for chimes
 #   chime_volume:  0.0–1.0 (0 = muted, no audio plays)
+#   chime_long_turn: seconds a turn must run before Stop chimes or rings (0 = every turn)
 
 set -euo pipefail
 
@@ -48,6 +49,7 @@ chime_sound="$NF_CUR_CHIME_SOUND"
 chime_style="$NF_CUR_CHIME_STYLE"
 chime_events="$NF_CUR_CHIME_EVENTS"
 chime_volume="$NF_CUR_CHIME_VOLUME"
+chime_long_turn=$((10#$NF_CUR_CHIME_LONG_TURN))  # digits only, checked by _nf_read_state
 
 # Hard-coded events that trigger the terminal bell (BEL character)
 TERMINAL_BELL_EVENTS="Notification,PermissionRequest,Stop"
@@ -155,6 +157,24 @@ if [[ -n "$_session_file" ]]; then
   fi
 fi
 
+# ── Long-turn gate ──
+# UserPromptSubmit stamps the turn's start in the session file, so Stop can stay
+# quiet (no chime, no bell) for turns shorter than chime_long_turn seconds.
+# A turn with no recorded start chimes as before.
+_short_turn=false
+if [[ -n "$_session_file" ]]; then
+  if [[ "$EVENT" == "UserPromptSubmit" ]]; then
+    _now=$(date +%s)
+    _nf_jq_write "$_session_file" --argjson t "$_now" '. + {turn_start: $t}' "$_session_file" 2>/dev/null \
+      || jq -n --argjson t "$_now" '{turn_start: $t}' > "$_session_file"
+  elif [[ "$EVENT" == "Stop" && "$chime_long_turn" -gt 0 && -f "$_session_file" ]]; then
+    _turn_start=$(jq -r '.turn_start // empty' "$_session_file" 2>/dev/null || true)
+    if [[ "$_turn_start" =~ ^[0-9]+$ ]] && (( $(date +%s) - _turn_start < chime_long_turn )); then
+      _short_turn=true
+    fi
+  fi
+fi
+
 # Clean up per-session file on SessionEnd
 if [[ "$EVENT" == "SessionEnd" && -n "$_session_file" && -f "$_session_file" ]]; then
   rm -f "$_session_file"
@@ -164,6 +184,8 @@ fi
 if [[ "$EVENT" == "SessionStart" ]]; then
   find "$NF_SESSION_DIR" -type f -mtime +7 -delete 2>/dev/null || true
 fi
+
+[[ "$_short_turn" == "true" ]] && exit 0
 
 # Exit early if terminal bell is off and chime volume is 0
 _chime_muted=$(awk -v v="$chime_volume" 'BEGIN {print (v+0 <= 0) ? 1 : 0}')

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- `/nerdflair chime-long-turn <seconds>` keeps the Stop chime and terminal bell quiet for turns shorter than that, so only turns long enough to walk away from announce themselves. Off by default, so every turn still chimes (#12)
+
 ## 1.5.0 — 2026-12-03
 
 ### Changed

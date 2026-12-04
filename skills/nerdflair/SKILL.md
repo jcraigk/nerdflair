@@ -33,6 +33,7 @@ Current settings:
 
 Commands:
   /nerdflair chime-events       Show/toggle which events play chimes
+  /nerdflair chime-long-turn [seconds|off]  Chime on Stop only after long turns (off = every turn)
   /nerdflair chime-session [style] Set chime for this session only (plays preview)
   /nerdflair chime-style [style]   Set or cycle global chime style (random, BalladPiano, ...)
   /nerdflair chime-volume [0-100]  Set chime volume (0 = muted)
@@ -206,6 +207,11 @@ Set chime volume (0 = muted, 100 = full):
 bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" chime-volume 50
 ```
 
+Chime and ring on Stop only after turns of 60 seconds or more (`off` = every turn):
+```bash
+bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" chime-long-turn 60
+```
+
 Cycle color palette (vibrant -> muted -> mono):
 ```bash
 bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" color-palette
@@ -266,6 +272,11 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" info
 - **chime-events**: user-configurable list of events that play audio chimes (default: Notification, PermissionRequest, PreCompact, SessionEnd, SessionStart, Stop)
   - Available events: Notification, PermissionRequest, PreCompact, SessionEnd, SessionStart, Stop, UserPromptSubmit
   - Toggle individual events with `chime-events <EventName>`
+- **chime-long-turn**: seconds a turn must run before Stop plays its chime and rings the terminal bell (default: off, every turn)
+  - Quick back-and-forth stays quiet; a turn you walked away from still chimes when it finishes
+  - Uses the style's normal Stop sound, so there is nothing new to pick
+  - Timed from the prompt submit; a turn whose start wasn't recorded chimes as before
+  - Takes 0-86400 seconds, or `off`
 - `chime_sound` (state.json only, default `Glass`): macOS system sound played when the active style has no file for an event
 
 ### Spinner Verbs
