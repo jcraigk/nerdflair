@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- A heads-up chime when context reaches 80% of the way to auto-compact, using the session's PreCompact sound. It plays once, and again only after compaction brings usage back down. Change the point with `/nerdflair chime-context <1-100>` or turn it off with `chime-context off` (#13)
+
 ### Changed
 - The Stop chime and terminal bell stay quiet for turns under 30 seconds, so only turns long enough to walk away from announce themselves. Change the threshold with `/nerdflair chime-long-turn <seconds>`, or run `chime-long-turn off` to chime after every turn as before (#12)
 

@@ -176,8 +176,8 @@ if [[ -n "$_session_file" ]]; then
 fi
 
 # Clean up per-session file on SessionEnd
-if [[ "$EVENT" == "SessionEnd" && -n "$_session_file" && -f "$_session_file" ]]; then
-  rm -f "$_session_file"
+if [[ "$EVENT" == "SessionEnd" && -n "$_session_file" ]]; then
+  rm -f "$_session_file" "$_session_file.context-alert"
 fi
 
 # On SessionStart, prune stale session files older than 7 days

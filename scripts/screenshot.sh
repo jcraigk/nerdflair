@@ -125,7 +125,7 @@ render_variation() {
 
   # Write state file into the sandboxed HOME
   cat > "$FAKE_HOME/.claude/nerdflair/state.json" << STATEEOF
-{"mode": "$mode", "width": "auto", "terminal_bell": "on", "chime_volume": "0.6", "chime_style": "random", "chime_events": "Stop", "color": "$color", "last_session": "$SESSION_ID"}
+{"mode": "$mode", "width": "auto", "terminal_bell": "on", "chime_volume": "0.6", "chime_style": "random", "chime_events": "Stop", "chime_context": "0", "color": "$color", "last_session": "$SESSION_ID"}
 STATEEOF
 
   # Write session file as JSON (chime style)

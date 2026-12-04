@@ -32,6 +32,7 @@ Current settings:
   mcp-list: compact
 
 Commands:
+  /nerdflair chime-context [1-100|off]  Chime once when context nears auto-compact (default 80)
   /nerdflair chime-events       Show/toggle which events play chimes
   /nerdflair chime-long-turn [seconds|off]  Chime on Stop only after long turns (default 30; off = every turn)
   /nerdflair chime-session [style] Set chime for this session only (plays preview)
@@ -212,6 +213,11 @@ Chime and ring on Stop only after turns of 60 seconds or more (`off` = every tur
 bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" chime-long-turn 60
 ```
 
+Chime once when context is 90% of the way to auto-compact (`off` = never):
+```bash
+bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" chime-context 90
+```
+
 Cycle color palette (vibrant -> muted -> mono):
 ```bash
 bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" color-palette
@@ -277,6 +283,10 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" info
   - Uses the style's normal Stop sound, so there is nothing new to pick
   - Timed from the prompt submit; a turn whose start wasn't recorded chimes as before
   - Takes 0-86400 seconds, or `off`
+- **chime-context**: percent of the way to auto-compact at which the session's PreCompact chime plays once as a heads-up (default: 80; `off` or 0 = never)
+  - Measured like the minimal layout's pill: against the compaction marker, or the whole window when auto-compact is off
+  - Plays once per crossing; compaction drops usage back under it and re-arms it
+  - Silent when chime-volume is 0
 - `chime_sound` (state.json only, default `Glass`): macOS system sound played when the active style has no file for an event
 
 ### Spinner Verbs

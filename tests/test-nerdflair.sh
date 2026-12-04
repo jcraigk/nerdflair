@@ -26,12 +26,23 @@ LAUNCHER="$PLUGIN_ROOT/scripts/launcher.sh"
 CONFIGURATOR="$PLUGIN_ROOT/scripts/nerdflair.sh"
 BELL="$PLUGIN_ROOT/hooks/bell.sh"
 
+# Real afplay/paplay must never run: renders and bell calls in these tests can
+# reach a chime. The stubs log their arguments to $NF_TEST_PLAY_LOG when a test
+# sets it (see _capture_plays).
+_AUDIO_STUBS=$(mktemp -d)
+for _player in afplay paplay; do
+  printf '#!/bin/sh\n[ -n "$NF_TEST_PLAY_LOG" ] && echo "$@" >> "$NF_TEST_PLAY_LOG"\nexit 0\n' > "$_AUDIO_STUBS/$_player"
+  chmod +x "$_AUDIO_STUBS/$_player"
+done
+export PATH="$_AUDIO_STUBS:$PATH"
+
 # ── Test harness ────────────────────────────────────────────────
 _pass=0
 _fail=0
 _errors=()
 
 _setup() {
+  unset NF_TEST_PLAY_LOG
   TMPDIR_ROOT=$(mktemp -d)
   FAKE_HOME="$TMPDIR_ROOT/home"
   mkdir -p "$FAKE_HOME/.claude/nerdflair"
@@ -1911,14 +1922,12 @@ EOF
 }
 
 # ── Long-turn chime ──────────────────────────────────────────────
-# A fake afplay on PATH logs each sound bell.sh plays. Playback runs in the
+# The afplay stub logs each sound played to PLAY_LOG. Playback runs in the
 # background, so _wait_for_plays polls until the log holds the expected count.
-_stub_afplay() {
-  mkdir -p "$TMPDIR_ROOT/bin"
+_capture_plays() {
   PLAY_LOG="$TMPDIR_ROOT/plays.log"
   : > "$PLAY_LOG"
-  printf '#!/bin/sh\necho "$@" >> "%s"\n' "$PLAY_LOG" > "$TMPDIR_ROOT/bin/afplay"
-  chmod +x "$TMPDIR_ROOT/bin/afplay"
+  export NF_TEST_PLAY_LOG="$PLAY_LOG"
 }
 
 _wait_for_plays() {
@@ -1933,7 +1942,7 @@ _wait_for_plays() {
 
 _bell() {
   local event="$1" session="$2"
-  printf '{"session_id":"%s"}' "$session" | PATH="$TMPDIR_ROOT/bin:$PATH" HOME="$FAKE_HOME" bash "$BELL" "$event" >/dev/null 2>&1 || true
+  printf '{"session_id":"%s"}' "$session" | HOME="$FAKE_HOME" bash "$BELL" "$event" >/dev/null 2>&1 || true
 }
 
 _long_turn_state() {
@@ -1988,7 +1997,7 @@ test_bell_keeps_chime_style_when_recording_turn_start() {
 
 test_bell_skips_stop_chime_for_short_turn() {
   _setup
-  _stub_afplay
+  _capture_plays
   _long_turn_state 30
   _turn_started_ago short 5
   _bell Stop short
@@ -2001,7 +2010,7 @@ test_bell_skips_stop_chime_for_short_turn() {
 
 test_bell_skips_short_turn_by_default() {
   _setup
-  _stub_afplay
+  _capture_plays
   cat > "$FAKE_HOME/.claude/nerdflair/state.json" <<'EOF'
 {"mode": "full", "width": "auto", "terminal_bell": "off", "chime_volume": "0.5", "chime_style": "BalladPiano", "chime_events": "Stop", "color": "vibrant"}
 EOF
@@ -2015,7 +2024,7 @@ EOF
 
 test_bell_plays_stop_chime_for_long_turn() {
   _setup
-  _stub_afplay
+  _capture_plays
   _long_turn_state 30
   _turn_started_ago lt4 45
   _bell Stop lt4
@@ -2026,7 +2035,7 @@ test_bell_plays_stop_chime_for_long_turn() {
 
 test_bell_plays_stop_chime_every_turn_when_threshold_is_zero() {
   _setup
-  _stub_afplay
+  _capture_plays
   _long_turn_state 0
   _turn_started_ago lt5 1
   _bell Stop lt5
@@ -2036,7 +2045,7 @@ test_bell_plays_stop_chime_every_turn_when_threshold_is_zero() {
 
 test_bell_plays_stop_chime_when_turn_start_unknown() {
   _setup
-  _stub_afplay
+  _capture_plays
   _long_turn_state 30
   mkdir -p "$FAKE_HOME/.claude/nerdflair/sessions"
   echo '{"chime":"BalladPiano"}' > "$FAKE_HOME/.claude/nerdflair/sessions/lt6"
@@ -2068,6 +2077,113 @@ test_config_chime_long_turn() {
   _teardown
 }
 
+# ── Context alert ────────────────────────────────────────────────
+# A 200k window compacts at 83% (167k), so a threshold of 80 means 80% of the
+# way there: about 67% of the window. Pass "" as the threshold to leave the
+# field out of state.
+_context_state() {
+  local threshold="$1" volume="${2:-0.5}" field=""
+  [[ -n "$threshold" ]] && field="\"chime_context\": \"$threshold\", "
+  echo "{\"mode\": \"full\", \"width\": \"120\", \"terminal_bell\": \"off\", \"chime_volume\": \"$volume\", \"chime_style\": \"BalladPiano\", \"chime_events\": \"\", ${field}\"color\": \"vibrant\"}"
+}
+
+_render_at() {
+  _render "$1" "$(_make_input "$2")" >/dev/null 2>&1 || true
+}
+
+test_statusline_context_alert_chimes_once_per_crossing() {
+  _setup
+  _capture_plays
+  local state; state=$(_context_state 80)
+  _render_at "$state" 90
+  _render_at "$state" 92
+  # Compaction drops usage back under the threshold, which re-arms the alert.
+  _render_at "$state" 10
+  _render_at "$state" 90
+  assert_equals "one chime per crossing" "$(_wait_for_plays 2)" "2"
+  assert_contains "plays the style's PreCompact chime" "$(head -1 "$PLAY_LOG")" "BalladPiano-PreCompact.mp3"
+  _teardown
+}
+
+test_statusline_context_alert_measures_toward_compaction_by_default() {
+  _setup
+  _capture_plays
+  local state; state=$(_context_state "")
+  # 60% of the window is 72% of the way to compaction: quiet. 70% is 84%: chime.
+  _render_at "$state" 60
+  _render_at "$state" 70
+  assert_equals "chimes at 80% of the way to compaction" "$(_wait_for_plays 1)" "1"
+  _teardown
+}
+
+test_statusline_context_alert_uses_window_without_compaction() {
+  _setup
+  _capture_plays
+  local state; state=$(_context_state 80)
+  DISABLE_AUTO_COMPACT=1 _render_at "$state" 75
+  DISABLE_AUTO_COMPACT=1 _render_at "$state" 85
+  assert_equals "measures the window when nothing compacts" "$(_wait_for_plays 1)" "1"
+  _teardown
+}
+
+test_statusline_context_alert_off_and_muted_stay_quiet() {
+  _setup
+  _capture_plays
+  _render_at "$(_context_state 0)" 95
+  _render_at "$(_context_state 80 0)" 95
+  # Neither claimed the alert, so it still fires once turned on and unmuted.
+  _render_at "$(_context_state 80)" 95
+  assert_equals "only the enabled, unmuted render chimed" "$(_wait_for_plays 1)" "1"
+  _teardown
+}
+
+test_statusline_context_alert_uses_session_style() {
+  _setup
+  _capture_plays
+  mkdir -p "$FAKE_HOME/.claude/nerdflair/sessions"
+  echo '{"chime":"Vibraphone"}' > "$FAKE_HOME/.claude/nerdflair/sessions/test-session-001"
+  _render_at "$(_context_state 80)" 90
+  _wait_for_plays 1 >/dev/null
+  assert_contains "plays the session's style" "$(cat "$PLAY_LOG")" "Vibraphone-PreCompact.mp3"
+  _teardown
+}
+
+test_bell_session_end_removes_context_alert_marker() {
+  _setup
+  cat > "$FAKE_HOME/.claude/nerdflair/state.json" <<'EOF'
+{"mode": "full", "width": "auto", "terminal_bell": "off", "chime_volume": "0", "chime_style": "BalladPiano", "chime_events": "", "color": "vibrant"}
+EOF
+  mkdir -p "$FAKE_HOME/.claude/nerdflair/sessions"
+  echo '{"chime":"BalladPiano"}' > "$FAKE_HOME/.claude/nerdflair/sessions/ca1"
+  : > "$FAKE_HOME/.claude/nerdflair/sessions/ca1.context-alert"
+  _bell SessionEnd ca1
+  local left="no"
+  [[ -e "$FAKE_HOME/.claude/nerdflair/sessions/ca1.context-alert" ]] && left="yes"
+  assert_equals "marker removed at session end" "$left" "no"
+  _teardown
+}
+
+test_config_chime_context() {
+  _setup
+  _configure layout full >/dev/null 2>&1
+  assert_equals "80 by default" "$(_state_field chime_context)" "80"
+  _configure chime-context 90 >/dev/null 2>&1
+  assert_equals "set as a percentage" "$(_state_field chime_context)" "90"
+  _configure layout compact >/dev/null 2>&1
+  assert_equals "kept through other settings" "$(_state_field chime_context)" "90"
+  assert_contains "info shows it" "$(_configure info 2>&1 | _strip_ansi)" "chime-context: 90%"
+  _configure chime-context off >/dev/null 2>&1
+  assert_equals "off clears it" "$(_state_field chime_context)" "0"
+  assert_contains "info shows off" "$(_configure info 2>&1 | _strip_ansi)" "chime-context: off"
+  local rc=0
+  _configure chime-context 101 >/dev/null 2>&1 || rc=$?
+  assert_exit_code "over 100 exits nonzero" "1" "$rc"
+  rc=0
+  _configure chime-context >/dev/null 2>&1 || rc=$?
+  assert_exit_code "missing value exits nonzero" "1" "$rc"
+  _teardown
+}
+
 # ════════════════════════════════════════════════════════════════
 # RUN ALL TESTS
 # ════════════════════════════════════════════════════════════════
@@ -2081,7 +2197,7 @@ done < <(declare -F | awk '{print $3}' | grep '^test_' | sort)
 # Collect results in temp files so the summary survives a test that exits.
 _results_dir=$(mktemp -d)
 # Also remove the fixture dir of a test that crashed before its own _teardown.
-trap 'rm -rf "$_results_dir" "${TMPDIR_ROOT:-}"' EXIT
+trap 'rm -rf "$_results_dir" "${TMPDIR_ROOT:-}" "$_AUDIO_STUBS"' EXIT
 
 echo "Running ${#_tests[@]} tests..."
 echo ""
