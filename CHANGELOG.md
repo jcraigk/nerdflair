@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.8.0 — 2026-12-04
+
 ### Added
 - The line that closes each turn adds the turn's cost, tokens in and out, and output tokens per second: `Worked for 1m 4s til 11:46pm · $0.38 · 85k in · 4.2k out · 61 tok/s`. Tokens in counts everything sent to the model over the turn's requests, cached context included. Speed is measured over the turn's API time, not the time spent running tools, and is left out for replies under 100 tokens, where the wait for the first token swamps it. The cost is Claude Code's estimate and is left out under a cent (#8, #9)
 - nerdflair's first function hooks (`hooks/register.tsx`). Claude Code builds that don't load plugin hooks modules keep the default footer
