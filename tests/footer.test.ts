@@ -2,6 +2,7 @@ import type { On } from 'claude-code'
 import { expect, mock, test, type Engine } from 'claude-code/testing'
 
 import { LONG, MEDIUM, SHORT } from '../hooks/footer-phrases'
+import { formatDuration, phraseFor } from '../hooks/footer-format'
 
 const FOOTER = { plugin: 'nerdflair', surface: 'terminal', component: 'TurnDuration' } as const
 
@@ -92,8 +93,11 @@ test("the footer shows the turn's cost, tokens and speed", async ($, on) => {
   answerSteps(on, clock)
   await playTurn($, on, { turnId: 't1', durationMs: 65_000, outputTokens: 4_200, before: 1.1, after: 1.48 }, cost, clock)
   const ui = await $.ui.mount({ ...FOOTER, requestId: 'm4', props: { word: 'Baked', durationMs: 65_000 } })
-  // 4,200 tokens over 3s of API time
-  expect(await ui.find({ type: 'Text', text: ' · $0.38 · 4.2k tokens · 1400 tok/s' })).toBeDefined()
+  // Drawn whole, so the figures follow the text instead of the row's far end.
+  // 4,200 tokens over 3s of API time.
+  const line = await ui.find({ type: 'Text', text: /^✻ / })
+  expect(line?.text).toMatch(/ · \$0\.38 · 4\.2k tokens · 1400 tok\/s$/)
+  expect(line?.text.startsWith(`✻ ${phraseFor('m4', 65_000)} for 1m 5s · done `)).toBe(true)
   await ui.unmount()
 })
 
@@ -109,7 +113,8 @@ test('a free turn leaves the cost out', async ($, on) => {
   answerSteps(on, clock)
   await playTurn($, on, { turnId: 't2', durationMs: 8_000, outputTokens: 900, before: 2, after: 2 }, cost, clock)
   const ui = await $.ui.mount({ ...FOOTER, requestId: 'm6', props: { word: 'Baked', durationMs: 8_000 } })
-  expect(await ui.find({ type: 'Text', text: ' · 900 tokens · 300 tok/s' })).toBeDefined()
+  const line = await ui.find({ type: 'Text', text: /^✻ / })
+  expect(line?.text).toMatch(/ for 8s · done [^·]+ · 900 tokens · 300 tok\/s$/)
   await ui.unmount()
 })
 
@@ -119,4 +124,8 @@ test('a waiting footer is left alone', async ($, on) => {
     await $.ui.mount({ ...FOOTER, requestId: 'm7', props: { word: 'Baked', durationMs: 4_000, waitingFor: { agents: [], workflows: 1 } } as never })
   ).unmount()
   expect(words).toEqual(['Baked'])
+})
+
+test('durations read as Claude Code writes them', () => {
+  expect([9_400, 65_000, 3_725_000].map(formatDuration)).toEqual(['9s', '1m 5s', '1h 2m 5s'])
 })
