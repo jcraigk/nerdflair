@@ -1,5 +1,4 @@
 .DS_Store
 .claude/settings.local.json
-.claude/worktrees/
-.claude-plugin/types/
 out.txt
+.claude/worktrees/
