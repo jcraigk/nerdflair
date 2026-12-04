@@ -2,3 +2,6 @@
 .claude/settings.local.json
 out.txt
 .claude/worktrees/
+# Written by Claude Code when it loads the hooks module, for editors
+.claude-plugin/types/
+/tsconfig.json

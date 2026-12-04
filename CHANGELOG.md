@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+- The turn footer (`Baked for 3s`) uses nerdflair phrases that fit the turn's length: quick ones under 30 seconds, mid-length ones up to 5 minutes, and marathon ones beyond, like `Read the terms and conditions for 12m 3s` (#8)
+- The turn footer adds the turn's cost, output tokens and tokens per second (`· $0.38 · 4.2k tokens · 61 tok/s`). Speed is measured over the turn's API time, not the time spent running tools. The cost is Claude Code's estimate and is left out under a cent (#8, #9)
+- nerdflair's first function hooks (`hooks/register.tsx`). Claude Code builds that don't load plugin hooks modules keep the default footer
+
 ## 1.7.0 — 2026-12-03
 
 ### Added

@@ -4,11 +4,14 @@
 
 The statusline runs under macOS `/bin/bash` 3.2, so avoid associative arrays and other bash 4+ features.
 
-Run the test suite before every commit:
+Run both test suites before every commit:
 
 ```
 bash tests/test-nerdflair.sh
+claude plugin test .
 ```
+
+The first covers the bash scripts. The second runs the function hooks in `hooks/register.tsx` against Claude Code's test kit (`tests/*.test.ts`); `claude plugin validate .` also type-checks them.
 
 Add user-facing changes to `CHANGELOG.md` under `## Unreleased`.
 
