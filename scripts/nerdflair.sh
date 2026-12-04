@@ -545,7 +545,9 @@ if [[ "$show_info" == "true" ]]; then
     _evt_count=$(echo "$current_chime_events" | tr ',' '\n' | grep -c . || true)
     printf ' %b(%s events)%b' "$NF_DIM" "$_evt_count" "$NF_RST"
   fi
-  if [[ "$NF_CUR_CHIME_LONG_TURN" != "0" ]]; then
+  if [[ "$NF_CUR_CHIME_LONG_TURN" == "0" ]]; then
+    printf ' %bchime-long-turn: off%b' "$NF_DIM" "$NF_RST"
+  else
     printf ' %bchime-long-turn: %ss%b' "$NF_GREEN" "$NF_CUR_CHIME_LONG_TURN" "$NF_RST"
   fi
   if [[ "$current_color" == "vibrant" ]]; then

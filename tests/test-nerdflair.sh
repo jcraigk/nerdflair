@@ -1999,6 +1999,20 @@ test_bell_skips_stop_chime_for_short_turn() {
   _teardown
 }
 
+test_bell_skips_short_turn_by_default() {
+  _setup
+  _stub_afplay
+  cat > "$FAKE_HOME/.claude/nerdflair/state.json" <<'EOF'
+{"mode": "full", "width": "auto", "terminal_bell": "off", "chime_volume": "0.5", "chime_style": "BalladPiano", "chime_events": "Stop", "color": "vibrant"}
+EOF
+  _turn_started_ago short 10
+  _bell Stop short
+  _turn_started_ago long 45
+  _bell Stop long
+  assert_equals "a 10s turn is quiet with no setting saved" "$(_wait_for_plays 1)" "1"
+  _teardown
+}
+
 test_bell_plays_stop_chime_for_long_turn() {
   _setup
   _stub_afplay
@@ -2034,7 +2048,7 @@ test_bell_plays_stop_chime_when_turn_start_unknown() {
 test_config_chime_long_turn() {
   _setup
   _configure layout full >/dev/null 2>&1
-  assert_equals "off by default" "$(_state_field chime_long_turn)" "0"
+  assert_equals "30 seconds by default" "$(_state_field chime_long_turn)" "30"
   _configure chime-long-turn 45 >/dev/null 2>&1
   assert_equals "set in seconds" "$(_state_field chime_long_turn)" "45"
   _configure layout compact >/dev/null 2>&1
@@ -2042,6 +2056,9 @@ test_config_chime_long_turn() {
   assert_contains "info shows it" "$(_configure info 2>&1 | _strip_ansi)" "chime-long-turn: 45s"
   _configure chime-long-turn off >/dev/null 2>&1
   assert_equals "off clears it" "$(_state_field chime_long_turn)" "0"
+  assert_contains "info shows off" "$(_configure info 2>&1 | _strip_ansi)" "chime-long-turn: off"
+  _configure layout full >/dev/null 2>&1
+  assert_equals "off survives a rewrite of state" "$(_state_field chime_long_turn)" "0"
   local rc=0
   _configure chime-long-turn soon >/dev/null 2>&1 || rc=$?
   assert_exit_code "non-numeric value exits nonzero" "1" "$rc"
