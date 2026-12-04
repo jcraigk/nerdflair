@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Added
-- The terminal spinner ends in a Nerd Font hourglass (󰔟) instead of an ellipsis. This is nerdflair's first function hook (`hooks/register.ts`); Claude Code builds that don't load hooks modules keep the ellipsis, and the desktop app and VS Code keep it too since they draw without a Nerd Font (#7)
+- The terminal spinner ends in Nerd Font dots (󰇘) instead of an ellipsis. This is nerdflair's first function hook (`hooks/register.ts`); Claude Code builds that don't load hooks modules keep the ellipsis, and the desktop app and VS Code keep it too since they draw without a Nerd Font (#7)
 - A heads-up chime when context reaches 80% of the way to auto-compact, using the session's PreCompact sound. It plays once, and again only after compaction brings usage back down. Change the point with `/nerdflair chime-context <1-100>` or turn it off with `chime-context off` (#13)
 
 ### Changed

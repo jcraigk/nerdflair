@@ -1,7 +1,8 @@
 import type { Register } from 'claude-code'
 
-// nf-md-timer_sand, drawn after the spinner word in place of the ellipsis.
-export const SPINNER_SUFFIX = ' \u{F051F}'
+// nf-md-dots_horizontal, drawn right after the spinner word in place of the
+// ellipsis, with no space, as the ellipsis is.
+export const SPINNER_SUFFIX = '\u{F01D8}'
 
 const ENDS_IN_ELLIPSIS = /(…|\.\.\.)$/
 

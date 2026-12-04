@@ -1,7 +1,7 @@
 import type { On } from 'claude-code'
 import { expect, test, type Engine } from 'claude-code/testing'
 
-const HOURGLASS = ' \u{F051F}'
+const DOTS = '\u{F01D8}'
 const SPINNER = { word: 'Baking', message: null, suffix: '…', mode: 'thinking' } as const
 
 // A hook beneath the plugin records each suffix the plugin hands down. It has
@@ -18,16 +18,16 @@ const recordSuffixes = (on: On) => {
 const drawSpinner = ($: Engine, surface: 'terminal' | 'desktop' | 'vscode', message: string | null = null) =>
   $.ui.render({ surface, component: 'Spinner', requestId: 'main', props: { ...SPINNER, message } })
 
-test('the terminal spinner ends in an hourglass', async ($, on) => {
+test('the terminal spinner ends in Nerd Font dots', async ($, on) => {
   const seen = recordSuffixes(on)
   await drawSpinner($, 'terminal')
-  expect(seen).toEqual([HOURGLASS])
+  expect(seen).toEqual([DOTS])
 })
 
-test('a message override gets the hourglass too', async ($, on) => {
+test('a message override gets the dots too', async ($, on) => {
   const seen = recordSuffixes(on)
   await drawSpinner($, 'terminal', 'Compacting conversation')
-  expect(seen).toEqual([HOURGLASS])
+  expect(seen).toEqual([DOTS])
 })
 
 test('a text already ending in an ellipsis keeps the default', async ($, on) => {

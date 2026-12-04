@@ -40,7 +40,7 @@ Restart Claude Code after install for the changes to take effect.
 - **Context bar:** color shifts from green to red as context fills. The bar spans the auto-compact window (400K on 1M models by default, or whatever `/autocompact`, `autoCompactWindow` or `CLAUDE_CODE_AUTO_COMPACT_WINDOW` set), with a marker where compaction fires; with auto-compaction off it spans the full context and the marker hides
 - **3 color palettes**: vibrant (full color), muted (desaturated), mono (grayscale)
 - **Custom spinner verbs:** 150 themed thinking/working phrases
-- **Spinner hourglass:** the terminal spinner ends in a Nerd Font hourglass (󰔟) instead of an ellipsis, on Claude Code builds that load plugin hooks modules
+- **Spinner dots:** the terminal spinner ends in Nerd Font dots (󰇘) instead of an ellipsis, on Claude Code builds that load plugin hooks modules
 - **Terminal bell**: (tab indicator) on Notification, PermissionRequest, and Stop events
 - **Audio chimes (macOS, Linux)**: 20 styles, configurable per-event, adjustable volume
 - **Project folder display:** always shows the launch directory, not the current subdirectory Claude may have navigated to
