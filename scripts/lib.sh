@@ -17,6 +17,8 @@ NF_DEFAULT_CHIME_SOUND="Glass"
 NF_DEFAULT_CHIME_STYLE="random"
 NF_DEFAULT_CHIME_EVENTS="Notification,PermissionRequest,PreCompact,SessionEnd,SessionStart,Stop"
 NF_DEFAULT_CHIME_VOLUME="0.6"
+NF_DEFAULT_CHIME_LONG_TURN="30"  # seconds a turn must run before Stop chimes; 0 = every turn
+NF_DEFAULT_CHIME_CONTEXT="80"  # % of the way to auto-compact that chimes once; 0 = off
 NF_DEFAULT_MCP_LIST="compact"  # compact: one list; grouped: a list per source
 
 NF_ALL_CHIME_EVENTS="Notification PermissionRequest PreCompact SessionEnd SessionStart Stop UserPromptSubmit"
@@ -77,6 +79,8 @@ _nf_read_state() {
       .last_session // "",
       .spinner_verbs // "",
       .mcp_list // "",
+      .chime_long_turn // "",
+      .chime_context // "",
       .bell // "",
       .audio_style // "",
       .audio_events // "",
@@ -91,7 +95,7 @@ _nf_read_state() {
       NF_CUR_MODE NF_CUR_WIDTH NF_CUR_COLOR \
       NF_CUR_TERMINAL_BELL NF_CUR_CHIME_SOUND NF_CUR_CHIME_STYLE \
       NF_CUR_CHIME_EVENTS NF_CUR_CHIME_VOLUME NF_CUR_LAST_SESSION NF_CUR_SPINNER_VERBS \
-      NF_CUR_MCP_LIST _old_bell _old_audio_style _old_audio_events _old_bell_volume \
+      NF_CUR_MCP_LIST NF_CUR_CHIME_LONG_TURN NF_CUR_CHIME_CONTEXT _old_bell _old_audio_style _old_audio_events _old_bell_volume \
       <<< "$_json"
   fi
 
@@ -106,6 +110,8 @@ _nf_read_state() {
   NF_CUR_CHIME_VOLUME="${NF_CUR_CHIME_VOLUME:-}"
   NF_CUR_LAST_SESSION="${NF_CUR_LAST_SESSION:-}"
   NF_CUR_SPINNER_VERBS="${NF_CUR_SPINNER_VERBS:-}"  # on|off; empty = predates the marker
+  [[ "${NF_CUR_CHIME_LONG_TURN:-}" =~ ^[0-9]+$ ]] || NF_CUR_CHIME_LONG_TURN="$NF_DEFAULT_CHIME_LONG_TURN"
+  [[ "${NF_CUR_CHIME_CONTEXT:-}" =~ ^(100|[1-9]?[0-9])$ ]] || NF_CUR_CHIME_CONTEXT="$NF_DEFAULT_CHIME_CONTEXT"
   case "${NF_CUR_MCP_LIST:-}" in grouped|compact) ;; *) NF_CUR_MCP_LIST="$NF_DEFAULT_MCP_LIST" ;; esac
 
   # Legacy migration: "default" color becomes "vibrant"
@@ -208,6 +214,8 @@ _nf_write_state_unlocked() {
     --arg last_session "$NF_CUR_LAST_SESSION" \
     --arg spinner_verbs "$NF_CUR_SPINNER_VERBS" \
     --arg mcp_list "$NF_CUR_MCP_LIST" \
+    --arg chime_long_turn "$NF_CUR_CHIME_LONG_TURN" \
+    --arg chime_context "$NF_CUR_CHIME_CONTEXT" \
     --argjson recent "$recent_styles" \
     --argjson mcp_aliases "$mcp_aliases" \
     '{
@@ -218,6 +226,8 @@ _nf_write_state_unlocked() {
       chime_volume: $chime_volume,
       chime_style: $chime_style,
       chime_events: $chime_events,
+      chime_long_turn: $chime_long_turn,
+      chime_context: $chime_context,
       color: $color,
       last_session: $last_session,
       spinner_verbs: $spinner_verbs,

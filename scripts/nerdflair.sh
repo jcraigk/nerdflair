@@ -10,6 +10,8 @@ set -euo pipefail
 #   nerdflair chime-style          # cycle chime style: random, BalladPiano, ..., random
 #   nerdflair chime-style random   # set chime style directly
 #   nerdflair chime-volume 50      # set chime volume to 50% (0 = muted)
+#   nerdflair chime-long-turn 60   # Stop chimes and rings only after turns of 60s or more (off = every turn)
+#   nerdflair chime-context 90     # chime once when context is 90% of the way to auto-compact (off = never)
 #   nerdflair color-palette        # cycle color palette: vibrant, muted, mono, vibrant
 #   nerdflair color-palette mono   # set color palette directly
 #   nerdflair terminal-bell        # toggle terminal bell on/off (BEL char on Notification/PermissionRequest/Stop)
@@ -350,6 +352,48 @@ while [[ $# -gt 0 ]]; do
         shift
       fi
       ;;
+    chime-long-turn)
+      # Seconds a turn must run before its Stop chime and terminal bell; 0 or off = every turn.
+      case "${2:-}" in
+        off) _lt=0 ;;
+        "") printf '%b✗ chime-long-turn requires a value (seconds, or off)%b\n' "$NF_RED" "$NF_RST"
+            exit 1 ;;
+        *) if [[ "$2" =~ ^[0-9]+$ ]] && (( 10#$2 <= 86400 )); then
+             _lt=$((10#$2))
+           else
+             printf '%b✗ chime-long-turn must be 0-86400 seconds, or off%b\n' "$NF_RED" "$NF_RST"
+             exit 1
+           fi ;;
+      esac
+      _nf_update_field chime_long_turn "$_lt"
+      if (( _lt == 0 )); then
+        printf '%b✓ Stop chimes after every turn%b\n' "$NF_GREEN" "$NF_RST"
+      else
+        printf '%b✓ Stop chimes only after turns of %ss or more%b\n' "$NF_GREEN" "$_lt" "$NF_RST"
+      fi
+      exit 0
+      ;;
+    chime-context)
+      # Percent of the way to auto-compact that plays the PreCompact chime once; 0 or off = never.
+      case "${2:-}" in
+        off) _cc=0 ;;
+        "") printf '%b✗ chime-context requires a value (1-100, or off)%b\n' "$NF_RED" "$NF_RST"
+            exit 1 ;;
+        *) if [[ "$2" =~ ^[0-9]+%?$ ]] && (( 10#${2%\%} <= 100 )); then
+             _cc=$((10#${2%\%}))
+           else
+             printf '%b✗ chime-context must be 1-100, or off%b\n' "$NF_RED" "$NF_RST"
+             exit 1
+           fi ;;
+      esac
+      _nf_update_field chime_context "$_cc"
+      if (( _cc == 0 )); then
+        printf '%b✓ Context alert off%b\n' "$NF_GREEN" "$NF_RST"
+      else
+        printf '%b✓ Chime once when context is %s%% of the way to auto-compact%b\n' "$NF_GREEN" "$_cc" "$NF_RST"
+      fi
+      exit 0
+      ;;
     mcp-list)
       # Every server in one list (compact, the default), or one list per source (grouped).
       case "${2:-}" in
@@ -486,8 +530,8 @@ while [[ $# -gt 0 ]]; do
       if [[ -z "$next_mode" ]]; then
         if ! _nf_valid_mode "$1"; then
           printf '%b✗ Unknown command "%s"%b\n' "$NF_RED" "$1" "$NF_RST"
-          printf '  Commands: chime-events, chime-session, chime-style, chime-volume,\n'
-          printf '            color-palette, info, install, layout, mcp-alias, mcp-hide,\n'
+          printf '  Commands: chime-context, chime-events, chime-long-turn, chime-session, chime-style,\n'
+          printf '            chime-volume, color-palette, info, install, layout, mcp-alias, mcp-hide,\n'
           printf '            mcp-list, mcp-show, spinner-verbs, terminal-bell, uninstall, width\n'
           exit 1
         fi
@@ -525,6 +569,16 @@ if [[ "$show_info" == "true" ]]; then
     printf ' %bchime-volume: %s%%%b %b(%s)%b' "$NF_GREEN" "$_vol_pct" "$NF_RST" "$NF_DIM" "$current_chime_style" "$NF_RST"
     _evt_count=$(echo "$current_chime_events" | tr ',' '\n' | grep -c . || true)
     printf ' %b(%s events)%b' "$NF_DIM" "$_evt_count" "$NF_RST"
+  fi
+  if [[ "$NF_CUR_CHIME_CONTEXT" == "0" ]]; then
+    printf ' %bchime-context: off%b' "$NF_DIM" "$NF_RST"
+  else
+    printf ' %bchime-context: %s%%%b' "$NF_GREEN" "$NF_CUR_CHIME_CONTEXT" "$NF_RST"
+  fi
+  if [[ "$NF_CUR_CHIME_LONG_TURN" == "0" ]]; then
+    printf ' %bchime-long-turn: off%b' "$NF_DIM" "$NF_RST"
+  else
+    printf ' %bchime-long-turn: %ss%b' "$NF_GREEN" "$NF_CUR_CHIME_LONG_TURN" "$NF_RST"
   fi
   if [[ "$current_color" == "vibrant" ]]; then
     printf ' %bcolor-palette: vibrant%b' "$NF_DIM" "$NF_RST"

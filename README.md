@@ -99,7 +99,9 @@ Use the `/nerdflair` command to configure the statusline:
 | `/nerdflair install` | Install or upgrade (font check, settings.json config; preserves existing settings) |
 | `/nerdflair uninstall` | Remove nerdflair from settings and clean up data |
 | `/nerdflair info` | Show current settings without changing anything |
+| `/nerdflair chime-context [1-100\|off]` | Chime once when context is that far to auto-compact (default 80) |
 | `/nerdflair chime-events` | Show/toggle which events play chimes |
+| `/nerdflair chime-long-turn [seconds\|off]` | Chime and ring on Stop only after turns that long (default 30; off = every turn) |
 | `/nerdflair chime-session [style]` | Set chime style for this session only (plays preview) |
 | `/nerdflair chime-style [style]` | Set or cycle global chime style (random, BalladPiano, ...) |
 | `/nerdflair chime-volume [0-100]` | Set chime volume (0 = muted) |

@@ -44,6 +44,7 @@ _SL_CHIME_VOLUME="$NF_CUR_CHIME_VOLUME"
 _SL_CHIME_STYLE="$NF_CUR_CHIME_STYLE"
 _SL_LAST_SESSION="$NF_CUR_LAST_SESSION"
 _SL_MCP_LIST="$NF_CUR_MCP_LIST"
+_SL_CHIME_CONTEXT="$NF_CUR_CHIME_CONTEXT"
 # Per-session data (chime style) is stored in ~/.claude/nerdflair/sessions/<session_id>
 # by bell.sh on SessionStart. The statusline reads it from there.
 # ── Sanitize external strings ─────────────────────────────────────
@@ -1212,6 +1213,35 @@ if [[ -n "$session_id" ]]; then
     _session_chime=$(jq -r '.chime // empty' "$_session_file" 2>/dev/null || true)
   fi
 fi
+
+# ── Context alert ────
+# Chime once when usage passes chime_context percent of the way to auto-compact
+# (of the window when nothing compacts). Creating <session>.context-alert with
+# noclobber claims the alert, so overlapping renders play it once; dropping back
+# under the threshold (compaction) removes the marker and re-arms it. Off or
+# muted claims nothing, so turning it on later still alerts.
+_context_alert() {
+  local threshold=$((10#$_SL_CHIME_CONTEXT)) progress=$pct marker style audio
+  (( threshold > 0 )) && [[ -n "$session_id" ]] || return 0
+  [[ -n "$compact_mark" ]] && (( compact_mark > 0 )) && progress=$(( pct * 100 / compact_mark ))
+  marker="$_SESSION_DIR/${session_id}.context-alert"
+  if (( progress < threshold )); then
+    [[ -e "$marker" ]] && rm -f "$marker"
+    return 0
+  fi
+  [[ -e "$marker" ]] && return 0
+  [[ "$(awk -v v="$_SL_CHIME_VOLUME" 'BEGIN {print (v+0 > 0) ? 1 : 0}')" == "1" ]] || return 0
+  mkdir -p "$_SESSION_DIR"
+  ( set -C; : > "$marker" ) 2>/dev/null || return 0
+  style="${_session_chime:-$_SL_CHIME_STYLE}"
+  [[ "$style" =~ ^[A-Za-z0-9_-]+$ ]] || style="random"  # becomes a path segment
+  audio="$SCRIPT_DIR/../assets/audio/$style/$style-PreCompact.mp3"
+  if [[ "$style" == "random" || ! -f "$audio" ]]; then
+    [[ "$NF_CUR_CHIME_SOUND" =~ ^[A-Za-z0-9_-]+$ ]] && audio="/System/Library/Sounds/${NF_CUR_CHIME_SOUND}.aiff"
+  fi
+  _nf_play_audio "$audio" "$_SL_CHIME_VOLUME" || true
+}
+_context_alert
 
 # Persist last_session to shared state file (used by bell.sh to suppress
 # duplicate SessionStart on compaction). Uses _nf_update_field for atomic
