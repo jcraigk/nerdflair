@@ -457,10 +457,13 @@ while [[ $# -gt 0 ]]; do
         printf '  %b· No spinnerVerbs in settings.json%b\n' "$NF_DIM" "$NF_RST"
       fi
 
-      # Remove statusLine from settings.json
-      if [[ -f "$NF_SETTINGS_FILE" ]] && jq -e '.statusLine' "$NF_SETTINGS_FILE" &>/dev/null; then
+      # Remove statusLine from settings.json, but only nerdflair's: another
+      # tool's statusline is not ours to delete.
+      if [[ -f "$NF_SETTINGS_FILE" ]] && jq -e '.statusLine.command // "" | contains("nerdflair")' "$NF_SETTINGS_FILE" &>/dev/null; then
         _nf_jq_write "$NF_SETTINGS_FILE" 'del(.statusLine)' "$NF_SETTINGS_FILE"
         printf '  %b✓%b Removed statusLine from settings.json\n' "$NF_GREEN" "$NF_RST"
+      elif [[ -f "$NF_SETTINGS_FILE" ]] && jq -e '.statusLine' "$NF_SETTINGS_FILE" &>/dev/null; then
+        printf '  %b· Left the statusLine in settings.json: it is not nerdflair'"'"'s%b\n' "$NF_DIM" "$NF_RST"
       else
         printf '  %b· No statusLine in settings.json%b\n' "$NF_DIM" "$NF_RST"
       fi
@@ -484,8 +487,8 @@ while [[ $# -gt 0 ]]; do
         if ! _nf_valid_mode "$1"; then
           printf '%b✗ Unknown command "%s"%b\n' "$NF_RED" "$1" "$NF_RST"
           printf '  Commands: chime-events, chime-session, chime-style, chime-volume,\n'
-          printf '            color-palette, layout, mcp-alias, mcp-hide, mcp-list, mcp-show,\n'
-          printf '            spinner-verbs, terminal-bell, uninstall, width\n'
+          printf '            color-palette, info, install, layout, mcp-alias, mcp-hide,\n'
+          printf '            mcp-list, mcp-show, spinner-verbs, terminal-bell, uninstall, width\n'
           exit 1
         fi
         next_mode="$1"
@@ -682,9 +685,9 @@ _nf_write_state
 
 # ── Visual feedback ──────────────────────────────────────────────
 case "$next_mode" in
-  full)    mode_desc="3 rows -- folder/branch, progress bar, mcp/cost" ;;
-  compact) mode_desc="2 rows -- folder/branch, progress bar (cost in bar)" ;;
-  minimal) mode_desc="1 row  -- progress bar only" ;;
+  full)    mode_desc="3 rows: folder, branch and model; context bar; MCP servers, time and cost" ;;
+  compact) mode_desc="2 rows: folder, branch and model; context bar with the cost" ;;
+  minimal) mode_desc="1 row: folder, branch and model with a context pill" ;;
   *)       mode_desc="unknown layout" ;;
 esac
 

@@ -531,7 +531,6 @@ elif [[ "$_SL_COLOR_MODE" == "muted" ]]; then
   DIM="\033[38;2;95;95;105m"
 fi
 
-SEP="  "
 # Rows 1 and 3 separate their segments with spaces, no bullets: the icons
 # already mark where each one starts, and most Nerd Font icons spill into the
 # space after them, so two spaces still leave more room before an icon than
@@ -1340,8 +1339,8 @@ model_text="$model"
 # style words also have a widest form led by a speech bubble icon. When row 1
 # is tight they condense in this order, before the model name truncates:
 #   1. style bubble dropped (words only)
-#   2. style words -> style icon
-#   3. modes words -> modes icons
+#   2. style words become the style icon
+#   3. modes words become the modes icons
 #   4. style hidden
 #   5. modes hidden
 # Every form is plain text (measured for width); color is applied at assembly.

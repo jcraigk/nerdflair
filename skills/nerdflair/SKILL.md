@@ -37,16 +37,16 @@ Commands:
   /nerdflair chime-style [style]   Set or cycle global chime style (random, BalladPiano, ...)
   /nerdflair chime-volume [0-100]  Set chime volume (0 = muted)
   /nerdflair color-palette [mode]  Set or cycle palette (vibrant, muted, mono)
+  /nerdflair info                Show current settings without changing anything
+  /nerdflair install             Install or upgrade (font check, settings.json; preserves settings)
   /nerdflair layout [mode]      Set or cycle layout (full, compact, minimal)
   /nerdflair mcp-alias [name display]  List MCP overrides, or show a server under another name
   /nerdflair mcp-hide <name>    Leave an MCP server out of the statusline list
   /nerdflair mcp-list [style]   Toggle or set the MCP list (compact, or grouped by source)
   /nerdflair mcp-show <name>    Remove an alias or hide for an MCP server
-  /nerdflair info                Show current settings without changing anything
-  /nerdflair install             Install or upgrade (font check, settings.json; preserves settings)
-  /nerdflair uninstall           Remove nerdflair from settings and clean up data
   /nerdflair spinner-verbs      Toggle custom spinner verbs on/off (or: enable | disable)
   /nerdflair terminal-bell      Toggle terminal bell on/off (tab indicator)
+  /nerdflair uninstall           Remove nerdflair from settings and clean up data
   /nerdflair width [auto|50-150]   Set layout width
 ```
 
@@ -118,16 +118,16 @@ Installing a font only puts the files on disk -- the user must also select it in
 
 Give terminal-specific instructions based on their selection:
 
-- **iTerm2:** Open Settings (Cmd+,) -> Profiles -> Text -> Font -> select "JetBrainsMono Nerd Font" from the dropdown. If you have multiple profiles, update the one marked as Default.
-- **Terminal.app:** Open Settings (Cmd+,) -> Profiles -> select your active profile -> click "Font" -> click "Change..." -> find and select "JetBrainsMono Nerd Font" -> set your preferred size -> click Done.
-- **Warp:** Open Settings (Cmd+,) -> Appearance -> scroll to "Terminal font" -> select "JetBrainsMono Nerd Font".
+- **iTerm2:** Open Settings (Cmd+,), go to Profiles, then Text, and pick "JetBrainsMono Nerd Font" under Font. If you have multiple profiles, update the one marked as Default.
+- **Terminal.app:** Open Settings (Cmd+,), go to Profiles, select your active profile, click "Change..." under Font, pick "JetBrainsMono Nerd Font", set your preferred size, and click Done.
+- **Warp:** Open Settings (Cmd+,), go to Appearance, and set "Terminal font" to "JetBrainsMono Nerd Font".
 - **Ghostty:** Add `font-family = JetBrainsMono Nerd Font` to `~/.config/ghostty/config` (create the file if it doesn't exist), then restart Ghostty.
-- **VS Code integrated terminal:** Open Settings (Cmd+,) -> search "terminal font" -> set **Terminal > Integrated: Font Family** to `JetBrainsMono Nerd Font`. Alternatively, add `"terminal.integrated.fontFamily": "JetBrainsMono Nerd Font"` to your `settings.json`.
+- **VS Code integrated terminal:** Open Settings (Cmd+,), search "terminal font", and set **Terminal: Integrated: Font Family** to `JetBrainsMono Nerd Font`. Alternatively, add `"terminal.integrated.fontFamily": "JetBrainsMono Nerd Font"` to your `settings.json`.
 - **Other:** Tell the user to find their terminal's font settings and select "JetBrainsMono Nerd Font" (or whichever Nerd Font they installed).
 
 If the user prefers smaller icons in any terminal, suggest the Mono variant `JetBrainsMono Nerd Font Mono` (installed by the same cask), which fits every icon in one cell.
 
-After giving instructions, tell the user they can verify with `echo ""` -- if they see a box or question mark instead of an icon, the font isn't active yet.
+After giving instructions, tell the user they can verify with `echo ""` -- if they see a box or question mark instead of an icon, the font isn't active yet.
 
 ### Step 2: Initialize state and configure statusLine
 
@@ -183,7 +183,7 @@ Set layout directly:
 bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" layout full
 ```
 
-Cycle chime style (random -> BalladPiano -> DelicateBells -> ...):
+Cycle chime style (random, then BalladPiano, DelicateBells, and so on):
 ```bash
 bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" chime-style
 ```
@@ -206,7 +206,7 @@ Set chime volume (0 = muted, 100 = full):
 bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" chime-volume 50
 ```
 
-Cycle color palette (vibrant -> muted -> mono):
+Cycle color palette (vibrant, muted, mono):
 ```bash
 bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" color-palette
 ```
@@ -233,10 +233,10 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" info
 
 ### Layout
 - **layout**: cycles or sets the statusline mode
-  - **full**: 3 rows -- folder/branch, progress bar, mcp/cost
-  - **compact**: 2 rows -- folder/branch, progress bar (cost folded into bar label)
-  - **minimal**: 1 row -- progress bar only
-- Cycle order: full -> compact -> minimal -> full
+  - **full**: 3 rows: folder, branch, model and output style; the context bar; MCP servers, session time and cost
+  - **compact**: 2 rows: the first row of full, then the context bar with the cost folded into its label
+  - **minimal**: 1 row: the first row of full with a context percentage pill
+- Cycle order: full, compact, minimal, then back to full
 
 ### Width
 - **width**: sets the layout width (50-150, or "auto")
@@ -287,7 +287,7 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" spinner-verbs disable
 ```
 
 ### Color Palette
-- **color-palette**: cycles the color palette -- vibrant -> muted -> mono -> vibrant
+- **color-palette**: cycles the color palette: vibrant, muted, mono, then back to vibrant
 - **vibrant**: full-color palette (blues, greens, ambers, reds)
 - **muted**: same hues as vibrant but desaturated (~40% saturation) for a subdued look
 - **mono**: grayscale only -- all text and progress bar gradients use shades of gray
@@ -312,8 +312,8 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" mcp-show Expedia
 ### Uninstall
 - **uninstall**: removes all nerdflair traces from `~/.claude/`
   - Removes `spinnerVerbs` from `~/.claude/settings.json`
-  - Removes `statusLine` from `~/.claude/settings.json`
-  - Removes `~/.claude/nerdflair/` directory (state, sessions)
+  - Removes `statusLine` from `~/.claude/settings.json` when it is nerdflair's (another tool's statusline is left alone)
+  - Removes `~/.claude/nerdflair/` directory (state, sessions, caches and the launcher)
   - The plugin files themselves remain in place — disable or remove the plugin from Claude Code settings to fully remove
 
 ```bash
