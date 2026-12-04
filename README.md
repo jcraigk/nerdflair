@@ -40,7 +40,7 @@ Restart Claude Code after install for the changes to take effect.
 - **Context bar:** color shifts from green to red as context fills. The bar spans the auto-compact window (400K on 1M models by default, or whatever `/autocompact`, `autoCompactWindow` or `CLAUDE_CODE_AUTO_COMPACT_WINDOW` set), with a marker where compaction fires; with auto-compaction off it spans the full context and the marker hides
 - **3 color palettes**: vibrant (full color), muted (desaturated), mono (grayscale)
 - **Custom spinner verbs:** 150 themed thinking/working phrases
-- **Turn stats:** the line that closes each turn adds the turn's cost, tokens in and out, and generation speed: `Worked for 1m 4s until 11:46 PM · $0.38 · 85k in · 4.2k out · 61 tok/s` (terminal only, on Claude Code builds that load plugin hooks modules)
+- **Turn stats:** the line that closes each turn adds the turn's cost, tokens in and out, and generation speed: `Worked for 1m 4s til 11:46pm · $0.38 · 85k in · 4.2k out · 61 tok/s` (terminal only, on Claude Code builds that load plugin hooks modules)
 - **Terminal bell**: (tab indicator) on Notification, PermissionRequest, and Stop events
 - **Audio chimes (macOS, Linux)**: 20 styles, configurable per-event, adjustable volume
 - **Project folder display:** always shows the launch directory, not the current subdirectory Claude may have navigated to

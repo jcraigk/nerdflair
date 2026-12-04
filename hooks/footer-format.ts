@@ -24,9 +24,13 @@ export const formatDuration = (ms: number) => {
   return `${s}s`
 }
 
-// "11:46 PM", in the machine's own locale and time zone.
-export const formatClock = (ms: number) =>
-  new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+// "12:03am", "1:05pm", in the machine's own time zone.
+export const formatClock = (ms: number) => {
+  const at = new Date(ms)
+  const hours = at.getHours()
+  const minutes = String(at.getMinutes()).padStart(2, '0')
+  return `${hours % 12 || 12}:${minutes}${hours < 12 ? 'am' : 'pm'}`
+}
 
 // "900", "4.2k", "85k", "1.2M": one decimal only while it says something.
 const formatTokens = (n: number) => {
@@ -52,6 +56,6 @@ export const formatStats = ({ costUsd, inputTokens, outputTokens, apiMs }: TurnS
 }
 
 // The whole footer, in Claude Code's words with the figures after:
-// "✻ Worked for 1m 4s until 11:46 PM · $0.38 · 85k in · 4.2k out · 61 tok/s".
+// "✻ Worked for 1m 4s til 11:46pm · $0.38 · 85k in · 4.2k out · 61 tok/s".
 export const footerLine = (durationMs: number, stats: TurnStats) =>
-  [`✻ Worked for ${formatDuration(durationMs)} until ${stats.doneAt}`, formatStats(stats)].filter(Boolean).join(' · ')
+  [`✻ Worked for ${formatDuration(durationMs)} til ${stats.doneAt}`, formatStats(stats)].filter(Boolean).join(' · ')

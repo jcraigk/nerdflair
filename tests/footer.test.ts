@@ -1,7 +1,7 @@
 import type { On } from 'claude-code'
 import { expect, mock, test, type Engine } from 'claude-code/testing'
 
-import { formatDuration } from '../hooks/footer-format'
+import { formatClock, formatDuration } from '../hooks/footer-format'
 
 const FOOTER = { plugin: 'nerdflair', surface: 'terminal', component: 'TurnDuration' } as const
 
@@ -79,19 +79,19 @@ const footerFor = async ($: Engine, on: On, turn: { durationMs: number; outputTo
 test("the footer shows the turn's cost, tokens in and out, and speed", async ($, on) => {
   // 4,200 tokens over 3s of API time
   expect(await footerFor($, on, { durationMs: 65_000, outputTokens: 4_200, before: 1.1, after: 1.48 })).toMatch(
-    /^✻ Worked for 1m 5s until [^·]+ · \$0\.38 · 85k in · 4\.2k out · 1400 tok\/s$/,
+    /^✻ Worked for 1m 5s til \d{1,2}:\d{2}[ap]m · \$0\.38 · 85k in · 4\.2k out · 1400 tok\/s$/,
   )
 })
 
 test('a free turn leaves the cost out', async ($, on) => {
   expect(await footerFor($, on, { durationMs: 8_000, outputTokens: 900, before: 2, after: 2 })).toMatch(
-    /^✻ Worked for 8s until [^·]+ · 85k in · 900 out · 300 tok\/s$/,
+    /^✻ Worked for 8s til \d{1,2}:\d{2}[ap]m · 85k in · 900 out · 300 tok\/s$/,
   )
 })
 
 test('a short reply leaves the speed out, since first-token wait swamps it', async ($, on) => {
   expect(await footerFor($, on, { durationMs: 6_000, outputTokens: 5, before: 1, after: 1.2 })).toMatch(
-    /^✻ Worked for 6s until [^·]+ · \$0\.20 · 85k in · 5 out$/,
+    /^✻ Worked for 6s til \d{1,2}:\d{2}[ap]m · \$0\.20 · 85k in · 5 out$/,
   )
 })
 
@@ -113,4 +113,15 @@ test('a waiting footer is left alone', async ($, on) => {
 
 test('durations read as Claude Code writes them', () => {
   expect([9_400, 65_000, 3_725_000].map(formatDuration)).toEqual(['9s', '1m 5s', '1h 2m 5s'])
+})
+
+test('the time reads like 12:03am, in local time', () => {
+  const at = (h: number, m: number) => new Date(2026, 11, 4, h, m).getTime()
+  expect([at(0, 3), at(11, 46), at(12, 0), at(13, 5), at(23, 59)].map(formatClock)).toEqual([
+    '12:03am',
+    '11:46am',
+    '12:00pm',
+    '1:05pm',
+    '11:59pm',
+  ])
 })
