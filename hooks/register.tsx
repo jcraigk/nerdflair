@@ -1,6 +1,6 @@
 import type { Register } from 'claude-code'
 
-import { footerLine, formatClock, phraseFor, type TurnStats } from './footer-format'
+import { footerLine, formatClock, type TurnStats } from './footer-format'
 
 // Function hooks, loaded alongside the command hooks in hooks.json. Claude Code
 // builds without hooks modules skip this file and keep their default footer.
@@ -78,16 +78,18 @@ export const register: Register = on => {
 
   // With the turn's figures, draw the whole footer so they follow the text:
   // Claude Code's own line fills the row, which would push anything beside it
-  // to the far edge. Without them (a footer from before a reload), hand Claude
-  // Code the phrase and let it draw. The waiting-on-agents text is left alone.
+  // to the far edge. Without them (a footer from before a reload) Claude Code
+  // draws its own, as it does the waiting-on-agents text. The blank line above
+  // matches the one Claude Code's footer keeps from the reply.
   on('ui.render', { component: 'TurnDuration' }, async ($, e, next) => {
-    if (e.props.waitingFor) return next(e)
+    const stats = e.props.waitingFor ? undefined : statsFor(e.requestId, e.props.durationMs)
+    if (!stats) return next(e)
 
-    const phrase = phraseFor(e.requestId, e.props.durationMs)
-    const stats = statsFor(e.requestId, e.props.durationMs)
-    if (!stats) return next({ ...e, props: { ...e.props, word: phrase } })
-
-    const { Text } = $.ui.resolve(e)
-    return <Text dimColor>{footerLine(phrase, e.props.durationMs, stats)}</Text>
+    const { Box, Text } = $.ui.resolve(e)
+    return (
+      <Box marginTop={1}>
+        <Text dimColor>{footerLine(e.props.durationMs, stats)}</Text>
+      </Box>
+    )
   })
 }

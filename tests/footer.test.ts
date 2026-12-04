@@ -1,14 +1,13 @@
 import type { On } from 'claude-code'
 import { expect, mock, test, type Engine } from 'claude-code/testing'
 
-import { LONG, MEDIUM, SHORT } from '../hooks/footer-phrases'
-import { formatDuration, phraseFor } from '../hooks/footer-format'
+import { formatDuration } from '../hooks/footer-format'
 
 const FOOTER = { plugin: 'nerdflair', surface: 'terminal', component: 'TurnDuration' } as const
 
-// A hook beneath the plugin records the word the plugin hands down to Claude
-// Code's own footer. It has to be registered before the test's first call on $.
-const recordWords = (on: On) => {
+// A hook beneath the plugin records each footer handed down to Claude Code's
+// own drawing. It has to be registered before the test's first call on $.
+const recordHandedDown = (on: On) => {
   const words: string[] = []
   on('ui.render', { component: 'TurnDuration', plugin: '*' }, (_, e, next) => {
     words.push(e.props.word)
@@ -28,10 +27,8 @@ const mockCost = (on: On) => {
 // generated, and the session's cost moving from `before` to `after`.
 const playTurn = async (
   $: Engine,
-  on: On,
   { turnId, durationMs, outputTokens, before, after }: { turnId: string; durationMs: number; outputTokens: number; before: number; after: number },
   cost: { usd: number },
-  clock: { advance: (ms: number) => Promise<void> },
 ) => {
   cost.usd = before
   await $.turn.start({ text: 'go', turnId } as never)
@@ -61,69 +58,51 @@ const answerSteps = (on: On, clock: { advance: (ms: number) => Promise<void> }) 
   })
 }
 
-test('a short turn gets a short phrase', async ($, on) => {
-  const words = recordWords(on)
-  await (await $.ui.mount({ ...FOOTER, requestId: 'm1', props: { word: 'Baked', durationMs: 4_000 } })).unmount()
-  expect(SHORT).toContain(words[0])
-})
-
-test('a medium turn gets a medium phrase', async ($, on) => {
-  const words = recordWords(on)
-  await (await $.ui.mount({ ...FOOTER, requestId: 'm2', props: { word: 'Baked', durationMs: 90_000 } })).unmount()
-  expect(MEDIUM).toContain(words[0])
-})
-
-test('a turn of 5 minutes or more gets a long phrase', async ($, on) => {
-  const words = recordWords(on)
-  await (await $.ui.mount({ ...FOOTER, requestId: 'm3', props: { word: 'Baked', durationMs: 400_000 } })).unmount()
-  expect(LONG).toContain(words[0])
-})
-
-test('the same footer keeps its phrase when redrawn', async ($, on) => {
-  const words = recordWords(on)
-  for (const _ of [1, 2, 3]) {
-    await (await $.ui.mount({ ...FOOTER, requestId: 'same', props: { word: 'Baked', durationMs: 4_000 } })).unmount()
-  }
-  expect(new Set(words).size).toBe(1)
-})
-
-test("the footer shows the turn's cost, tokens and speed", async ($, on) => {
+// Plays a turn and returns the footer line the plugin draws for it.
+const footerFor = async ($: Engine, on: On, turn: { durationMs: number; outputTokens: number; before: number; after: number }) => {
   const clock = mock.clock(on)
   const cost = mockCost(on)
   answerSteps(on, clock)
-  await playTurn($, on, { turnId: 't1', durationMs: 65_000, outputTokens: 4_200, before: 1.1, after: 1.48 }, cost, clock)
-  const ui = await $.ui.mount({ ...FOOTER, requestId: 'm4', props: { word: 'Baked', durationMs: 65_000 } })
-  // Drawn whole, so the figures follow the text instead of the row's far end.
-  // 4,200 tokens over 3s of API time.
+  await playTurn($, { turnId: 't', ...turn }, cost)
+  const ui = await $.ui.mount({ ...FOOTER, requestId: 'm', props: { word: 'Worked', durationMs: turn.durationMs } })
   const line = await ui.find({ type: 'Text', text: /^✻ / })
-  expect(line?.text).toMatch(/ · \$0\.38 · 4\.2k tokens · 1400 tok\/s$/)
-  expect(line?.text.startsWith(`✻ ${phraseFor('m4', 65_000)} for 1m 5s · done `)).toBe(true)
   await ui.unmount()
-})
+  return line?.text
+}
 
-test('a footer with no matching turn shows just the phrase', async ($, on) => {
-  const ui = await $.ui.mount({ ...FOOTER, requestId: 'm5', props: { word: 'Baked', durationMs: 65_000 } })
-  expect(await ui.find({ type: 'Text', text: /tok\/s/ })).toBeUndefined()
-  await ui.unmount()
+test("the footer shows the turn's cost, tokens and speed after the time", async ($, on) => {
+  // 4,200 tokens over 3s of API time
+  expect(await footerFor($, on, { durationMs: 65_000, outputTokens: 4_200, before: 1.1, after: 1.48 })).toMatch(
+    /^✻ Worked for 1m 5s · [^·]+ · \$0\.38 · 4\.2k tokens · 1400 tok\/s$/,
+  )
 })
 
 test('a free turn leaves the cost out', async ($, on) => {
-  const clock = mock.clock(on)
-  const cost = mockCost(on)
-  answerSteps(on, clock)
-  await playTurn($, on, { turnId: 't2', durationMs: 8_000, outputTokens: 900, before: 2, after: 2 }, cost, clock)
-  const ui = await $.ui.mount({ ...FOOTER, requestId: 'm6', props: { word: 'Baked', durationMs: 8_000 } })
-  const line = await ui.find({ type: 'Text', text: /^✻ / })
-  expect(line?.text).toMatch(/ for 8s · done [^·]+ · 900 tokens · 300 tok\/s$/)
+  expect(await footerFor($, on, { durationMs: 8_000, outputTokens: 900, before: 2, after: 2 })).toMatch(
+    /^✻ Worked for 8s · [^·]+ · 900 tokens · 300 tok\/s$/,
+  )
+})
+
+test('a short reply leaves the speed out, since first-token wait swamps it', async ($, on) => {
+  expect(await footerFor($, on, { durationMs: 6_000, outputTokens: 5, before: 1, after: 1.2 })).toMatch(
+    /^✻ Worked for 6s · [^·]+ · \$0\.20 · 5 tokens$/,
+  )
+})
+
+test("a footer with no matching turn is Claude Code's own", async ($, on) => {
+  const words = recordHandedDown(on)
+  const ui = await $.ui.mount({ ...FOOTER, requestId: 'm5', props: { word: 'Worked', durationMs: 65_000 } })
+  expect(await ui.find({ type: 'Text', text: /^✻ / })).toBeUndefined()
   await ui.unmount()
+  expect(words).toEqual(['Worked'])
 })
 
 test('a waiting footer is left alone', async ($, on) => {
-  const words = recordWords(on)
+  const words = recordHandedDown(on)
   await (
-    await $.ui.mount({ ...FOOTER, requestId: 'm7', props: { word: 'Baked', durationMs: 4_000, waitingFor: { agents: [], workflows: 1 } } as never })
+    await $.ui.mount({ ...FOOTER, requestId: 'm7', props: { word: 'Worked', durationMs: 4_000, waitingFor: { agents: [], workflows: 1 } } as never })
   ).unmount()
-  expect(words).toEqual(['Baked'])
+  expect(words).toEqual(['Worked'])
 })
 
 test('durations read as Claude Code writes them', () => {
