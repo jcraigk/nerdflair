@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 1.6.0 — 2026-12-03
+
+### Changed
+- The session time on row 3 leads with a clock icon, like the other segments, and the cost has its dollar icon back (1.5.0 switched it to a plain `$`)
+- The layout message describes each layout as it is now (minimal shows the first row with a context pill, not just a progress bar)
+
+### Fixed
+- `uninstall` removed any `statusLine` from settings.json, even another tool's; it now removes only nerdflair's
+
 ## 1.5.0 — 2026-12-03
 
 ### Changed

@@ -118,7 +118,7 @@ Use the `/nerdflair` command to configure the statusline:
 
 ## How It Works
 
-Three bash scripts, a shared library (`scripts/lib.sh`), and one JSON state file.
+Four bash scripts, a shared library (`scripts/lib.sh`), and one JSON state file.
 
 ![NerdFlair architecture](assets/images/architecture.svg)
 

@@ -531,7 +531,6 @@ elif [[ "$_SL_COLOR_MODE" == "muted" ]]; then
   DIM="\033[38;2;95;95;105m"
 fi
 
-SEP="  "
 # Rows 1 and 3 separate their segments with spaces, no bullets: the icons
 # already mark where each one starts, and most Nerd Font icons spill into the
 # space after them, so two spaces still leave more room before an icon than
@@ -1340,8 +1339,8 @@ model_text="$model"
 # style words also have a widest form led by a speech bubble icon. When row 1
 # is tight they condense in this order, before the model name truncates:
 #   1. style bubble dropped (words only)
-#   2. style words -> style icon
-#   3. modes words -> modes icons
+#   2. style words become the style icon
+#   3. modes words become the modes icons
 #   4. style hidden
 #   5. modes hidden
 # Every form is plain text (measured for width); color is applied at assembly.
@@ -1586,12 +1585,14 @@ fi
 
 # ── Build time + cost segments for row 3 ─────────────────────────
 time_segment=""
+time_icon=$'\xf3\xb0\x85\x90'  # U+F0150 nf-md-clock_outline
+cost_icon=$'\xef\x85\x95'       # U+F155 dollar
 
 TIME_COLOR="$MAUVE"
 api_fmt=""
 if [[ -n "$total_api_ms" && "$total_api_ms" -gt 999 ]] 2>/dev/null; then
   api_fmt=$(_fmt_duration "$total_api_ms")
-  time_segment="${TIME_COLOR}${api_fmt}${RESET}"
+  time_segment="${TIME_COLOR}${time_icon} ${api_fmt}${RESET}"
 fi
 
 COST_COLOR="${COST_GREEN}"
@@ -1599,7 +1600,7 @@ formatted_cost=$(printf '%.2f' "${cost:-0}")
 formatted_cost="$(_fmt_num "${formatted_cost%.*}").${formatted_cost#*.}"
 cost_segment=""
 if [[ "$formatted_cost" != "0.00" ]]; then
-  cost_segment="${COST_COLOR}\$${formatted_cost}${RESET}"
+  cost_segment="${COST_COLOR}${cost_icon}${formatted_cost}${RESET}"
 fi
 
 # ── Row 3 (built here, printed last): left: mcp | right: time, cost

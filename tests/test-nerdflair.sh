@@ -324,7 +324,10 @@ test_renderer_row1_has_no_bullets() {
     assert_not_contains "$mode: no bullets" "$row" "·"
   done
   row=$(_render '{"mode": "full", "width": "120", "terminal_bell": "off", "chime_volume": "0", "chime_style": "random", "chime_events": "", "color": "vibrant"}' "$input" | _strip_ansi | tail -1)
-  assert_contains "row 3: time and cost spaced" "$row" "2m  "
+  assert_contains "row 3 without MCP: cost, two spaces, time" "$row" $'5.00  \xf3\xb0\x85\x90 2m'
+  jq -n '{mcpServers:{zeta:{}}}' > "$FAKE_HOME/.claude.json"
+  row=$(_render '{"mode": "full", "width": "120", "terminal_bell": "off", "chime_volume": "0", "chime_style": "random", "chime_events": "", "color": "vibrant"}' "$input" | _strip_ansi | tail -1)
+  assert_contains "row 3 with MCP: time, two spaces, cost" "$row" $'\xf3\xb0\x85\x90 2m  \xef\x85\x955.00'
   assert_not_contains "row 3: no bullets" "$row" "·"
   _teardown
 }
@@ -465,8 +468,7 @@ test_renderer_shows_cost() {
   local output
   output=$(_render "$state" "$(_make_input 42 12.50)" | _strip_ansi)
   assert_contains "cost in output" "$output" "12.50"
-  assert_contains "cost uses a plain dollar sign" "$output" '$12.50'
-  assert_not_contains "no Nerd Font dollar glyph" "$output" $'\xef\x85\x95'
+  assert_contains "dollar icon right against the cost" "$output" $'\xef\x85\x9512.50'
   _teardown
 }
 
@@ -890,6 +892,29 @@ test_renderer_ctx_auto_compact_off() {
   _teardown
 }
 
+# The compact layout folds the cost into the bar's right label.
+test_renderer_compact_cost_in_bar() {
+  _setup
+  local state='{"mode": "compact", "width": "100", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local bar
+  bar=$(_render "$state" "$(_make_input 42 12.50)" | _strip_ansi | sed -n 2p)
+  assert_contains "cost in the bar row" "$bar" '$12.50'
+  _teardown
+}
+
+# Without used_percentage the context fill comes from the transcript's last
+# usage entry.
+test_renderer_context_from_transcript_without_used_percentage() {
+  _setup
+  local state='{"mode": "full", "width": "100", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local t="$TMPDIR_ROOT/session.jsonl" input output
+  echo '{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":2,"cache_read_input_tokens":99998,"output_tokens":0}}}' > "$t"
+  input=$(jq --arg t "$t" '.transcript_path = $t | del(.context_window.used_percentage)' <<< "$(_make_input 42 5.00)")
+  output=$(_render "$state" "$input" | _strip_ansi)
+  assert_contains "fill from transcript" "$output" "100k/200k"
+  _teardown
+}
+
 test_renderer_zero_cost_not_shown() {
   _setup
   local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
@@ -1195,6 +1220,12 @@ test_renderer_mcp_compact_list() {
   assert_contains "one list behind the plug icon" "$(_strip_ansi <<< "$raw")" "$mcp_icon Chrome, Gmail, zeta, Cal"
   assert_contains "needs-auth dimmed at the end" "$raw" $'zeta, \033[38;2;118;103;107mCal'
   assert_not_contains "no per-source icons" "$(_strip_ansi <<< "$raw")" $'\xef\x92\xac'
+  # Several connectors waiting on re-auth are alphabetized among themselves.
+  jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Gmail","claude.ai Linear","claude.ai Google Calendar"]}' \
+    > "$FAKE_HOME/.claude.json"
+  _transcript_delta "$t" mcp__claude_ai_Linear__authenticate mcp__claude_ai_Linear__complete_authentication
+  raw=$(_render "$state" "$input" | _strip_ansi)
+  assert_contains "needs-auth alphabetized" "$raw" "zeta, Cal, Linear"
   # A row too narrow for the list drops needs-auth first, then folds names
   # into a count.
   jq -n '{mcpServers:{zeta:{}, "long-server-one":{}, "long-server-two":{}, "long-server-three":{}},
@@ -1763,6 +1794,57 @@ EOF
 # ════════════════════════════════════════════════════════════════
 # BELL HOOK TESTS
 # ════════════════════════════════════════════════════════════════
+
+# Uninstall removes only what nerdflair added: its statusLine and spinner
+# verbs, and its data folder. Other settings stay.
+test_config_uninstall_removes_nerdflair() {
+  _setup
+  _configure install >/dev/null 2>&1 || true
+  _configure spinner-verbs enable >/dev/null 2>&1 || true
+  jq '.theme = "dark"' "$FAKE_HOME/.claude/settings.json" > "$TMPDIR_ROOT/s.json" && mv "$TMPDIR_ROOT/s.json" "$FAKE_HOME/.claude/settings.json"
+  _configure uninstall >/dev/null 2>&1
+  local settings="$FAKE_HOME/.claude/settings.json"
+  assert_equals "statusLine removed" "$(jq -r 'has("statusLine")' "$settings")" "false"
+  assert_equals "spinner verbs removed" "$(jq -r 'has("spinnerVerbs")' "$settings")" "false"
+  assert_equals "other settings kept" "$(jq -r '.theme' "$settings")" "dark"
+  assert_equals "data folder removed" "$([[ -d "$FAKE_HOME/.claude/nerdflair" ]] && echo present || echo gone)" "gone"
+  _teardown
+}
+
+# A statusLine some other tool set is not nerdflair's to remove.
+test_config_uninstall_keeps_foreign_statusline() {
+  _setup
+  jq -n '{statusLine: {type: "command", command: "bash ~/bin/my-statusline.sh"}}' > "$FAKE_HOME/.claude/settings.json"
+  _configure uninstall >/dev/null 2>&1
+  assert_equals "foreign statusLine kept" "$(jq -r '.statusLine.command' "$FAKE_HOME/.claude/settings.json")" "bash ~/bin/my-statusline.sh"
+  _teardown
+}
+
+# chime-session sets this session's style by name (any case) or list number,
+# without touching the global style.
+test_config_chime_session_sets_style() {
+  _setup
+  echo '{"mode": "full", "chime_volume": "0", "chime_style": "random", "last_session": "sess-1"}' > "$FAKE_HOME/.claude/nerdflair/state.json"
+  local session="$FAKE_HOME/.claude/nerdflair/sessions/sess-1" first
+  _configure chime-session vibraphone >/dev/null 2>&1
+  assert_equals "set by name" "$(jq -r '.chime' "$session")" "Vibraphone"
+  first=$(find "$PLUGIN_ROOT/assets/audio" -mindepth 1 -maxdepth 1 -type d | sort | head -1)
+  _configure chime-session 1 >/dev/null 2>&1
+  assert_equals "set by number" "$(jq -r '.chime' "$session")" "$(basename "$first")"
+  assert_equals "global style unchanged" "$(_state_field chime_style)" "random"
+  assert_contains "lists styles" "$(_configure chime-session 2>&1 | _strip_ansi)" "Vibraphone"
+  _configure chime-session 999 >/dev/null 2>&1
+  assert_equals "bad number rejected" "$?" "1"
+  _teardown
+}
+
+# The layout message describes what each layout shows.
+test_config_layout_descriptions() {
+  _setup
+  assert_contains "full" "$(_configure layout full 2>&1 | _strip_ansi)" "MCP servers, time and cost"
+  assert_contains "minimal" "$(_configure layout minimal 2>&1 | _strip_ansi)" "context pill"
+  _teardown
+}
 
 test_bell_exits_early_when_all_disabled() {
   _setup
