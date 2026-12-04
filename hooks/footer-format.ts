@@ -3,6 +3,8 @@ export type TurnStats = {
   durationMs: number
   doneAt: string
   costUsd?: number
+  // Everything sent to the model over the turn's requests, cached or not.
+  inputTokens?: number
   outputTokens?: number
   apiMs: number
 }
@@ -26,16 +28,22 @@ export const formatDuration = (ms: number) => {
 export const formatClock = (ms: number) =>
   new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 
-const formatTokens = (n: number) =>
-  n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1_000 ? `${(n / 1_000).toFixed(1)}k` : `${n}`
+// "900", "4.2k", "85k", "1.2M": one decimal only while it says something.
+const formatTokens = (n: number) => {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
+  if (n >= 10_000) return `${Math.round(n / 1_000)}k`
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`
+  return `${n}`
+}
 
-// "$0.38 · 4.2k tokens · 61 tok/s", leaving out what the turn can't say:
-// a cost under a cent, no tokens, or a speed too noisy to mean anything.
-export const formatStats = ({ costUsd, outputTokens, apiMs }: TurnStats) => {
+// "$0.38 · 85k in · 4.2k out · 61 tok/s", leaving out what the turn can't
+// say: a cost under a cent, no tokens, or a speed too noisy to mean anything.
+export const formatStats = ({ costUsd, inputTokens, outputTokens, apiMs }: TurnStats) => {
   const parts: string[] = []
   if (costUsd !== undefined && costUsd >= 0.005) parts.push(`$${costUsd.toFixed(2)}`)
+  if (inputTokens) parts.push(`${formatTokens(inputTokens)} in`)
   if (outputTokens) {
-    parts.push(`${formatTokens(outputTokens)} tokens`)
+    parts.push(`${formatTokens(outputTokens)} out`)
     if (outputTokens >= MIN_TOKENS_FOR_SPEED && apiMs >= 1_000) {
       parts.push(`${Math.round(outputTokens / (apiMs / 1_000))} tok/s`)
     }
@@ -44,6 +52,6 @@ export const formatStats = ({ costUsd, outputTokens, apiMs }: TurnStats) => {
 }
 
 // The whole footer, in Claude Code's words with the figures after:
-// "✻ Worked for 1m 4s · 11:46 PM · $0.38 · 4.2k tokens · 61 tok/s".
+// "✻ Worked for 1m 4s until 11:46 PM · $0.38 · 85k in · 4.2k out · 61 tok/s".
 export const footerLine = (durationMs: number, stats: TurnStats) =>
-  [`✻ Worked for ${formatDuration(durationMs)}`, stats.doneAt, formatStats(stats)].filter(Boolean).join(' · ')
+  [`✻ Worked for ${formatDuration(durationMs)} until ${stats.doneAt}`, formatStats(stats)].filter(Boolean).join(' · ')

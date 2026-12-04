@@ -44,7 +44,13 @@ const playTurn = async (
     answer: 'done',
     isAborted: false,
     reason: 'answer',
-    usage: { input_tokens: 10, output_tokens: outputTokens, model: 'claude-opus-5-5' },
+    usage: {
+      input_tokens: 40_000,
+      cache_read_input_tokens: 30_000,
+      cache_creation_input_tokens: 15_000,
+      output_tokens: outputTokens,
+      model: 'claude-opus-5-5',
+    },
   } as never)
 }
 
@@ -70,22 +76,22 @@ const footerFor = async ($: Engine, on: On, turn: { durationMs: number; outputTo
   return line?.text
 }
 
-test("the footer shows the turn's cost, tokens and speed after the time", async ($, on) => {
+test("the footer shows the turn's cost, tokens in and out, and speed", async ($, on) => {
   // 4,200 tokens over 3s of API time
   expect(await footerFor($, on, { durationMs: 65_000, outputTokens: 4_200, before: 1.1, after: 1.48 })).toMatch(
-    /^✻ Worked for 1m 5s · [^·]+ · \$0\.38 · 4\.2k tokens · 1400 tok\/s$/,
+    /^✻ Worked for 1m 5s until [^·]+ · \$0\.38 · 85k in · 4\.2k out · 1400 tok\/s$/,
   )
 })
 
 test('a free turn leaves the cost out', async ($, on) => {
   expect(await footerFor($, on, { durationMs: 8_000, outputTokens: 900, before: 2, after: 2 })).toMatch(
-    /^✻ Worked for 8s · [^·]+ · 900 tokens · 300 tok\/s$/,
+    /^✻ Worked for 8s until [^·]+ · 85k in · 900 out · 300 tok\/s$/,
   )
 })
 
 test('a short reply leaves the speed out, since first-token wait swamps it', async ($, on) => {
   expect(await footerFor($, on, { durationMs: 6_000, outputTokens: 5, before: 1, after: 1.2 })).toMatch(
-    /^✻ Worked for 6s · [^·]+ · \$0\.20 · 5 tokens$/,
+    /^✻ Worked for 6s until [^·]+ · \$0\.20 · 85k in · 5 out$/,
   )
 })
 

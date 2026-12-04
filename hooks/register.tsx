@@ -51,6 +51,9 @@ export const register: Register = on => {
       durationMs: e.durationMs,
       doneAt: formatClock(await $.clock.now()),
       costUsd: before !== undefined && after !== undefined ? after - before : undefined,
+      inputTokens: e.usage
+        ? e.usage.input_tokens + e.usage.cache_read_input_tokens + e.usage.cache_creation_input_tokens
+        : undefined,
       outputTokens: e.usage?.output_tokens,
       apiMs: apiMs.get(e.turnId) ?? 0,
     })
