@@ -1651,7 +1651,7 @@ if [[ -n "$cost_segment" ]]; then
     row3_right+="${_chime_segment}${SEG_SEP}"
   fi
   if [[ -n "$time_segment" ]]; then
-    row3_right+="${time_segment} "  # one space: the dollar icon already marks the cost
+    row3_right+="${time_segment}${SEG_SEP}"
   fi
   row3_right+="$cost_segment"
 elif [[ -n "$_chime_segment" ]]; then
@@ -1696,7 +1696,7 @@ elif [[ -n "$time_segment" || -n "$cost_segment" || -n "$_chime_segment" ]]; the
   # No MCP servers — show cost/time/chime on the left instead of right
   if [[ -n "$cost_segment" ]]; then
     row3_left+="$cost_segment"
-    [[ -n "$time_segment" ]] && row3_left+=" ${time_segment}"
+    [[ -n "$time_segment" ]] && row3_left+="${SEG_SEP}${time_segment}"
   elif [[ -n "$time_segment" ]]; then
     row3_left+="$time_segment"
   fi
