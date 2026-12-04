@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- The session time on row 3 leads with a clock icon, like the other segments, and the cost has its dollar icon back (1.5.0 switched it to a plain `$`). Time and cost sit one space apart, since the dollar icon already sets the amount off
+
 ## 1.5.0 — 2026-12-03
 
 ### Changed

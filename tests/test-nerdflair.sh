@@ -313,7 +313,8 @@ test_renderer_model_state_words() {
 }
 
 # Row 1 separates folder, branch, model and style with spaces, not bullets,
-# in every layout; so does row 3's time and cost.
+# in every layout. Row 3's time and cost need only one space, since the
+# dollar icon sits right against the amount.
 test_renderer_row1_has_no_bullets() {
   _setup
   local mode row input
@@ -324,7 +325,10 @@ test_renderer_row1_has_no_bullets() {
     assert_not_contains "$mode: no bullets" "$row" "·"
   done
   row=$(_render '{"mode": "full", "width": "120", "terminal_bell": "off", "chime_volume": "0", "chime_style": "random", "chime_events": "", "color": "vibrant"}' "$input" | _strip_ansi | tail -1)
-  assert_contains "row 3: time and cost spaced" "$row" "2m  "
+  assert_contains "row 3 without MCP: cost, one space, time" "$row" $'5.00 \xf3\xb0\x85\x90 2m'
+  jq -n '{mcpServers:{zeta:{}}}' > "$FAKE_HOME/.claude.json"
+  row=$(_render '{"mode": "full", "width": "120", "terminal_bell": "off", "chime_volume": "0", "chime_style": "random", "chime_events": "", "color": "vibrant"}' "$input" | _strip_ansi | tail -1)
+  assert_contains "row 3 with MCP: time, one space, cost" "$row" $'\xf3\xb0\x85\x90 2m \xef\x85\x955.00'
   assert_not_contains "row 3: no bullets" "$row" "·"
   _teardown
 }
@@ -465,8 +469,7 @@ test_renderer_shows_cost() {
   local output
   output=$(_render "$state" "$(_make_input 42 12.50)" | _strip_ansi)
   assert_contains "cost in output" "$output" "12.50"
-  assert_contains "cost uses a plain dollar sign" "$output" '$12.50'
-  assert_not_contains "no Nerd Font dollar glyph" "$output" $'\xef\x85\x95'
+  assert_contains "dollar icon right against the cost" "$output" $'\xef\x85\x9512.50'
   _teardown
 }
 

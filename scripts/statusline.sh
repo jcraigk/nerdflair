@@ -1586,12 +1586,14 @@ fi
 
 # ── Build time + cost segments for row 3 ─────────────────────────
 time_segment=""
+time_icon=$'\xf3\xb0\x85\x90'  # U+F0150 nf-md-clock_outline
+cost_icon=$'\xef\x85\x95'       # U+F155 dollar
 
 TIME_COLOR="$MAUVE"
 api_fmt=""
 if [[ -n "$total_api_ms" && "$total_api_ms" -gt 999 ]] 2>/dev/null; then
   api_fmt=$(_fmt_duration "$total_api_ms")
-  time_segment="${TIME_COLOR}${api_fmt}${RESET}"
+  time_segment="${TIME_COLOR}${time_icon} ${api_fmt}${RESET}"
 fi
 
 COST_COLOR="${COST_GREEN}"
@@ -1599,7 +1601,7 @@ formatted_cost=$(printf '%.2f' "${cost:-0}")
 formatted_cost="$(_fmt_num "${formatted_cost%.*}").${formatted_cost#*.}"
 cost_segment=""
 if [[ "$formatted_cost" != "0.00" ]]; then
-  cost_segment="${COST_COLOR}\$${formatted_cost}${RESET}"
+  cost_segment="${COST_COLOR}${cost_icon}${formatted_cost}${RESET}"
 fi
 
 # ── Row 3 (built here, printed last): left: mcp | right: time, cost
@@ -1649,7 +1651,7 @@ if [[ -n "$cost_segment" ]]; then
     row3_right+="${_chime_segment}${SEG_SEP}"
   fi
   if [[ -n "$time_segment" ]]; then
-    row3_right+="${time_segment}${SEG_SEP}"
+    row3_right+="${time_segment} "  # one space: the dollar icon already marks the cost
   fi
   row3_right+="$cost_segment"
 elif [[ -n "$_chime_segment" ]]; then
@@ -1694,7 +1696,7 @@ elif [[ -n "$time_segment" || -n "$cost_segment" || -n "$_chime_segment" ]]; the
   # No MCP servers — show cost/time/chime on the left instead of right
   if [[ -n "$cost_segment" ]]; then
     row3_left+="$cost_segment"
-    [[ -n "$time_segment" ]] && row3_left+="${SEG_SEP}${time_segment}"
+    [[ -n "$time_segment" ]] && row3_left+=" ${time_segment}"
   elif [[ -n "$time_segment" ]]; then
     row3_left+="$time_segment"
   fi
