@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Added
-- The spinner drops its trailing ellipsis, since each spinner verb already leads with its own icon. This is nerdflair's first function hook (`hooks/register.ts`); Claude Code builds that don't load hooks modules keep the ellipsis (#7)
+- Each spinner verb's icon moves to the end of the phrase in place of the trailing ellipsis (`Chugging an estus flask` then the flask), and Claude Code's own verbs lose the ellipsis too. This is nerdflair's first function hook (`hooks/register.ts`); Claude Code builds that don't load hooks modules keep the icon in front and the ellipsis (#7)
 - A heads-up chime when context reaches 80% of the way to auto-compact, using the session's PreCompact sound. It plays once, and again only after compaction brings usage back down. Change the point with `/nerdflair chime-context <1-100>` or turn it off with `chime-context off` (#13)
 
 ### Changed
