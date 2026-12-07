@@ -176,21 +176,30 @@ JSONEOF
   printf '%s' "$json_input" | HOME="$FAKE_HOME" bash "$RENDERER"
 }
 
+# The turn footer as hooks/footer-format.ts draws it, in theme $1's time,
+# cost and tokens colors. The star before it is Claude Code's own, uncolored.
+render_footer() {
+  local rgb t c k
+  rgb=$(jq -r '.colors | [.time, .cost, .tokens] | map(.[1:] | ascii_downcase | explode
+    | map(if . >= 97 then . - 87 else . - 48 end) | "\(.[0]*16+.[1]);\(.[2]*16+.[3]);\(.[4]*16+.[5])") | join(" ")' \
+    "$SCRIPT_DIR/../assets/themes/$1.json")
+  read -r t c k <<< "$rgb"
+  local coins=$'\xf3\xb0\x9a\x95' up=$'\xe2\x96\xb4' down=$'\xe2\x96\xbe'
+  local watch=$'\xf3\xb0\x94\x9b' dollar=$'\xef\x85\x95'
+  printf '\033[38;2;153;153;153m✻ \033[38;2;%sm%s 85k%s 4.2k%s 61/s  \033[38;2;%sm%s 1m 24s  \033[38;2;%sm%s0.38\033[0m\n' \
+    "$k" "$coins" "$up" "$down" "$t" "$watch" "$c" "$dollar"
+}
+
 # ── Main preview: the status line under a mock Claude Code prompt ──
 if [[ "${1:-}" == "main" ]]; then
   cols=${COLUMNS:-$(tput cols 2>/dev/null || echo 98)}
   rule=$(printf '%*s' "$cols" '' | sed 's/ /─/g')
   ORANGE='\033[38;2;215;119;87m'; GRAY='\033[38;2;100;100;100m'; RST='\033[0m'
-  DIM='\033[38;2;153;153;153m'
-  # The turn footer as hooks/footer-format.ts draws it, in the default theme.
-  F_TIME='\033[38;2;145;130;155m'; F_COST='\033[38;2;90;120;82m'; F_TOK='\033[38;2;95;140;150m'
-  coins=$'\xf3\xb0\x9a\x95'; up=$'\xe2\x96\xb4'; down=$'\xe2\x96\xbe'
-  watch=$'\xf3\xb0\x94\x9b'; dollar=$'\xef\x85\x95'
   # The spinner and the turn footer never show at once; both appear so the
   # preview shows the spinner verbs and the turn stats together.
   printf '\n%b✢ 🎯 Bullseyeing womp rats…%b\n\n' "$ORANGE" "$RST"
-  printf '%b✻ %b%s 85k%s 4.2k%s 61/s  %b%s 1m 24s  %b%s0.38%b\n\n' \
-    "$DIM" "$F_TOK" "$coins" "$up" "$down" "$F_TIME" "$watch" "$F_COST" "$dollar" "$RST"
+  render_footer default
+  printf '\n'
   printf '%b%s%b\n' "$GRAY" "$rule" "$RST"
   printf '%b❯%b \033[7m \033[0m\n' "$GRAY" "$RST"
   printf '%b%s%b\n' "$GRAY" "$rule" "$RST"
@@ -201,19 +210,22 @@ if [[ "${1:-}" == "main" ]]; then
 fi
 
 # ── Theme gallery: every theme of one background, full layout ─────
-# Usage: screenshot.sh themes [dark|light]. Capture dark themes on a black
-# terminal and light themes on a white one.
+# Usage: screenshot.sh themes [dark|light] [ids...]. Capture dark themes on a
+# black terminal and light themes on a white one. Each theme's status line is
+# followed by its turn footer.
 if [[ "${1:-}" == "themes" ]]; then
   # shellcheck source=lib.sh
   source "$SCRIPT_DIR/lib.sh"
   # shellcheck source=theme.sh
   source "$SCRIPT_DIR/theme.sh"
   _shot_bg="${2:-dark}"
-  SHOT_GAP='\n\n'  # one blank line between themes
+  SHOT_GAP='\n'  # one blank line between themes (the footer ends its line)
   SHOT_LABEL_COLOR='\033[1;38;2;120;120;120m'  # theme names, readable on black or white
   _shot_ids="${*:3}"  # optional: only these themes
   for _shot_id in ${_shot_ids:-$(_nf_theme_ids "$_shot_bg")}; do
     render_variation "full" "$_shot_id" "" "$(_nf_theme_name "$_shot_id")"
+    printf '\n'  # the status line ends without a newline
+    render_footer "$_shot_id"
   done
   printf '\n\n'
   exit 0
