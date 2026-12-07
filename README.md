@@ -16,9 +16,16 @@
 ![nerdflair preview](assets/images/preview-main.png)
 
 <details>
-<summary><strong>Layout and color variations</strong></summary>
+<summary><strong>Layout variations</strong></summary>
 
 ![nerdflair variations](assets/images/preview-variations.png)
+
+</details>
+
+<details>
+<summary><strong>Color themes</strong></summary>
+
+![nerdflair themes](assets/images/preview-themes.png)
 
 </details>
 
@@ -38,7 +45,7 @@ Restart Claude Code after install for the changes to take effect.
 
 - **3 layout modes:** full (3 rows), compact (2 rows), minimal (1 row)
 - **Context bar:** color shifts from green to red as context fills. The bar spans the auto-compact window (400K on 1M models by default, or whatever `/autocompact`, `autoCompactWindow` or `CLAUDE_CODE_AUTO_COMPACT_WINDOW` set), with a marker where compaction fires; with auto-compaction off it spans the full context and the marker hides
-- **3 color palettes**: vibrant (full color), muted (desaturated), mono (grayscale)
+- **17 color themes:** 11 for dark terminals (nerdflair's own vibrant, muted and mono, plus Dracula, Nord, Gruvbox, Catppuccin Mocha, Tokyo Night, Rosé Pine, One Dark and Solarized) and 6 for light ones (Solarized, Gruvbox, Catppuccin Latte, Rosé Pine Dawn, Tokyo Night Day and the grayscale Paper). A theme colors the whole status line and the turn stats. Set `random` and each new session gets its own theme to match your terminal's background, kept until the session ends
 - **Custom spinner verbs:** 150 themed thinking/working phrases
 - **Turn stats:** the line that closes each turn shows its tokens in and out, generation speed, how long it ran and its cost, with the status line's icons (terminal only, on Claude Code builds that load plugin hooks modules)
 - **Terminal bell**: (tab indicator) on Notification, PermissionRequest, and Stop events
@@ -91,6 +98,8 @@ Installing only puts the font files on disk; your terminal won't use it until yo
 
 Use the `/nerdflair` command to configure the statusline:
 
+Try `/nerdflair theme` to see the color themes, then `/nerdflair theme nord` (or any other) to switch, or `/nerdflair theme random` for a different one each session. Random picks themes for your terminal's background, working it out from Claude Code's own theme setting or, failing that, from the terminal; if it hands you dark themes on a light terminal, run `/nerdflair background light` (or `dark` for the reverse).
+
 <details>
 <summary><strong>Command reference</strong></summary>
 
@@ -100,13 +109,13 @@ Use the `/nerdflair` command to configure the statusline:
 | `/nerdflair install` | Install or upgrade (font check, settings.json config; preserves existing settings) |
 | `/nerdflair uninstall` | Remove nerdflair from settings and clean up data |
 | `/nerdflair info` | Show current settings without changing anything |
+| `/nerdflair background [auto\|dark\|light]` | Which themes `random` picks from (auto follows Claude Code's theme, then the terminal) |
 | `/nerdflair chime-context [1-100\|off]` | Chime once when context is that far to auto-compact (default 80) |
 | `/nerdflair chime-events` | Show/toggle which events play chimes |
 | `/nerdflair chime-long-turn [seconds\|off]` | Chime and ring on Stop only after turns that long (default 30; off = every turn) |
 | `/nerdflair chime-session [style]` | Set chime style for this session only (plays preview) |
 | `/nerdflair chime-style [style]` | Set or cycle global chime style (random, BalladPiano, ...) |
 | `/nerdflair chime-volume [0-100]` | Set chime volume (0 = muted) |
-| `/nerdflair color-palette [mode]` | Set or cycle palette (vibrant, muted, mono) |
 | `/nerdflair layout [mode]` | Set or cycle layout (full, compact, minimal) |
 | `/nerdflair mcp-alias [name display]` | List MCP display overrides, or show a server under another name |
 | `/nerdflair mcp-hide <name>` | Leave an MCP server out of the list |
@@ -114,6 +123,8 @@ Use the `/nerdflair` command to configure the statusline:
 | `/nerdflair mcp-show <name>` | Remove an alias or hide for an MCP server |
 | `/nerdflair spinner-verbs [enable\|disable]` | Toggle custom spinner verbs on/off |
 | `/nerdflair terminal-bell` | Toggle terminal bell on/off (tab indicator) |
+| `/nerdflair theme [name\|random]` | List the themes, or set one; `random` gives each new session its own (`color-palette` still works) |
+| `/nerdflair theme-session <name>` | Set the theme for this session only |
 | `/nerdflair width [auto\|50-150]` | Set layout width |
 
 </details>
@@ -131,7 +142,7 @@ Four bash scripts, a shared library (`scripts/lib.sh`), one JSON state file, and
 - **Hook Handler** (`hooks/bell.sh`) — Fired on Claude Code events. Sends terminal bell and plays audio chimes (macOS, Linux) based on user-defined config.
 - **Hooks Module** (`hooks/register.tsx`) — Loaded by Claude Code builds that support plugin hooks modules. Times each turn and its requests, and draws the turn stats on the line that closes the turn.
 
-All settings persist in `~/.claude/nerdflair/state.json`. Per-session data (chime style) is stored as JSON in `~/.claude/nerdflair/sessions/` and cleaned up automatically. Git status is cached for a few seconds in `~/.claude/nerdflair/cache/`.
+All settings persist in `~/.claude/nerdflair/state.json`. Each color theme is a JSON file in `assets/themes/`, read by both the renderer and the hooks module. Per-session data (chime style, and the theme when it is random) is stored as JSON in `~/.claude/nerdflair/sessions/` and cleaned up automatically. Git status is cached for a few seconds in `~/.claude/nerdflair/cache/`.
 
 
 ## Update

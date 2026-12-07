@@ -109,7 +109,7 @@ render_variation() {
 
   # Section header: centered label
   if [[ -n "$label" ]]; then
-    local LABEL_COLOR='\033[1;38;2;35;38;42m'
+    local LABEL_COLOR="${SHOT_LABEL_COLOR:-\033[1;38;2;35;38;42m}"
     local HEADER_RESET='\033[0m'
     local cols
     cols=${COLUMNS:-$(tput cols 2>/dev/null || echo 80)}
@@ -118,14 +118,14 @@ render_variation() {
     (( pad < 0 )) && pad=0
     local spaces
     spaces=$(printf '%*s' "$pad" '')
-    printf '\n\n%s%b%s%b\n' "$spaces" "$LABEL_COLOR" "$label" "$HEADER_RESET"
+    printf "${SHOT_GAP-\\n\\n}%s%b%s%b\\n" "$spaces" "$LABEL_COLOR" "$label" "$HEADER_RESET"
   else
     printf '\n\n'
   fi
 
   # Write state file into the sandboxed HOME
   cat > "$FAKE_HOME/.claude/nerdflair/state.json" << STATEEOF
-{"mode": "$mode", "width": "auto", "terminal_bell": "on", "chime_volume": "0.6", "chime_style": "random", "chime_events": "Stop", "chime_context": "0", "color": "$color", "last_session": "$SESSION_ID"}
+{"mode": "$mode", "width": "auto", "terminal_bell": "on", "chime_volume": "0.6", "chime_style": "random", "chime_events": "Stop", "chime_context": "0", "theme": "$color", "last_session": "$SESSION_ID"}
 STATEEOF
 
   # Write session file as JSON (chime style)
@@ -200,12 +200,30 @@ if [[ "${1:-}" == "main" ]]; then
   exit 0
 fi
 
-# ── (1) Full layout × 3 color modes ─────────────────────────────
-render_variation "full" "vibrant" "" "Color: vibrant"
+# ── Theme gallery: every theme of one background, full layout ─────
+# Usage: screenshot.sh themes [dark|light]. Capture dark themes on a black
+# terminal and light themes on a white one.
+if [[ "${1:-}" == "themes" ]]; then
+  # shellcheck source=lib.sh
+  source "$SCRIPT_DIR/lib.sh"
+  # shellcheck source=theme.sh
+  source "$SCRIPT_DIR/theme.sh"
+  _shot_bg="${2:-dark}"
+  SHOT_GAP='\n\n'  # one blank line between themes
+  SHOT_LABEL_COLOR='\033[1;38;2;120;120;120m'  # theme names, readable on black or white
+  for _shot_id in $(_nf_theme_ids "$_shot_bg"); do
+    render_variation "full" "$_shot_id" "" "$(_nf_theme_name "$_shot_id")"
+  done
+  printf '\n\n'
+  exit 0
+fi
 
-render_variation "full" "muted"   "" "Color: muted"
+# ── (1) Full layout × 3 themes ───────────────────────────────────
+render_variation "full" "vibrant" "" "Theme: vibrant"
 
-render_variation "full" "mono"    "" "Color: mono"
+render_variation "full" "muted"   "" "Theme: muted"
+
+render_variation "full" "mono"    "" "Theme: mono"
 
 # ── (2) Compact layout ───────────────────────────────────────────
 render_variation "compact" "vibrant" "" "Layout: compact"

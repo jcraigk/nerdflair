@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Added
+- Color themes: 17 looks for the whole status line and the turn footer, set with `/nerdflair theme <name>`. Eleven suit dark terminals (vibrant, muted and mono, plus Dracula, Nord, Gruvbox Dark, Catppuccin Mocha, Tokyo Night, Rosé Pine, One Dark and Solarized Dark) and six suit light ones (Solarized Light, Gruvbox Light, Catppuccin Latte, Rosé Pine Dawn, Tokyo Night Day and the grayscale Paper). `/nerdflair theme` lists them
+- `/nerdflair theme random` gives each new session its own theme, picked for the terminal's background and kept until the session ends. `/nerdflair theme-session <name>` sets one session's theme
+- `/nerdflair background auto|dark|light` says which themes random picks from. `auto` follows Claude Code's own theme setting, then the terminal
+
+### Changed
+- `/nerdflair color-palette` is now another name for `theme`, and your palette carries over as your theme. With no name it lists the themes instead of cycling through three
+- The context bar's colors are blended from each theme's few stops, so vibrant, muted and mono's bars shift slightly
+
 ## 1.8.1 — 2026-12-06
 
 ### Changed

@@ -1,6 +1,6 @@
 ---
 name: nerdflair
-description: Configure or install the nerdflair statusline. Use when user asks to set up, setup, install, configure, toggle, or change the statusline layout, mode, terminal-bell, chimes, color-palette, spinner-verbs, width, or MCP server names shown.
+description: Configure or install the nerdflair statusline. Use when user asks to set up, setup, install, configure, toggle, or change the statusline layout, mode, terminal-bell, chimes, color theme, color-palette, spinner-verbs, width, or MCP server names shown.
 allowed-tools:
   - Bash
   - Read
@@ -28,17 +28,17 @@ nerdflair
 
 Current settings:
   layout: full   width: auto
-  terminal-bell: on   chimes: on (BalladPiano)   color-palette: vibrant
+  terminal-bell: on   chimes: on (BalladPiano)   theme: vibrant   background: auto (dark)
   mcp-list: compact
 
 Commands:
+  /nerdflair background [auto|dark|light]  Which themes random picks from
   /nerdflair chime-context [1-100|off]  Chime once when context nears auto-compact (default 80)
   /nerdflair chime-events       Show/toggle which events play chimes
   /nerdflair chime-long-turn [seconds|off]  Chime on Stop only after long turns (default 30; off = every turn)
   /nerdflair chime-session [style] Set chime for this session only (plays preview)
   /nerdflair chime-style [style]   Set or cycle global chime style (random, BalladPiano, ...)
   /nerdflair chime-volume [0-100]  Set chime volume (0 = muted)
-  /nerdflair color-palette [mode]  Set or cycle palette (vibrant, muted, mono)
   /nerdflair info                Show current settings without changing anything
   /nerdflair install             Install or upgrade (font check, settings.json; preserves settings)
   /nerdflair layout [mode]      Set or cycle layout (full, compact, minimal)
@@ -48,6 +48,8 @@ Commands:
   /nerdflair mcp-show <name>    Remove an alias or hide for an MCP server
   /nerdflair spinner-verbs      Toggle custom spinner verbs on/off (or: enable | disable)
   /nerdflair terminal-bell      Toggle terminal bell on/off (tab indicator)
+  /nerdflair theme [name|random]  List the color themes, or set one (random: one per session)
+  /nerdflair theme-session <name>  Set the theme for this session only
   /nerdflair uninstall           Remove nerdflair from settings and clean up data
   /nerdflair width [auto|50-150]   Set layout width
 ```
@@ -218,9 +220,25 @@ Chime once when context is 90% of the way to auto-compact (`off` = never):
 bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" chime-context 90
 ```
 
-Cycle color palette (vibrant, muted, mono):
+List the color themes, dark and light, marking the current one:
 ```bash
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" color-palette
+bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" theme
+```
+
+Set a theme, or `random` for a different one each new session:
+```bash
+bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" theme nord
+bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" theme random
+```
+
+Set the theme for the current session only:
+```bash
+bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" theme-session dracula
+```
+
+Tell random which background to pick themes for (auto works it out):
+```bash
+bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" background light
 ```
 
 Toggle terminal bell on/off (tab indicator on Notification, PermissionRequest, Stop):
@@ -307,11 +325,13 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" spinner-verbs enable
 bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" spinner-verbs disable
 ```
 
-### Color Palette
-- **color-palette**: cycles the color palette: vibrant, muted, mono, then back to vibrant
-- **vibrant**: full-color palette (blues, greens, ambers, reds)
-- **muted**: same hues as vibrant but desaturated (~40% saturation) for a subdued look
-- **mono**: grayscale only -- all text and progress bar gradients use shades of gray
+### Color Themes
+- A theme colors the whole status line (folder, branch, model, style, edits, diff, context bar, MCP list, time, cost) and the turn stats line. Each is a JSON file in `assets/themes/`.
+- **Dark terminals:** `vibrant` (the default, full color), `muted` (vibrant's hues, desaturated), `mono` (grayscale), `dracula`, `nord`, `gruvbox-dark`, `catppuccin-mocha`, `tokyo-night`, `rose-pine`, `one-dark`, `solarized-dark`
+- **Light terminals:** `solarized-light`, `gruvbox-light`, `catppuccin-latte`, `rose-pine-dawn`, `tokyo-night-day`, `paper` (grayscale)
+- **theme random**: each new session picks a theme for the terminal's background, avoiding the last few picks, and keeps it until the session ends. Setting a theme by name applies to the current session at once.
+- **background**: `auto` (the default) follows Claude Code's own theme setting, then the terminal's `COLORFGBG`, then assumes dark; `dark` or `light` overrides it. Only random uses it: a theme set by name is used whatever the background.
+- `color-palette` and `color` are older names for `theme`.
 
 ### MCP List
 - The full layout's third row lists MCP servers in one alphabetized list behind the plug icon (compact, the default), with connectors needing re-auth dimmed at the end. With `mcp-list grouped` they are grouped by source instead: terminal for local servers, plug for plugin servers, cloud for claude.ai connectors, clicking mouse cursor for built-ins (Chrome). Connectors are taken from the session's live tool list, so removed or disconnected ones drop out; connectors needing re-auth appear dimmed at the end of the cloud group and are dropped first when space is short.
@@ -342,4 +362,4 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" uninstall
 ```
 
 ### Legacy command aliases
-Older names still work and map onto the commands above: `bell` (terminal-bell), `chimes` (toggle mute), `bell-sound` / `audio-style` (chime-style), `audio-events` (chime-events), `volume` (chime-volume), `spinner` (spinner-verbs), `color` (color-palette), `-w` / `--width` (width), and a bare layout name such as `/nerdflair compact` (layout). Prefer the canonical names in new instructions.
+Older names still work and map onto the commands above: `bell` (terminal-bell), `chimes` (toggle mute), `bell-sound` / `audio-style` (chime-style), `audio-events` (chime-events), `volume` (chime-volume), `spinner` (spinner-verbs), `color-palette` and `color` (theme), `-w` / `--width` (width), and a bare layout name such as `/nerdflair compact` (layout). Prefer the canonical names in new instructions.
