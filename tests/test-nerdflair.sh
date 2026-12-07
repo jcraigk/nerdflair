@@ -1579,26 +1579,6 @@ test_config_terminal_bell_toggle() {
   _teardown
 }
 
-test_config_color_cycle() {
-  _setup
-  _configure color-palette vibrant >/dev/null 2>&1
-  assert_equals "color vibrant" "$(_state_field "color")" "vibrant"
-  _configure color-palette >/dev/null 2>&1
-  assert_equals "vibrant -> muted" "$(_state_field "color")" "muted"
-  _configure color-palette >/dev/null 2>&1
-  assert_equals "muted -> mono" "$(_state_field "color")" "mono"
-  _configure color-palette >/dev/null 2>&1
-  assert_equals "mono -> vibrant" "$(_state_field "color")" "vibrant"
-  _teardown
-}
-
-test_config_color_direct_set() {
-  _setup
-  _configure color-palette mono >/dev/null 2>&1
-  assert_equals "set mono" "$(_state_field "color")" "mono"
-  _teardown
-}
-
 test_config_mcp_list() {
   _setup
   _configure layout full >/dev/null 2>&1
@@ -1798,7 +1778,7 @@ test_config_legacy_default_color_migrated() {
 EOF
   # Any state-writing action should migrate "default" -> "vibrant"
   _configure layout >/dev/null 2>&1
-  assert_equals "default migrated to vibrant" "$(_state_field "color")" "vibrant"
+  assert_equals "default migrated to vibrant" "$(_state_field "theme")" "vibrant"
   _teardown
 }
 
@@ -2367,6 +2347,114 @@ test_blend_endpoints() {
   assert_equals "end" "$(_with_theme_lib '_nf_blend "0;0;0" "100;50;10" 5 5')" "100;50;10"
   assert_equals "middle" "$(_with_theme_lib '_nf_blend "0;0;0" "100;50;10" 1 2')" "50;25;5"
   assert_equals "downward" "$(_with_theme_lib '_nf_blend "100;50;10" "0;0;0" 1 2')" "50;25;5"
+  _teardown
+}
+
+test_state_migrates_color_to_theme() {
+  _setup
+  echo '{"mode": "full", "width": "auto", "color": "mono"}' > "$FAKE_HOME/.claude/nerdflair/state.json"
+  assert_contains "info shows the migrated theme" "$(_configure info 2>&1 | _strip_ansi)" "theme: mono"
+  _configure layout compact >/dev/null 2>&1
+  assert_equals "written as theme" "$(_state_field theme)" "mono"
+  assert_equals "color is no longer written" "$(jq 'has("color")' "$FAKE_HOME/.claude/nerdflair/state.json")" "false"
+  _teardown
+}
+
+test_configure_theme_sets_theme() {
+  _setup
+  _configure theme muted >/dev/null 2>&1
+  assert_equals "theme set" "$(_state_field theme)" "muted"
+  _configure theme random >/dev/null 2>&1
+  assert_equals "random set" "$(_state_field theme)" "random"
+  _teardown
+}
+
+test_configure_theme_rejects_unknown() {
+  _setup
+  _configure theme muted >/dev/null 2>&1
+  local rc=0 out
+  out=$(_configure theme nope 2>&1) || rc=$?
+  assert_exit_code "unknown theme exits nonzero" "1" "$rc"
+  assert_contains "lists valid themes" "$out" "vibrant"
+  assert_equals "theme unchanged" "$(_state_field theme)" "muted"
+  rc=0
+  _configure theme ../vibrant >/dev/null 2>&1 || rc=$?
+  assert_exit_code "unsafe id exits nonzero" "1" "$rc"
+  _teardown
+}
+
+test_configure_theme_lists_themes() {
+  _setup
+  _configure theme mono >/dev/null 2>&1
+  local out
+  out=$(_configure theme 2>&1 | _strip_ansi)
+  assert_contains "shows names" "$out" "Vibrant"
+  assert_contains "shows ids" "$out" "vibrant"
+  assert_contains "groups dark themes" "$out" "Dark"
+  assert_contains "marks the current theme" "$out" "mono  ◄"
+  assert_contains "offers random" "$out" "random"
+  _teardown
+}
+
+test_configure_color_palette_alias() {
+  _setup
+  _configure color-palette mono >/dev/null 2>&1
+  assert_equals "color-palette sets theme" "$(_state_field theme)" "mono"
+  _configure color muted >/dev/null 2>&1
+  assert_equals "color sets theme" "$(_state_field theme)" "muted"
+  assert_contains "no argument lists" "$(_configure color-palette 2>&1 | _strip_ansi)" "Vibrant"
+  assert_equals "listing changes nothing" "$(_state_field theme)" "muted"
+  _teardown
+}
+
+test_configure_background() {
+  _setup
+  _configure background light >/dev/null 2>&1
+  assert_equals "light" "$(_state_field background)" "light"
+  _configure background dark >/dev/null 2>&1
+  assert_equals "dark" "$(_state_field background)" "dark"
+  _configure background auto >/dev/null 2>&1
+  assert_equals "auto" "$(_state_field background)" "auto"
+  local rc=0
+  _configure background purple >/dev/null 2>&1 || rc=$?
+  assert_exit_code "unknown background exits nonzero" "1" "$rc"
+  assert_contains "info shows it" "$(_configure info 2>&1 | _strip_ansi)" "background: auto (dark)"
+  _teardown
+}
+
+test_configure_theme_session() {
+  _setup
+  _configure theme vibrant >/dev/null 2>&1
+  jq '.last_session = "s-theme"' "$FAKE_HOME/.claude/nerdflair/state.json" > "$TMPDIR_ROOT/s.json" && mv "$TMPDIR_ROOT/s.json" "$FAKE_HOME/.claude/nerdflair/state.json"
+  mkdir -p "$FAKE_HOME/.claude/nerdflair/sessions"
+  printf '{"chime":"BalladPiano"}' > "$FAKE_HOME/.claude/nerdflair/sessions/s-theme"
+  _configure theme-session mono >/dev/null 2>&1
+  assert_equals "session theme written" "$(jq -r '.theme' "$FAKE_HOME/.claude/nerdflair/sessions/s-theme")" "mono"
+  assert_equals "chime kept" "$(jq -r '.chime' "$FAKE_HOME/.claude/nerdflair/sessions/s-theme")" "BalladPiano"
+  assert_equals "global unchanged" "$(_state_field theme)" "vibrant"
+  local rc=0
+  _configure theme-session random >/dev/null 2>&1 || rc=$?
+  assert_exit_code "random is not a session theme" "1" "$rc"
+  rc=0
+  _configure theme-session nope >/dev/null 2>&1 || rc=$?
+  assert_exit_code "unknown session theme exits nonzero" "1" "$rc"
+  _teardown
+}
+
+test_background_auto_reads_claude_theme() {
+  _setup
+  local cfg="$FAKE_HOME/.claude.json"
+  echo '{"theme":"light-ansi"}' > "$cfg"
+  assert_equals "light-ansi" "$(_with_theme_lib '_nf_read_state; _nf_resolve_background')" "light"
+  echo '{"theme":"dark-daltonized"}' > "$cfg"
+  assert_equals "dark-daltonized" "$(_with_theme_lib '_nf_read_state; _nf_resolve_background')" "dark"
+  echo '{"theme":"auto"}' > "$cfg"
+  assert_equals "auto with a light COLORFGBG" "$(COLORFGBG='0;15' _with_theme_lib '_nf_read_state; _nf_resolve_background')" "light"
+  assert_equals "auto with a dark COLORFGBG" "$(COLORFGBG='15;0' _with_theme_lib '_nf_read_state; _nf_resolve_background')" "dark"
+  rm -f "$cfg"
+  assert_equals "nothing set" "$(COLORFGBG= _with_theme_lib '_nf_read_state; _nf_resolve_background')" "dark"
+  echo '{"background":"light"}' > "$FAKE_HOME/.claude/nerdflair/state.json"
+  assert_equals "explicit setting wins" "$(_with_theme_lib '_nf_read_state; _nf_resolve_background')" "light"
   _teardown
 }
 

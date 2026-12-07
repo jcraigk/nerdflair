@@ -11,7 +11,8 @@ NF_SETTINGS_FILE="$HOME/.claude/settings.json"
 # ── Defaults ─────────────────────────────────────────────────────
 NF_DEFAULT_MODE="full"
 NF_DEFAULT_WIDTH="auto"
-NF_DEFAULT_COLOR="vibrant"
+NF_DEFAULT_THEME="vibrant"  # a theme id from assets/themes, or random
+NF_DEFAULT_BACKGROUND="auto"  # auto, dark or light: which themes random picks from
 NF_DEFAULT_TERMINAL_BELL="on"
 NF_DEFAULT_CHIME_SOUND="Glass"
 NF_DEFAULT_CHIME_STYLE="random"
@@ -70,7 +71,7 @@ _nf_read_state() {
     _json=$(jq -r '[
       .mode // "",
       .width // "",
-      .color // "",
+      .theme // "",
       .terminal_bell // "",
       .chime_sound // "",
       .chime_style // "",
@@ -84,7 +85,9 @@ _nf_read_state() {
       .bell // "",
       .audio_style // "",
       .audio_events // "",
-      .bell_volume // ""
+      .bell_volume // "",
+      .background // "",
+      .color // ""
     ] | map(tostring) | join("\u001f")' "$NF_STATE_FILE" 2>/dev/null) || {
       printf "nerdflair: %s is not valid JSON; using defaults\n" "$NF_STATE_FILE" >&2
       _json=""
@@ -92,17 +95,25 @@ _nf_read_state() {
 
     # Unit separator, not tab: tab is IFS whitespace and collapses empty fields.
     IFS=$'\x1f' read -r \
-      NF_CUR_MODE NF_CUR_WIDTH NF_CUR_COLOR \
+      NF_CUR_MODE NF_CUR_WIDTH NF_CUR_THEME \
       NF_CUR_TERMINAL_BELL NF_CUR_CHIME_SOUND NF_CUR_CHIME_STYLE \
       NF_CUR_CHIME_EVENTS NF_CUR_CHIME_VOLUME NF_CUR_LAST_SESSION NF_CUR_SPINNER_VERBS \
       NF_CUR_MCP_LIST NF_CUR_CHIME_LONG_TURN NF_CUR_CHIME_CONTEXT _old_bell _old_audio_style _old_audio_events _old_bell_volume \
+      NF_CUR_BACKGROUND _old_color \
       <<< "$_json"
   fi
 
   # Apply defaults
   NF_CUR_MODE="${NF_CUR_MODE:-$NF_DEFAULT_MODE}"
   NF_CUR_WIDTH="${NF_CUR_WIDTH:-$NF_DEFAULT_WIDTH}"
-  NF_CUR_COLOR="${NF_CUR_COLOR:-$NF_DEFAULT_COLOR}"
+  # Legacy migration: the "color" palette becomes the theme of the same name;
+  # its "default" was vibrant.
+  if [[ -z "${NF_CUR_THEME:-}" && -n "${_old_color:-}" ]]; then
+    NF_CUR_THEME="$_old_color"
+    [[ "$NF_CUR_THEME" == "default" ]] && NF_CUR_THEME="vibrant"
+  fi
+  NF_CUR_THEME="${NF_CUR_THEME:-$NF_DEFAULT_THEME}"
+  case "${NF_CUR_BACKGROUND:-}" in auto|dark|light) ;; *) NF_CUR_BACKGROUND="$NF_DEFAULT_BACKGROUND" ;; esac
   NF_CUR_TERMINAL_BELL="${NF_CUR_TERMINAL_BELL:-}"
   NF_CUR_CHIME_SOUND="${NF_CUR_CHIME_SOUND:-$NF_DEFAULT_CHIME_SOUND}"
   NF_CUR_CHIME_STYLE="${NF_CUR_CHIME_STYLE:-}"
@@ -113,11 +124,6 @@ _nf_read_state() {
   [[ "${NF_CUR_CHIME_LONG_TURN:-}" =~ ^[0-9]+$ ]] || NF_CUR_CHIME_LONG_TURN="$NF_DEFAULT_CHIME_LONG_TURN"
   [[ "${NF_CUR_CHIME_CONTEXT:-}" =~ ^(100|[1-9]?[0-9])$ ]] || NF_CUR_CHIME_CONTEXT="$NF_DEFAULT_CHIME_CONTEXT"
   case "${NF_CUR_MCP_LIST:-}" in grouped|compact) ;; *) NF_CUR_MCP_LIST="$NF_DEFAULT_MCP_LIST" ;; esac
-
-  # Legacy migration: "default" color becomes "vibrant"
-  if [[ "$NF_CUR_COLOR" == "default" ]]; then
-    NF_CUR_COLOR="vibrant"
-  fi
 
   # Legacy migration: old "bell" field becomes terminal_bell + chime_volume
   if [[ -z "$NF_CUR_TERMINAL_BELL" && -n "${_old_bell:-}" ]]; then
@@ -195,10 +201,11 @@ _nf_write_state() {
 }
 _nf_write_state_unlocked() {
 
-  # Preserve chime_recent_styles and mcp_aliases from existing file
-  local recent_styles="[]" mcp_aliases="{}"
+  # Preserve chime_recent_styles, theme_recent and mcp_aliases from existing file
+  local recent_styles="[]" recent_themes="[]" mcp_aliases="{}"
   if [[ -f "$NF_STATE_FILE" ]]; then
     recent_styles=$(jq -c '.chime_recent_styles // []' "$NF_STATE_FILE" 2>/dev/null || echo "[]")
+    recent_themes=$(jq -c '.theme_recent // [] | if type == "array" then . else [] end' "$NF_STATE_FILE" 2>/dev/null || echo "[]")
     mcp_aliases=$(jq -c '.mcp_aliases // {} | if type == "object" then . else {} end' "$NF_STATE_FILE" 2>/dev/null || echo "{}")
   fi
 
@@ -210,13 +217,15 @@ _nf_write_state_unlocked() {
     --arg chime_volume "$NF_CUR_CHIME_VOLUME" \
     --arg chime_style "$NF_CUR_CHIME_STYLE" \
     --arg chime_events "$NF_CUR_CHIME_EVENTS" \
-    --arg color "$NF_CUR_COLOR" \
+    --arg theme "$NF_CUR_THEME" \
+    --arg background "$NF_CUR_BACKGROUND" \
     --arg last_session "$NF_CUR_LAST_SESSION" \
     --arg spinner_verbs "$NF_CUR_SPINNER_VERBS" \
     --arg mcp_list "$NF_CUR_MCP_LIST" \
     --arg chime_long_turn "$NF_CUR_CHIME_LONG_TURN" \
     --arg chime_context "$NF_CUR_CHIME_CONTEXT" \
     --argjson recent "$recent_styles" \
+    --argjson recent_themes "$recent_themes" \
     --argjson mcp_aliases "$mcp_aliases" \
     '{
       mode: $mode,
@@ -228,7 +237,9 @@ _nf_write_state_unlocked() {
       chime_events: $chime_events,
       chime_long_turn: $chime_long_turn,
       chime_context: $chime_context,
-      color: $color,
+      theme: $theme,
+      background: $background,
+      theme_recent: $recent_themes,
       last_session: $last_session,
       spinner_verbs: $spinner_verbs,
       mcp_list: $mcp_list,

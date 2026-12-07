@@ -36,6 +36,55 @@ _nf_theme_background() {
   [[ "$bg" == "light" ]] && echo light || echo dark
 }
 
+# Prints the theme's display name, or its id when it has none.
+_nf_theme_name() {
+  local name
+  name=$(jq -r '.name // empty' "$NF_THEME_DIR/$1.json" 2>/dev/null)
+  printf '%s\n' "${name:-$1}"
+}
+
+# Lists the themes, dark then light, marking the current one ($1).
+_nf_list_themes() {
+  local current="${1:-}" bg id mark
+  for bg in dark light; do
+    [[ "$bg" == "dark" ]] && printf '%bDark themes:%b\n' "${NF_CYAN:-}" "${NF_RST:-}" \
+      || printf '\n%bLight themes:%b\n' "${NF_CYAN:-}" "${NF_RST:-}"
+    while IFS= read -r id; do
+      [[ -n "$id" ]] || continue
+      if [[ "$id" == "$current" ]]; then
+        printf '  %b%-18s %s  ◄%b\n' "${NF_GREEN:-}" "$(_nf_theme_name "$id")" "$id" "${NF_RST:-}"
+      else
+        printf '  %-18s %s\n' "$(_nf_theme_name "$id")" "$id"
+      fi
+    done <<< "$(_nf_theme_ids "$bg")"
+  done
+  mark=""
+  [[ "$current" == "random" ]] && mark="  ◄"
+  printf '\n  %b%-18s %s%s%b\n' "${NF_DIM:-}" "Random" "random" "$mark" "${NF_RST:-}"
+  printf '  %ba %s theme for each new session (background: %s)%b\n' "${NF_DIM:-}" "$(_nf_resolve_background)" "${NF_CUR_BACKGROUND:-auto}" "${NF_RST:-}"
+  printf '\n%bSet with: nerdflair theme <id|random>%b\n' "${NF_DIM:-}" "${NF_RST:-}"
+}
+
+# Prints the session's own theme id, if its session file has a valid one.
+_nf_session_theme() {
+  local file="$NF_SESSION_DIR/${1:-}" id
+  _nf_valid_session_id "${1:-}" && [[ -f "$file" ]] || return 0
+  id=$(jq -r '.theme // empty | strings' "$file" 2>/dev/null)
+  _nf_theme_valid_id "$id" && printf '%s\n' "$id"
+  return 0
+}
+
+# Writes the theme into the session's file, keeping its other keys.
+_nf_set_session_theme() {
+  local file="$NF_SESSION_DIR/$1"
+  mkdir -p "$NF_SESSION_DIR"
+  if [[ -f "$file" ]] && jq -e 'type == "object"' "$file" >/dev/null 2>&1; then
+    _nf_jq_write "$file" --arg t "$2" '.theme = $t' "$file"
+  else
+    jq -n --arg t "$2" '{theme: $t}' > "$file"
+  fi
+}
+
 # Prints the theme's role colors as R;G;B, separated by unit separators, or
 # fails when the file is missing, unparsable, or lacks a role.
 _nf_theme_rgb() {
@@ -82,4 +131,28 @@ _nf_blend() {
   local _out
   _nf_blend_v _out "$@"
   printf '%s\n' "$_out"
+}
+
+# Prints dark or light: the background random picks themes for. A background
+# set to dark or light wins. For auto: Claude Code's own theme when it names
+# one, then the terminal's COLORFGBG (background field 7 or 15 means light),
+# then dark.
+_nf_resolve_background() {
+  case "${NF_CUR_BACKGROUND:-auto}" in
+    dark|light) echo "$NF_CUR_BACKGROUND"; return ;;
+  esac
+  local cc_theme=""
+  [[ -f "$HOME/.claude.json" ]] && cc_theme=$(jq -r '.theme // "" | strings' "$HOME/.claude.json" 2>/dev/null)
+  case "$cc_theme" in
+    light|light-daltonized|light-ansi) echo light; return ;;
+    dark|dark-daltonized|dark-ansi) echo dark; return ;;
+  esac
+  if [[ -n "${COLORFGBG:-}" ]]; then
+    case "${COLORFGBG##*;}" in
+      7|15) echo light ;;
+      *) echo dark ;;
+    esac
+    return
+  fi
+  echo dark
 }

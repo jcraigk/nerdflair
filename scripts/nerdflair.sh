@@ -12,8 +12,11 @@ set -euo pipefail
 #   nerdflair chime-volume 50      # set chime volume to 50% (0 = muted)
 #   nerdflair chime-long-turn 60   # Stop chimes and rings only after turns of 60s or more (off = every turn)
 #   nerdflair chime-context 90     # chime once when context is 90% of the way to auto-compact (off = never)
-#   nerdflair color-palette        # cycle color palette: vibrant, muted, mono, vibrant
-#   nerdflair color-palette mono   # set color palette directly
+#   nerdflair theme                # list color themes, dark and light
+#   nerdflair theme nord           # set the color theme (color-palette and color are aliases)
+#   nerdflair theme random         # a random theme for each new session, matching the background
+#   nerdflair theme-session nord   # set the theme for the current session only
+#   nerdflair background light     # which themes random picks from: auto, dark or light
 #   nerdflair terminal-bell        # toggle terminal bell on/off (BEL char on Notification/PermissionRequest/Stop)
 #   nerdflair width 60             # set layout width to 60
 #   nerdflair width auto           # reset to auto (terminal width)
@@ -35,6 +38,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=lib.sh
 source "$SCRIPT_DIR/lib.sh"
+# shellcheck source=theme.sh
+source "$SCRIPT_DIR/theme.sh"
 _nf_require_jq
 
 # Ensure the directory exists
@@ -57,7 +62,7 @@ _nf_mark_spinners() { NF_CUR_SPINNER_VERBS="$1"; _nf_update_field spinner_verbs 
 # Alias NF_CUR_* to current_* for readability in this script
 current_mode="$NF_CUR_MODE"
 current_width="$NF_CUR_WIDTH"
-current_color="$NF_CUR_COLOR"
+current_theme="$NF_CUR_THEME"
 current_terminal_bell="$NF_CUR_TERMINAL_BELL"
 current_chime_sound="$NF_CUR_CHIME_SOUND"
 current_chime_style="$NF_CUR_CHIME_STYLE"
@@ -67,8 +72,6 @@ current_chime_volume="$NF_CUR_CHIME_VOLUME"
 # ── Parse arguments ──────────────────────────────────────────────
 next_mode=""
 next_width=""
-cycle_color=false
-set_color=""
 toggle_terminal_bell=false
 set_chime_style=""
 cycle_chime_style=false
@@ -339,18 +342,51 @@ while [[ $# -gt 0 ]]; do
         exit 1
       fi
       ;;
-    color-palette|color)
-      if [[ -n "${2:-}" && "${2:-}" != -* ]]; then
-        case "$2" in
-          vibrant|muted|mono) set_color="$2"; shift 2 ;;
-          *) printf '%b✗ Unknown palette "%s"%b\n' "$NF_RED" "$2" "$NF_RST"
-             printf '  Valid palettes: vibrant, muted, mono\n'
-             exit 1 ;;
-        esac
-      else
-        cycle_color=true
-        shift
+    theme|color-palette|color)
+      if [[ -z "${2:-}" ]]; then
+        _nf_list_themes "$current_theme"
+        exit 0
       fi
+      if [[ "$2" != "random" ]] && ! _nf_theme_valid_id "$2"; then
+        printf '%b✗ Unknown theme "%s"%b\n' "$NF_RED" "$2" "$NF_RST"
+        printf '  Themes: %s, random\n' "$(_nf_theme_ids | paste -sd, - | sed 's/,/, /g')"
+        exit 1
+      fi
+      _nf_update_field theme "$2"
+      if [[ "$2" == "random" ]]; then
+        printf '%b✓ Theme: random%b (a %s theme for each new session)\n' "$NF_GREEN" "$NF_RST" "$(_nf_resolve_background)"
+      else
+        printf '%b✓ Theme: %s%b\n' "$NF_GREEN" "$(_nf_theme_name "$2")" "$NF_RST"
+      fi
+      exit 0
+      ;;
+    theme-session)
+      # Set the theme for the current session only (does not change the global setting)
+      _ts_session="$NF_CUR_LAST_SESSION"
+      _nf_valid_session_id "$_ts_session" || _ts_session=""
+      if [[ -z "$_ts_session" ]]; then
+        printf '%b✗ No active session found%b\n' "$NF_RED" "$NF_RST"
+        exit 1
+      fi
+      if [[ -z "${2:-}" ]] || ! _nf_theme_valid_id "$2"; then
+        printf '%b✗ Unknown theme "%s"%b\n' "$NF_RED" "${2:-}" "$NF_RST"
+        printf '  Themes: %s\n' "$(_nf_theme_ids | paste -sd, - | sed 's/,/, /g')"
+        exit 1
+      fi
+      _nf_set_session_theme "$_ts_session" "$2"
+      printf '%b✓ Session theme: %s%b (this session only)\n' "$NF_GREEN" "$(_nf_theme_name "$2")" "$NF_RST"
+      exit 0
+      ;;
+    background)
+      case "${2:-}" in
+        auto|dark|light) ;;
+        *) printf '%b✗ background must be auto, dark or light%b\n' "$NF_RED" "$NF_RST"
+           exit 1 ;;
+      esac
+      _nf_update_field background "$2"
+      NF_CUR_BACKGROUND="$2"
+      printf '%b✓ Background: %s%b (random picks %s themes)\n' "$NF_GREEN" "$2" "$NF_RST" "$(_nf_resolve_background)"
+      exit 0
       ;;
     chime-long-turn)
       # Seconds a turn must run before its Stop chime and terminal bell; 0 or off = every turn.
@@ -531,8 +567,9 @@ while [[ $# -gt 0 ]]; do
         if ! _nf_valid_mode "$1"; then
           printf '%b✗ Unknown command "%s"%b\n' "$NF_RED" "$1" "$NF_RST"
           printf '  Commands: chime-context, chime-events, chime-long-turn, chime-session, chime-style,\n'
-          printf '            chime-volume, color-palette, info, install, layout, mcp-alias, mcp-hide,\n'
-          printf '            mcp-list, mcp-show, spinner-verbs, terminal-bell, uninstall, width\n'
+          printf '            chime-volume, background, info, install, layout, mcp-alias, mcp-hide,\n'
+          printf '            mcp-list, mcp-show, spinner-verbs, terminal-bell, theme, theme-session,\n'
+          printf '            uninstall, width\n'
           exit 1
         fi
         next_mode="$1"
@@ -580,13 +617,12 @@ if [[ "$show_info" == "true" ]]; then
   else
     printf ' %bchime-long-turn: %ss%b' "$NF_GREEN" "$NF_CUR_CHIME_LONG_TURN" "$NF_RST"
   fi
-  if [[ "$current_color" == "vibrant" ]]; then
-    printf ' %bcolor-palette: vibrant%b' "$NF_DIM" "$NF_RST"
-  elif [[ "$current_color" == "mono" ]]; then
-    printf ' %bcolor-palette: mono%b' "$NF_GREEN" "$NF_RST"
-  elif [[ "$current_color" == "muted" ]]; then
-    printf ' %bcolor-palette: muted%b' "$NF_GREEN" "$NF_RST"
+  printf ' %btheme: %s%b' "$NF_GREEN" "$current_theme" "$NF_RST"
+  if [[ "$current_theme" == "random" ]]; then
+    _info_session_theme=$(_nf_session_theme "$NF_CUR_LAST_SESSION")
+    [[ -n "$_info_session_theme" ]] && printf ' %b(this session: %s)%b' "$NF_DIM" "$_info_session_theme" "$NF_RST"
   fi
+  printf ' %bbackground: %s (%s)%b' "$NF_DIM" "$NF_CUR_BACKGROUND" "$(_nf_resolve_background)" "$NF_RST"
   if [[ -f "$NF_SETTINGS_FILE" ]] && jq -e '.spinnerVerbs' "$NF_SETTINGS_FILE" &>/dev/null; then
     _sv_count=$(jq '.spinnerVerbs.verbs | length' "$NF_SETTINGS_FILE")
     printf ' %bspinner-verbs: on (%s)%b' "$NF_GREEN" "$_sv_count" "$NF_RST"
@@ -695,21 +731,8 @@ elif [[ -n "$toggle_chime_event" ]]; then
   fi
 fi
 
-# Handle color-palette: set directly or cycle
-next_color="$current_color"
-if [[ -n "$set_color" ]]; then
-  next_color="$set_color"
-elif [[ "$cycle_color" == "true" ]]; then
-  case "$current_color" in
-    vibrant) next_color="muted" ;;
-    muted)   next_color="mono" ;;
-    mono)    next_color="vibrant" ;;
-    *)       next_color="vibrant" ;;
-  esac
-fi
-
 # If no action specified at all — cycle layout
-if [[ -z "$next_mode" && "$cycle_layout" == "false" && "$toggle_terminal_bell" == "false" && "$cycle_chime_style" == "false" && -z "$set_chime_style" && -z "$toggle_chime_event" && -z "$set_volume" && "$cycle_color" == "false" && -z "$set_color" && -z "$next_width" ]]; then
+if [[ -z "$next_mode" && "$cycle_layout" == "false" && "$toggle_terminal_bell" == "false" && "$cycle_chime_style" == "false" && -z "$set_chime_style" && -z "$toggle_chime_event" && -z "$set_volume" && -z "$next_width" ]]; then
   cycle_layout=true
 fi
 
@@ -734,7 +757,6 @@ NF_CUR_CHIME_SOUND="$next_chime_sound"
 NF_CUR_CHIME_VOLUME="$next_chime_volume"
 NF_CUR_CHIME_STYLE="$next_chime_style"
 NF_CUR_CHIME_EVENTS="$next_chime_events"
-NF_CUR_COLOR="$next_color"
 _nf_write_state
 
 # ── Visual feedback ──────────────────────────────────────────────
@@ -767,11 +789,5 @@ else
   printf ' %b(%s events)%b' "$NF_DIM" "$_evt_count" "$NF_RST"
 fi
 
-if [[ "$next_color" == "vibrant" ]]; then
-  printf ' %bcolor-palette: vibrant%b' "$NF_DIM" "$NF_RST"
-elif [[ "$next_color" == "mono" ]]; then
-  printf ' %bcolor-palette: mono%b' "$NF_GREEN" "$NF_RST"
-elif [[ "$next_color" == "muted" ]]; then
-  printf ' %bcolor-palette: muted%b' "$NF_GREEN" "$NF_RST"
-fi
+printf ' %btheme: %s%b' "$NF_GREEN" "$current_theme" "$NF_RST"
 printf '\n'
