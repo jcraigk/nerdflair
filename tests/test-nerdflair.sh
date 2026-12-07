@@ -2559,9 +2559,9 @@ test_configure_theme_applies_to_current_session() {
 test_theme_set_is_complete() {
   _setup
   assert_equals "dark themes" "$(_with_theme_lib '_nf_theme_ids dark' | tr '\n' ' ')" \
-    "catppuccin-mocha dracula gruvbox-dark mono muted nord one-dark rose-pine solarized-dark tokyo-night vibrant "
+    "catppuccin-mocha dracula ember forest gruvbox-dark high-contrast mono muted nord ocean one-dark rose-pine solarized-dark synthwave tokyo-night vibrant "
   assert_equals "light themes" "$(_with_theme_lib '_nf_theme_ids light' | tr '\n' ' ')" \
-    "catppuccin-latte gruvbox-light paper rose-pine-dawn solarized-light tokyo-night-day "
+    "arctic catppuccin-latte gruvbox-light paper rose-pine-dawn sepia solarized-light tokyo-night-day "
   _teardown
 }
 

@@ -1,0 +1,30 @@
+{
+  "name": "Ocean",
+  "background": "dark",
+  "colors": {
+    "folder": "#71bdf4",
+    "branch": "#61a2d1",
+    "model": "#a8d2f0",
+    "style": "#81afcf",
+    "edits": "#c8d9e4",
+    "diff_plus": "#9dcef1",
+    "diff_minus": "#2b88ca",
+    "diff_bracket": "#313f49",
+    "mcp": "#7a9eb8",
+    "mcp_auth": "#4e5e6a",
+    "time": "#7393ab",
+    "cost": "#7aaacd",
+    "tokens": "#7ca4c0",
+    "dim": "#55636d",
+    "bar_low": "#1b2b37",
+    "bar_mid": "#215a83",
+    "bar_high": "#2994e0",
+    "bar_peak": "#6ebef7",
+    "bar_track": "#192024",
+    "bar_beyond": "#0d1012",
+    "bar_text": "#576975",
+    "bar_text_covered": "#091015",
+    "logo": "#6493b4",
+    "pill_text": "#091015"
+  }
+}

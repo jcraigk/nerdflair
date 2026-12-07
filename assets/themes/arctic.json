@@ -1,0 +1,30 @@
+{
+  "name": "Arctic",
+  "background": "light",
+  "colors": {
+    "folder": "#1a6b93",
+    "branch": "#3b7b9b",
+    "model": "#1d5672",
+    "style": "#42728a",
+    "edits": "#2e576b",
+    "diff_plus": "#216283",
+    "diff_minus": "#3791be",
+    "diff_bracket": "#a9bcc6",
+    "mcp": "#4b768b",
+    "mcp_auth": "#90a3ad",
+    "time": "#547a8c",
+    "cost": "#376881",
+    "tokens": "#477085",
+    "dim": "#81939c",
+    "bar_low": "#cadae2",
+    "bar_mid": "#90bed5",
+    "bar_high": "#419bc8",
+    "bar_peak": "#2276a0",
+    "bar_track": "#dfe8ec",
+    "bar_beyond": "#c8d4da",
+    "bar_text": "#81939c",
+    "bar_text_covered": "#12232b",
+    "logo": "#497d97",
+    "pill_text": "#12232b"
+  }
+}

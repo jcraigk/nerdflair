@@ -1,0 +1,30 @@
+{
+  "name": "High Contrast",
+  "background": "dark",
+  "colors": {
+    "folder": "#3ea8ff",
+    "branch": "#ff5cff",
+    "model": "#00f0f0",
+    "style": "#00ff88",
+    "edits": "#ffd000",
+    "diff_plus": "#00ff55",
+    "diff_minus": "#ff3030",
+    "diff_bracket": "#9a9a9a",
+    "mcp": "#ff9f40",
+    "mcp_auth": "#9a9a9a",
+    "time": "#ffffff",
+    "cost": "#00ff55",
+    "tokens": "#00f0f0",
+    "dim": "#bdbdbd",
+    "bar_low": "#1c4fd0",
+    "bar_mid": "#00a0ff",
+    "bar_high": "#ffd000",
+    "bar_peak": "#ff2020",
+    "bar_track": "#303030",
+    "bar_beyond": "#121212",
+    "bar_text": "#d0d0d0",
+    "bar_text_covered": "#000000",
+    "logo": "#ffffff",
+    "pill_text": "#000000"
+  }
+}

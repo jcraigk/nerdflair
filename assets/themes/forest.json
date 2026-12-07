@@ -1,0 +1,30 @@
+{
+  "name": "Forest",
+  "background": "dark",
+  "colors": {
+    "folder": "#71f492",
+    "branch": "#61d17d",
+    "model": "#a8f0ba",
+    "style": "#81cf95",
+    "edits": "#c8e4cf",
+    "diff_plus": "#9df1b2",
+    "diff_minus": "#2bca53",
+    "diff_bracket": "#314937",
+    "mcp": "#7ab88a",
+    "mcp_auth": "#4e6a55",
+    "time": "#73ab81",
+    "cost": "#7acd8f",
+    "tokens": "#7cc08d",
+    "dim": "#556d5b",
+    "bar_low": "#1b3722",
+    "bar_mid": "#218339",
+    "bar_high": "#29e057",
+    "bar_peak": "#6ef790",
+    "bar_track": "#19241c",
+    "bar_beyond": "#0d120e",
+    "bar_text": "#57755e",
+    "bar_text_covered": "#09150c",
+    "logo": "#64b478",
+    "pill_text": "#09150c"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "name": "Sepia",
+  "background": "light",
+  "colors": {
+    "folder": "#935b1a",
+    "branch": "#9b6e3b",
+    "model": "#724a1d",
+    "style": "#8a6842",
+    "edits": "#6b4f2e",
+    "diff_plus": "#835521",
+    "diff_minus": "#be7f37",
+    "diff_bracket": "#c6b9a9",
+    "mcp": "#8b6d4b",
+    "mcp_auth": "#ad9f90",
+    "time": "#8c7254",
+    "cost": "#815e37",
+    "tokens": "#856847",
+    "dim": "#9c9081",
+    "bar_low": "#e2d7ca",
+    "bar_mid": "#d5b590",
+    "bar_high": "#c88941",
+    "bar_peak": "#a06522",
+    "bar_track": "#ece6df",
+    "bar_beyond": "#dad2c8",
+    "bar_text": "#9c9081",
+    "bar_text_covered": "#2b1f12",
+    "logo": "#977349",
+    "pill_text": "#2b1f12"
+  }
+}

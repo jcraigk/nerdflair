@@ -327,8 +327,8 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" spinner-verbs disable
 
 ### Color Themes
 - A theme colors the whole status line (folder, branch, model, style, edits, diff, context bar, MCP list, time, cost) and the turn stats line. Each is a JSON file in `assets/themes/`.
-- **Dark terminals:** `vibrant` (the default, full color), `muted` (vibrant's hues, desaturated), `mono` (grayscale), `dracula`, `nord`, `gruvbox-dark`, `catppuccin-mocha`, `tokyo-night`, `rose-pine`, `one-dark`, `solarized-dark`
-- **Light terminals:** `solarized-light`, `gruvbox-light`, `catppuccin-latte`, `rose-pine-dawn`, `tokyo-night-day`, `paper` (grayscale)
+- **Dark terminals:** `vibrant` (the default, full color), `muted` (vibrant's hues, desaturated), `mono` (grayscale), `dracula`, `nord`, `gruvbox-dark`, `catppuccin-mocha`, `tokyo-night`, `rose-pine`, `one-dark`, `solarized-dark`, `ocean` (all blues), `ember` (all reds and oranges), `forest` (all greens), `synthwave` (neon pink and cyan), `high-contrast` (pure colors, white text)
+- **Light terminals:** `solarized-light`, `gruvbox-light`, `catppuccin-latte`, `rose-pine-dawn`, `tokyo-night-day`, `paper` (grayscale), `sepia` (all browns), `arctic` (all icy blues)
 - **theme random**: each new session picks a theme for the terminal's background, avoiding the last few picks, and keeps it until the session ends. Setting a theme by name applies to the current session at once.
 - **background**: `auto` (the default) follows Claude Code's own theme setting, then the terminal's `COLORFGBG`, then assumes dark; `dark` or `light` overrides it. Only random uses it: a theme set by name is used whatever the background.
 - `color-palette` and `color` are older names for `theme`.

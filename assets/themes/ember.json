@@ -1,0 +1,30 @@
+{
+  "name": "Ember",
+  "background": "dark",
+  "colors": {
+    "folder": "#f49071",
+    "branch": "#d17b61",
+    "model": "#f0b9a8",
+    "style": "#cf9381",
+    "edits": "#e4cfc8",
+    "diff_plus": "#f1b09d",
+    "diff_minus": "#ca502b",
+    "diff_bracket": "#493731",
+    "mcp": "#b8897a",
+    "mcp_auth": "#6a544e",
+    "time": "#ab8073",
+    "cost": "#cd8d7a",
+    "tokens": "#c08c7c",
+    "dim": "#6d5b55",
+    "bar_low": "#37211b",
+    "bar_mid": "#833721",
+    "bar_high": "#e05429",
+    "bar_peak": "#f78e6e",
+    "bar_track": "#241c19",
+    "bar_beyond": "#120e0d",
+    "bar_text": "#755e57",
+    "bar_text_covered": "#150c09",
+    "logo": "#b47764",
+    "pill_text": "#150c09"
+  }
+}

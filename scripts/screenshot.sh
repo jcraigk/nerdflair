@@ -211,7 +211,8 @@ if [[ "${1:-}" == "themes" ]]; then
   _shot_bg="${2:-dark}"
   SHOT_GAP='\n\n'  # one blank line between themes
   SHOT_LABEL_COLOR='\033[1;38;2;120;120;120m'  # theme names, readable on black or white
-  for _shot_id in $(_nf_theme_ids "$_shot_bg"); do
+  _shot_ids="${*:3}"  # optional: only these themes
+  for _shot_id in ${_shot_ids:-$(_nf_theme_ids "$_shot_bg")}; do
     render_variation "full" "$_shot_id" "" "$(_nf_theme_name "$_shot_id")"
   done
   printf '\n\n'

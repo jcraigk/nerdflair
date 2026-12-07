@@ -1,0 +1,30 @@
+{
+  "name": "Synthwave",
+  "background": "dark",
+  "colors": {
+    "folder": "#36f9f6",
+    "branch": "#ff7edb",
+    "model": "#fede5d",
+    "style": "#72f1b8",
+    "edits": "#f97e72",
+    "diff_plus": "#72f1b8",
+    "diff_minus": "#fe4450",
+    "diff_bracket": "#495495",
+    "mcp": "#c792ea",
+    "mcp_auth": "#6d5a8a",
+    "time": "#b893ce",
+    "cost": "#72f1b8",
+    "tokens": "#36c5f0",
+    "dim": "#6a5f8f",
+    "bar_low": "#2f2156",
+    "bar_mid": "#7b2e9e",
+    "bar_high": "#ff3fa4",
+    "bar_peak": "#ffd319",
+    "bar_track": "#241b3d",
+    "bar_beyond": "#140e24",
+    "bar_text": "#7d6fa6",
+    "bar_text_covered": "#120a20",
+    "logo": "#ff7edb",
+    "pill_text": "#120a20"
+  }
+}
