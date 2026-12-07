@@ -2267,6 +2267,71 @@ test_config_chime_context() {
 }
 
 # ════════════════════════════════════════════════════════════════
+# THEME TESTS
+# ════════════════════════════════════════════════════════════════
+
+# Runs a snippet with lib.sh and theme.sh loaded. NF_THEME_DIR defaults to the
+# plugin's own themes.
+_with_theme_lib() {
+  HOME="$FAKE_HOME" NF_THEME_DIR="${NF_THEME_DIR:-$PLUGIN_ROOT/assets/themes}" bash -c "
+    source '$PLUGIN_ROOT/scripts/lib.sh'
+    source '$PLUGIN_ROOT/scripts/theme.sh'
+    $1
+  "
+}
+
+test_theme_files_define_every_role() {
+  _setup
+  local roles f bad
+  roles=$(_with_theme_lib 'echo "$NF_THEME_ROLES"')
+  assert_contains "roles are listed" "$roles" "folder"
+  for f in "$PLUGIN_ROOT"/assets/themes/*.json; do
+    bad=$(jq -r --arg roles "$roles" '
+      ($roles | split(" ")) as $r
+      | [ (if (.name | type) == "string" and (.name | length) > 0 then empty else "name" end),
+          (if .background == "dark" or .background == "light" then empty else "background" end),
+          ($r[] as $k | if ((.colors[$k] // "") | test("^#[0-9a-f]{6}$")) then empty else $k end) ]
+      | join(" ")' "$f" 2>&1)
+    assert_equals "$(basename "$f") defines every role" "$bad" ""
+  done
+  _teardown
+}
+
+test_theme_ids_filter_by_background() {
+  _setup
+  local dark
+  dark=$(_with_theme_lib '_nf_theme_ids dark' | tr '\n' ' ')
+  assert_contains "dark lists vibrant" "$dark" "vibrant"
+  assert_contains "dark lists muted" "$dark" "muted"
+  assert_contains "dark lists mono" "$dark" "mono"
+  assert_equals "vibrant is dark" "$(_with_theme_lib '_nf_theme_background vibrant')" "dark"
+  assert_equals "a dark theme is not listed as light" "$(_with_theme_lib '_nf_theme_ids light' | grep -c '^vibrant$')" "0"
+  _teardown
+}
+
+test_theme_load_sets_role_colors() {
+  _setup
+  assert_equals "folder color" "$(_with_theme_lib '_nf_load_theme vibrant; echo "$NF_T_FOLDER"')" "95;179;255"
+  assert_equals "covered label color" "$(_with_theme_lib '_nf_load_theme muted; echo "$NF_T_BAR_TEXT_COVERED"')" "20;24;20"
+  assert_equals "loaded id" "$(_with_theme_lib '_nf_load_theme mono; echo "$NF_T_ID"')" "mono"
+  _teardown
+}
+
+test_theme_load_falls_back_to_vibrant() {
+  _setup
+  local dir="$TMPDIR_ROOT/themes"
+  mkdir -p "$dir"
+  cp "$PLUGIN_ROOT"/assets/themes/*.json "$dir/"
+  jq 'del(.colors.folder)' "$dir/mono.json" > "$dir/broken.json"
+  printf 'not json' > "$dir/garbled.json"
+  local id
+  for id in nope ../etc broken garbled; do
+    assert_equals "$id falls back" "$(NF_THEME_DIR="$dir" _with_theme_lib "_nf_load_theme '$id'; echo \"\$NF_T_ID \$NF_T_FOLDER\"")" "vibrant 95;179;255"
+  done
+  _teardown
+}
+
+# ════════════════════════════════════════════════════════════════
 # RUN ALL TESTS
 # ════════════════════════════════════════════════════════════════
 

@@ -1,0 +1,30 @@
+{
+  "name": "Muted",
+  "background": "dark",
+  "colors": {
+    "folder": "#8caad2",
+    "branch": "#aa91b9",
+    "model": "#82a5aa",
+    "style": "#5faf96",
+    "edits": "#b9aa73",
+    "diff_plus": "#73876e",
+    "diff_minus": "#af7d76",
+    "diff_bracket": "#484e4a",
+    "mcp": "#a0878b",
+    "mcp_auth": "#6e6467",
+    "time": "#8c8796",
+    "cost": "#788776",
+    "tokens": "#7a8c90",
+    "dim": "#5f5f69",
+    "bar_low": "#445242",
+    "bar_mid": "#556041",
+    "bar_high": "#b28444",
+    "bar_peak": "#a84438",
+    "bar_track": "#26282d",
+    "bar_beyond": "#121419",
+    "bar_text": "#585c66",
+    "bar_text_covered": "#141814",
+    "logo": "#91829b",
+    "pill_text": "#121419"
+  }
+}

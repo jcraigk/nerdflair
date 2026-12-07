@@ -1,0 +1,30 @@
+{
+  "name": "Vibrant",
+  "background": "dark",
+  "colors": {
+    "folder": "#5fb3ff",
+    "branch": "#c678dd",
+    "model": "#56b6c2",
+    "style": "#48c8aa",
+    "edits": "#b49b5f",
+    "diff_plus": "#82be6e",
+    "diff_minus": "#eb645a",
+    "diff_bracket": "#484e4a",
+    "mcp": "#af878e",
+    "mcp_auth": "#76676b",
+    "time": "#91829b",
+    "cost": "#5a7852",
+    "tokens": "#5f8c96",
+    "dim": "#555a64",
+    "bar_low": "#2a302e",
+    "bar_mid": "#4c6438",
+    "bar_high": "#aa823e",
+    "bar_peak": "#c83732",
+    "bar_track": "#23262d",
+    "bar_beyond": "#121419",
+    "bar_text": "#555a64",
+    "bar_text_covered": "#121419",
+    "logo": "#91829b",
+    "pill_text": "#121419"
+  }
+}
