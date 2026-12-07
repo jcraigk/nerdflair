@@ -2,6 +2,7 @@ import type { On } from 'claude-code'
 import { expect, mock, test, type Engine } from 'claude-code/testing'
 
 import { ICONS, formatDuration } from '../hooks/footer-format'
+import { VIBRANT_FOOTER, footerColorsFrom, themeIdFrom } from '../hooks/theme'
 
 const FOOTER = { plugin: 'nerdflair', surface: 'terminal', component: 'TurnDuration' } as const
 
@@ -110,13 +111,23 @@ test('a short reply leaves the speed out, since first-token wait swamps it', asy
   )
 })
 
-test("the footer takes the nerdflair palette's colors", async ($, on) => {
+// Stands in for nerdflair's files: `files` maps a path ending to its text;
+// any other read fails, as a missing file does.
+const mockFiles = (on: On, files: Record<string, string>) => {
   on('env.get', () => ({ value: '/home/test' }) as never)
-  on('fs.read', (_, e) =>
-    (e as { path: string }).path === '/home/test/.claude/nerdflair/state.json'
-      ? ({ value: '{"color": "mono"}' } as never)
-      : ({ value: '{}' } as never),
-  )
+  on('session.id', () => ({ value: 's1' }) as never)
+  on('fs.read', (_, e) => {
+    const path = (e as { path: string }).path
+    const hit = Object.keys(files).find((end) => path.endsWith(end))
+    if (hit === undefined) throw new Error(`ENOENT: ${path}`)
+    return { value: files[hit] } as never
+  })
+}
+
+const THEME_T = JSON.stringify({ name: 'T', background: 'dark', colors: { time: '#111111', cost: '#222222', tokens: '#333333' } })
+
+// Plays a turn and returns the set of colors its footer draws in.
+const footerColors = async ($: Engine, on: On) => {
   const clock = mock.clock(on)
   const cost = mockCost(on)
   answerSteps(on, clock)
@@ -124,7 +135,42 @@ test("the footer takes the nerdflair palette's colors", async ($, on) => {
   const ui = await $.ui.mount({ ...FOOTER, requestId: 'm', props: { word: 'Worked', durationMs: 8_000 } })
   const colors = JSON.stringify(await ui.drawn()).match(/#[0-9a-f]{6}/g)
   await ui.unmount()
-  expect(new Set(colors)).toEqual(new Set(['#8c8c8c', '#969696', '#919191']))
+  return new Set(colors)
+}
+
+test("the footer takes the session theme's colors", async ($, on) => {
+  mockFiles(on, {
+    '/home/test/.claude/nerdflair/sessions/s1': '{"chime": "X", "theme": "t"}',
+    '/home/test/.claude/nerdflair/state.json': '{"theme": "mono"}',
+    '/assets/themes/t.json': THEME_T,
+  })
+  expect(await footerColors($, on)).toEqual(new Set(['#111111', '#222222', '#333333']))
+})
+
+test("without a session theme, the footer takes the state's theme", async ($, on) => {
+  mockFiles(on, {
+    '/home/test/.claude/nerdflair/state.json': '{"theme": "t"}',
+    '/assets/themes/t.json': THEME_T,
+  })
+  expect(await footerColors($, on)).toEqual(new Set(['#111111', '#222222', '#333333']))
+})
+
+test("an unreadable theme falls back to vibrant's colors", async ($, on) => {
+  mockFiles(on, { '/home/test/.claude/nerdflair/state.json': '{"theme": "t"}' })
+  expect(await footerColors($, on)).toEqual(new Set(['#91829b', '#5a7852', '#5f8c96']))
+})
+
+test('themeIdFrom prefers the session, skips random, and rejects unsafe ids', () => {
+  expect(themeIdFrom({ theme: 'nord' }, { theme: 'mono' })).toBe('nord')
+  expect(themeIdFrom({ theme: '../x' }, { theme: 'mono' })).toBe('mono')
+  expect(themeIdFrom(undefined, { theme: 'random', color: 'muted' })).toBe('muted')
+  expect(themeIdFrom(undefined, { color: 'default' })).toBe('vibrant')
+  expect(themeIdFrom('junk', null)).toBe('vibrant')
+})
+
+test('footerColorsFrom checks every color', () => {
+  expect(footerColorsFrom(JSON.parse(THEME_T))).toEqual({ time: '#111111', cost: '#222222', tokens: '#333333' })
+  expect(footerColorsFrom({ colors: { time: '#111111', cost: 'red', tokens: '#333333' } })).toEqual(VIBRANT_FOOTER)
 })
 
 test("a footer with no matching turn is Claude Code's own", async ($, on) => {

@@ -1,6 +1,7 @@
 import type { Register } from 'claude-code'
 
-import { PALETTES, PART_GAP, footerParts, toPalette, type TurnStats } from './footer-format'
+import { PART_GAP, footerParts, type TurnStats } from './footer-format'
+import { VIBRANT_FOOTER, footerColorsFrom, themeIdFrom } from './theme'
 
 // Function hooks, loaded alongside the command hooks in hooks.json. Claude Code
 // builds without hooks modules skip this file and keep their default footer.
@@ -19,18 +20,34 @@ const sessionCost = async ($: { session: { usage: () => Promise<{ cost?: { usd: 
   }
 }
 
-// The palette the status line draws in, from nerdflair's state file, so the
-// footer's colors match it. Vibrant when the file is missing or unreadable.
-const palette = async ($: {
+// Reads and parses a JSON file; undefined when it is missing or unreadable.
+const readJson = async ($: { fs: { read: (path: string) => Promise<string> } }, path: string) => {
+  try {
+    return JSON.parse(await $.fs.read(path)) as unknown
+  } catch {
+    return undefined
+  }
+}
+
+// The colors of the theme this session's status line draws in, so the footer
+// matches it: the session's own theme, then the setting. Vibrant's when the
+// files cannot be read.
+const footerColors = async ($: {
   env: { get: (name: string) => Promise<string | undefined> }
   fs: { read: (path: string) => Promise<string> }
+  session: { id: () => Promise<string> }
+  plugin: { root: string }
 }) => {
   try {
     const home = await $.env.get('HOME')
-    if (!home) return toPalette(undefined)
-    return toPalette(JSON.parse(await $.fs.read(`${home}/.claude/nerdflair/state.json`)).color)
+    if (!home) return VIBRANT_FOOTER
+    const dir = `${home}/.claude/nerdflair`
+    const sessionId = await $.session.id()
+    const session = /^[A-Za-z0-9._-]+$/.test(sessionId) ? await readJson($, `${dir}/sessions/${sessionId}`) : undefined
+    const id = themeIdFrom(session, await readJson($, `${dir}/state.json`))
+    return footerColorsFrom(await readJson($, `${$.plugin.root}/assets/themes/${id}.json`))
   } catch {
-    return toPalette(undefined)
+    return VIBRANT_FOOTER
   }
 }
 
@@ -70,7 +87,7 @@ export const register: Register = on => {
         : undefined,
       outputTokens: e.usage?.output_tokens,
       apiMs: apiMs.get(e.turnId) ?? 0,
-      palette: await palette($),
+      colors: await footerColors($),
     })
     if (finished.length > KEEP_TURNS) finished.shift()
     costAtStart.delete(e.turnId)
@@ -111,7 +128,7 @@ export const register: Register = on => {
           {footerParts(e.props.durationMs, stats).map((part, i) => {
             const text = `${i > 0 ? PART_GAP : ''}${part.text}`
             return (
-              <Text key={`part-${i}`} color={PALETTES[stats.palette][part.tone]}>
+              <Text key={`part-${i}`} color={stats.colors[part.tone]}>
                 {text}
               </Text>
             )

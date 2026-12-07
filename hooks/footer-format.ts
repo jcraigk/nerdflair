@@ -1,3 +1,5 @@
+import type { FooterColors } from './theme'
+
 // What the footer knows about one finished main-loop turn.
 export type TurnStats = {
   durationMs: number
@@ -6,7 +8,7 @@ export type TurnStats = {
   inputTokens?: number
   outputTokens?: number
   apiMs: number
-  palette: Palette
+  colors: FooterColors
 }
 
 // The footer's icons: the status line's Nerd Font glyphs where it has them.
@@ -43,18 +45,9 @@ const formatTokens = (n: number) => {
   return `${n}`
 }
 
-// Time and cost take the status line's own colors for them (its MAUVE and
-// COST_GREEN in scripts/statusline.sh), tokens a steel teal of the same
-// weight, in each nerdflair palette.
-export type Palette = 'vibrant' | 'muted' | 'mono'
+// Each tone takes the theme's color of the same name: time and cost are the
+// status line's own colors for them, tokens the theme's footer-only color.
 type Tone = 'time' | 'cost' | 'tokens'
-export const PALETTES: Record<Palette, Record<Tone, string>> = {
-  vibrant: { time: '#91829b', cost: '#5a7852', tokens: '#5f8c96' },
-  muted: { time: '#8c8796', cost: '#788776', tokens: '#7a8c90' },
-  mono: { time: '#8c8c8c', cost: '#969696', tokens: '#919191' },
-}
-export const toPalette = (name: unknown): Palette => (name === 'muted' || name === 'mono' ? name : 'vibrant')
-
 export type FooterPart = { tone: Tone; text: string }
 
 // The footer's figures, in the order the status line's third row has them
