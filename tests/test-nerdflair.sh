@@ -2561,7 +2561,7 @@ test_theme_set_is_complete() {
   assert_equals "dark themes" "$(_with_theme_lib '_nf_theme_ids dark' | tr '\n' ' ')" \
     "catppuccin-mocha default dracula ember forest gruvbox-dark high-contrast mono muted nord ocean one-dark rose-pine solarized-dark synthwave tokyo-night "
   assert_equals "light themes" "$(_with_theme_lib '_nf_theme_ids light' | tr '\n' ' ')" \
-    "arctic catppuccin-latte gruvbox-light paper rose-pine-dawn sepia solarized-light tokyo-night-day "
+    "arctic catppuccin-latte gruvbox-light paper rose-pine-dawn sepia solarized-light tokyo-night-light "
   _teardown
 }
 
