@@ -1,7 +1,7 @@
 import type { Register } from 'claude-code'
 
 import { PART_GAP, footerParts, type TurnStats } from './footer-format'
-import { VIBRANT_FOOTER, footerColorsFrom, themeIdFrom } from './theme'
+import { DEFAULT_FOOTER, footerColorsFrom, themeIdFrom } from './theme'
 
 // Function hooks, loaded alongside the command hooks in hooks.json. Claude Code
 // builds without hooks modules skip this file and keep their default footer.
@@ -30,8 +30,8 @@ const readJson = async ($: { fs: { read: (path: string) => Promise<string> } }, 
 }
 
 // The colors of the theme this session's status line draws in, so the footer
-// matches it: the session's own theme, then the setting. Vibrant's when the
-// files cannot be read.
+// matches it: the session's own theme, then the setting. The default theme's when
+// the files cannot be read.
 const footerColors = async ($: {
   env: { get: (name: string) => Promise<string | undefined> }
   fs: { read: (path: string) => Promise<string> }
@@ -40,14 +40,14 @@ const footerColors = async ($: {
 }) => {
   try {
     const home = await $.env.get('HOME')
-    if (!home) return VIBRANT_FOOTER
+    if (!home) return DEFAULT_FOOTER
     const dir = `${home}/.claude/nerdflair`
     const sessionId = await $.session.id()
     const session = /^[A-Za-z0-9._-]+$/.test(sessionId) ? await readJson($, `${dir}/sessions/${sessionId}`) : undefined
     const id = themeIdFrom(session, await readJson($, `${dir}/state.json`))
     return footerColorsFrom(await readJson($, `${$.plugin.root}/assets/themes/${id}.json`))
   } catch {
-    return VIBRANT_FOOTER
+    return DEFAULT_FOOTER
   }
 }
 

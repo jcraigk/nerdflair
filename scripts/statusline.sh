@@ -1745,6 +1745,26 @@ for (( _ti=0; _ti<10; _ti++ )); do
   GRAD_BG_G+=("$_tg")
   GRAD_BG_B+=("$_tb")
 done
+# A theme may list its bar colors outright instead (1.8.1's hand-tuned ramps).
+if [[ -n "$NF_T_BAR_TIERS" ]]; then
+  TIER_BG=()
+  TIER_FG=()
+  for _trgb in $NF_T_BAR_TIERS; do
+    TIER_BG+=("\033[48;2;${_trgb}m")
+    TIER_FG+=("\033[38;2;${_trgb}m")
+  done
+fi
+if [[ -n "$NF_T_BAR_GRADIENT" ]]; then
+  GRAD_BG_R=()
+  GRAD_BG_G=()
+  GRAD_BG_B=()
+  for _grgb in $NF_T_BAR_GRADIENT; do
+    IFS=';' read -r _tr _tg _tb <<< "$_grgb"
+    GRAD_BG_R+=("$_tr")
+    GRAD_BG_G+=("$_tg")
+    GRAD_BG_B+=("$_tb")
+  done
+fi
 EMPTY_BG="\033[48;2;${NF_T_BAR_TRACK}m"
 EMPTY_FG="\033[38;2;${NF_T_BAR_TRACK}m"
 LIGHT_FG="\033[38;2;${NF_T_BAR_TEXT}m"              # dim text on the empty track
@@ -1812,9 +1832,10 @@ _compute_logo_gradient() {
   local _bar_area=$1
   _logo_bg_cache=()
   _logo_fg_cache=()
-  # Dark centre: the zone past compaction; edges: the empty track.
+  # Dark centre: the theme's logo_glow (else the zone past compaction);
+  # edges: the empty track.
   local _lg_dark_r _lg_dark_g _lg_dark_b _lg_peak_r _lg_peak_g _lg_peak_b
-  IFS=';' read -r _lg_dark_r _lg_dark_g _lg_dark_b <<< "$NF_T_BAR_BEYOND"
+  IFS=';' read -r _lg_dark_r _lg_dark_g _lg_dark_b <<< "$NF_T_LOGO_GLOW"
   IFS=';' read -r _lg_peak_r _lg_peak_g _lg_peak_b <<< "$NF_T_BAR_TRACK"
   local _dark_start=$(( _bar_area * 325 / 1000 ))
   local _dark_end=$(( _bar_area * 675 / 1000 ))

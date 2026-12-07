@@ -2,7 +2,7 @@ import type { On } from 'claude-code'
 import { expect, mock, test, type Engine } from 'claude-code/testing'
 
 import { ICONS, formatDuration } from '../hooks/footer-format'
-import { VIBRANT_FOOTER, footerColorsFrom, themeIdFrom } from '../hooks/theme'
+import { DEFAULT_FOOTER, footerColorsFrom, themeIdFrom } from '../hooks/theme'
 
 const FOOTER = { plugin: 'nerdflair', surface: 'terminal', component: 'TurnDuration' } as const
 
@@ -155,7 +155,7 @@ test("without a session theme, the footer takes the state's theme", async ($, on
   expect(await footerColors($, on)).toEqual(new Set(['#111111', '#222222', '#333333']))
 })
 
-test("an unreadable theme falls back to vibrant's colors", async ($, on) => {
+test("an unreadable theme falls back to the default theme's colors", async ($, on) => {
   mockFiles(on, { '/home/test/.claude/nerdflair/state.json': '{"theme": "t"}' })
   expect(await footerColors($, on)).toEqual(new Set(['#91829b', '#5a7852', '#5f8c96']))
 })
@@ -164,13 +164,15 @@ test('themeIdFrom prefers the session, skips random, and rejects unsafe ids', ()
   expect(themeIdFrom({ theme: 'nord' }, { theme: 'mono' })).toBe('nord')
   expect(themeIdFrom({ theme: '../x' }, { theme: 'mono' })).toBe('mono')
   expect(themeIdFrom(undefined, { theme: 'random', color: 'muted' })).toBe('muted')
-  expect(themeIdFrom(undefined, { color: 'default' })).toBe('vibrant')
-  expect(themeIdFrom('junk', null)).toBe('vibrant')
+  expect(themeIdFrom(undefined, { color: 'default' })).toBe('default')
+  expect(themeIdFrom('junk', null)).toBe('default')
+  expect(themeIdFrom(undefined, { color: 'vibrant' })).toBe('default')
+  expect(themeIdFrom(undefined, { theme: 'vibrant' })).toBe('default')
 })
 
 test('footerColorsFrom checks every color', () => {
   expect(footerColorsFrom(JSON.parse(THEME_T))).toEqual({ time: '#111111', cost: '#222222', tokens: '#333333' })
-  expect(footerColorsFrom({ colors: { time: '#111111', cost: 'red', tokens: '#333333' } })).toEqual(VIBRANT_FOOTER)
+  expect(footerColorsFrom({ colors: { time: '#111111', cost: 'red', tokens: '#333333' } })).toEqual(DEFAULT_FOOTER)
 })
 
 test("a footer with no matching turn is Claude Code's own", async ($, on) => {

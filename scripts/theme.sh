@@ -8,7 +8,7 @@ NF_THEME_DIR="${NF_THEME_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../assets/the
 # Every theme defines every role, as #rrggbb.
 NF_THEME_ROLES="folder branch model style edits diff_plus diff_minus diff_bracket mcp mcp_auth time cost tokens dim bar_low bar_mid bar_high bar_peak bar_track bar_beyond bar_text bar_text_covered logo pill_text"
 
-NF_THEME_FALLBACK="vibrant"
+NF_THEME_FALLBACK="default"
 
 # True when the id is safe to use in a path and names a theme file.
 _nf_theme_valid_id() {
@@ -51,7 +51,8 @@ _nf_theme_name() {
   printf '%s\n' "${name:-$1}"
 }
 
-# Lists the themes, dark then light, marking the current one ($1).
+# Lists the themes, dark then light, the default first, marking the current
+# one ($1).
 _nf_list_themes() {
   local current="${1:-}" bg id mark
   for bg in dark light; do
@@ -64,7 +65,7 @@ _nf_list_themes() {
       else
         printf '  %-18s %s\n' "$(_nf_theme_name "$id")" "$id"
       fi
-    done <<< "$(_nf_theme_ids "$bg")"
+    done <<< "$(_nf_theme_ids "$bg" | awk -v d="$NF_DEFAULT_THEME" '$0 == d { print; next } { rest = rest $0 "\n" } END { printf "%s", rest }')"
   done
   mark=""
   [[ "$current" == "random" ]] && mark="  ◄"
@@ -159,14 +160,26 @@ _nf_theme_rgb() {
   jq -r --arg roles "$NF_THEME_ROLES" '
     def hex: ascii_downcase | explode | map(if . >= 97 then . - 87 else . - 48 end);
     def rgb: hex as $h | "\($h[0]*16+$h[1]);\($h[2]*16+$h[3]);\($h[4]*16+$h[5])";
+    def color: type == "string" and test("^#[0-9a-fA-F]{6}$");
+    # An optional list of exactly 10 colors, as space-separated R;G;B.
+    def list($v): if $v == null then ""
+      elif ($v | type == "array" and length == 10 and all(color)) then $v | map(.[1:] | rgb) | join(" ")
+      else error("bad bar list") end;
     . as $t
     | [ $roles | split(" ")[] | ($t.colors[.] // "") ]
-    | if all(test("^#[0-9a-fA-F]{6}$")) then map(.[1:] | rgb) | join("\u001f") else error("missing role") end
+    | if all(color) | not then error("missing role") else . end
+    | ($t.colors.logo_glow // $t.colors.bar_beyond) as $glow
+    | if ($glow | color) | not then error("bad logo_glow") else . end
+    | map(.[1:] | rgb) + [($glow[1:] | rgb), list($t.bar_tiers), list($t.bar_gradient)]
+    | join("\u001f")
   ' "$NF_THEME_DIR/$1.json" 2>/dev/null
 }
 
 # Sets NF_T_<ROLE> (R;G;B) for every role and NF_T_ID to the theme loaded.
-# Falls back to vibrant when the theme cannot be used.
+# NF_T_LOGO_GLOW is the optional logo_glow, else bar_beyond. NF_T_BAR_TIERS
+# and NF_T_BAR_GRADIENT hold the optional bar_tiers and bar_gradient lists (10
+# space-separated R;G;B each), empty when the theme blends its bar instead.
+# Falls back to the default theme when the theme cannot be used.
 _nf_load_theme() {
   local id="${1:-}" rgb
   rgb=$(_nf_theme_rgb "$id") || { id="$NF_THEME_FALLBACK"; rgb=$(_nf_theme_rgb "$id"); }
@@ -178,6 +191,7 @@ _nf_load_theme() {
     NF_T_BAR_LOW NF_T_BAR_MID NF_T_BAR_HIGH NF_T_BAR_PEAK \
     NF_T_BAR_TRACK NF_T_BAR_BEYOND NF_T_BAR_TEXT NF_T_BAR_TEXT_COVERED \
     NF_T_LOGO NF_T_PILL_TEXT \
+    NF_T_LOGO_GLOW NF_T_BAR_TIERS NF_T_BAR_GRADIENT \
     <<< "$rgb"
 }
 

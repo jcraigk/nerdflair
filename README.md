@@ -45,7 +45,7 @@ Restart Claude Code after install for the changes to take effect.
 
 - **3 layout modes:** full (3 rows), compact (2 rows), minimal (1 row)
 - **Context bar:** color shifts from green to red as context fills. The bar spans the auto-compact window (400K on 1M models by default, or whatever `/autocompact`, `autoCompactWindow` or `CLAUDE_CODE_AUTO_COMPACT_WINDOW` set), with a marker where compaction fires; with auto-compaction off it spans the full context and the marker hides
-- **24 color themes:** 16 for dark terminals and 8 for light ones. Some follow popular editor schemes (Dracula, Nord, Gruvbox, Catppuccin, Tokyo Night, Rosé Pine, One Dark, Solarized), each with its own context bar colors. Others rework the whole look: single-color Ocean, Ember and Forest, and on light terminals Sepia and Arctic; neon Synthwave; High Contrast; and nerdflair's own vibrant, muted, mono and the grayscale Paper. A theme colors the whole status line and the turn stats. Set `random` and each new session gets its own theme to match your terminal's background, kept until the session ends
+- **24 color themes:** 16 for dark terminals and 8 for light ones. Some follow popular editor schemes (Dracula, Nord, Gruvbox, Catppuccin, Tokyo Night, Rosé Pine, One Dark, Solarized), each with its own context bar colors. Others rework the whole look: single-color Ocean, Ember and Forest, and on light terminals Sepia and Arctic; neon Synthwave; High Contrast; and nerdflair's own muted, mono and the grayscale Paper. The default is NerdFlair Default, the look nerdflair has always had. A theme colors the whole status line and the turn stats. Set `random` and each new session gets its own theme to match your terminal's background, kept until the session ends
 - **Custom spinner verbs:** 150 themed thinking/working phrases
 - **Turn stats:** the line that closes each turn shows its tokens in and out, generation speed, how long it ran and its cost, with the status line's icons (terminal only, on Claude Code builds that load plugin hooks modules)
 - **Terminal bell**: (tab indicator) on Notification, PermissionRequest, and Stop events
@@ -98,7 +98,7 @@ Installing only puts the font files on disk; your terminal won't use it until yo
 
 Use the `/nerdflair` command to configure the statusline:
 
-Try `/nerdflair theme` to see the color themes, then `/nerdflair theme nord` (or any other) to switch, or `/nerdflair theme random` for a different one each session. Random picks themes for your terminal's background, working it out from Claude Code's own theme setting or, failing that, from the terminal; if it hands you dark themes on a light terminal, run `/nerdflair background light` (or `dark` for the reverse).
+Try `/nerdflair theme` to see the color themes, then `/nerdflair theme nord` (or any other) to switch, `/nerdflair theme default` to go back, or `/nerdflair theme random` for a different one each session. Random picks themes for your terminal's background, working it out from Claude Code's own theme setting or, failing that, from the terminal; if it hands you dark themes on a light terminal, run `/nerdflair background light` (or `dark` for the reverse).
 
 <details>
 <summary><strong>Command reference</strong></summary>

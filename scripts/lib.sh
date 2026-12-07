@@ -11,7 +11,7 @@ NF_SETTINGS_FILE="$HOME/.claude/settings.json"
 # ── Defaults ─────────────────────────────────────────────────────
 NF_DEFAULT_MODE="full"
 NF_DEFAULT_WIDTH="auto"
-NF_DEFAULT_THEME="vibrant"  # a theme id from assets/themes, or random
+NF_DEFAULT_THEME="default"  # a theme id from assets/themes, or random
 NF_DEFAULT_BACKGROUND="auto"  # auto, dark or light: which themes random picks from
 NF_DEFAULT_TERMINAL_BELL="on"
 NF_DEFAULT_CHIME_SOUND="Glass"
@@ -106,12 +106,12 @@ _nf_read_state() {
   # Apply defaults
   NF_CUR_MODE="${NF_CUR_MODE:-$NF_DEFAULT_MODE}"
   NF_CUR_WIDTH="${NF_CUR_WIDTH:-$NF_DEFAULT_WIDTH}"
-  # Legacy migration: the "color" palette becomes the theme of the same name;
-  # its "default" was vibrant.
+  # Legacy migration: the "color" palette becomes the theme of the same name.
+  # Vibrant, the old default palette, is the default theme now.
   if [[ -z "${NF_CUR_THEME:-}" && -n "${_old_color:-}" ]]; then
     NF_CUR_THEME="$_old_color"
-    [[ "$NF_CUR_THEME" == "default" ]] && NF_CUR_THEME="vibrant"
   fi
+  [[ "${NF_CUR_THEME:-}" == "vibrant" ]] && NF_CUR_THEME="default"
   NF_CUR_THEME="${NF_CUR_THEME:-$NF_DEFAULT_THEME}"
   case "${NF_CUR_BACKGROUND:-}" in auto|dark|light) ;; *) NF_CUR_BACKGROUND="$NF_DEFAULT_BACKGROUND" ;; esac
   NF_CUR_TERMINAL_BELL="${NF_CUR_TERMINAL_BELL:-}"

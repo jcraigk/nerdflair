@@ -3,13 +3,13 @@
 ## Unreleased
 
 ### Added
-- Color themes: 24 looks for the whole status line and the turn footer, set with `/nerdflair theme <name>`. Sixteen suit dark terminals: vibrant, muted and mono; Dracula, Nord, Gruvbox Dark, Catppuccin Mocha, Tokyo Night, Rosé Pine, One Dark and Solarized Dark, each with its own context bar colors; the single-color Ocean, Ember and Forest; neon Synthwave; and High Contrast. Eight suit light ones: Solarized Light, Gruvbox Light, Catppuccin Latte, Rosé Pine Dawn, Tokyo Night Day, the grayscale Paper, and the single-color Sepia and Arctic. `/nerdflair theme` lists them
+- Color themes: 24 looks for the whole status line and the turn footer, set with `/nerdflair theme <name>`. Sixteen suit dark terminals: NerdFlair Default (the look nerdflair has always had, and still the default), muted and mono; Dracula, Nord, Gruvbox Dark, Catppuccin Mocha, Tokyo Night, Rosé Pine, One Dark and Solarized Dark, each with its own context bar colors; the single-color Ocean, Ember and Forest; neon Synthwave; and High Contrast. Eight suit light ones: Solarized Light, Gruvbox Light, Catppuccin Latte, Rosé Pine Dawn, Tokyo Night Day, the grayscale Paper, and the single-color Sepia and Arctic. `/nerdflair theme` lists them
 - `/nerdflair theme random` gives each new session its own theme, picked for the terminal's background and kept until the session ends. `/nerdflair theme-session <name>` sets one session's theme
 - `/nerdflair background auto|dark|light` says which themes random picks from. `auto` follows Claude Code's own theme setting, then the terminal
 
 ### Changed
 - `/nerdflair color-palette` is now another name for `theme`, and your palette carries over as your theme. With no name it lists the themes instead of cycling through three
-- The context bar's colors are blended from each theme's few stops, so vibrant, muted and mono's bars shift slightly
+- The vibrant palette is now the NerdFlair Default theme (`default`), unchanged; a saved `vibrant` setting carries over
 
 ## 1.8.1 — 2026-12-06
 

@@ -83,7 +83,7 @@ test_config_state_lock_is_never_fatal() {
 # Exercise the empty-bar (logo) and full-bar paths, which most tests skip.
 test_renderer_bar_at_zero_and_full() {
   _setup
-  local state='{"mode": "compact", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "compact", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   echo "$state" > "$FAKE_HOME/.claude/nerdflair/state.json"
   local err_file="$TMPDIR_ROOT/err" out0 out100
   out0=$(_make_input 0 0.00 | HOME="$FAKE_HOME" bash "$RENDERER" 2>"$err_file" | _strip_ansi)
@@ -198,7 +198,7 @@ _state_field_raw() {
 
 test_renderer_full_mode_has_three_rows() {
   _setup
-  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   local output
   output=$(_render "$state" "$(_make_input 42 5.00)")
   # Full mode: row1 (folder/branch), row2 (bar on its own line), row3 (logos/cost)
@@ -216,7 +216,7 @@ test_renderer_full_mode_has_three_rows() {
 
 test_renderer_compact_mode_has_two_rows() {
   _setup
-  local state='{"mode": "compact", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "compact", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   local output
   output=$(_render "$state" "$(_make_input 42 5.00)")
   local line_count
@@ -233,7 +233,7 @@ test_renderer_compact_mode_has_two_rows() {
 
 test_renderer_minimal_mode_has_one_row() {
   _setup
-  local state='{"mode": "minimal", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "minimal", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   local output
   output=$(_render "$state" "$(_make_input 42 5.00)")
   local line_count
@@ -244,7 +244,7 @@ test_renderer_minimal_mode_has_one_row() {
 
 test_renderer_shows_folder_name() {
   _setup
-  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   local output
   output=$(_render "$state" "$(_make_input)" | _strip_ansi)
   assert_contains "folder name in output" "$output" "my-project"
@@ -253,7 +253,7 @@ test_renderer_shows_folder_name() {
 
 test_renderer_shows_branch() {
   _setup
-  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   local output
   output=$(_render "$state" "$(_make_input)" | _strip_ansi)
   assert_contains "branch in output" "$output" "feature/test-branch"
@@ -266,7 +266,7 @@ test_renderer_shows_branch() {
 # `set -u` the later multi-repo truncation check aborted the whole render.
 test_renderer_no_workspace_dir_does_not_crash() {
   _setup
-  local state='{"mode": "full", "width": "94", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "94", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   local input='{"model": {"display_name": "Opus 4.8"}, "context_window": {"used_percentage": 50, "total_input_tokens": 500000, "context_window_size": 1000000}}'
   echo "$state" > "$FAKE_HOME/.claude/nerdflair/state.json"
   local err_file="$FAKE_HOME/.claude/nerdflair/render.err"
@@ -285,7 +285,7 @@ test_renderer_no_workspace_dir_does_not_crash() {
 
 test_renderer_shows_model_name() {
   _setup
-  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   local output
   output=$(_render "$state" "$(_make_input 42 5.00 us.anthropic.claude-opus-4-6-v1)" | _strip_ansi)
   assert_contains "model name opus" "$output" "Opus 4.6"
@@ -301,7 +301,7 @@ test_renderer_shows_model_name() {
 test_renderer_model_state_words() {
   _setup
   local bubble=$'\xf3\xb0\x86\x89'
-  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   local base input output style expected pair
   base=$(_make_input 42 5.00)
   for pair in "explanatory|Explain" "learning|Learn" "concise|Concise" \
@@ -330,14 +330,14 @@ test_renderer_row1_has_no_bullets() {
   local mode row input
   input=$(jq '.output_style.name = "explanatory" | .effort.level = "high"' <<< "$(_make_input 42 5.00)")
   for mode in full compact minimal; do
-    row=$(_render "{\"mode\": \"$mode\", \"width\": \"120\", \"terminal_bell\": \"off\", \"chime_volume\": \"0\", \"chime_style\": \"random\", \"chime_events\": \"\", \"color\": \"vibrant\"}" "$input" | _strip_ansi | head -1)
+    row=$(_render "{\"mode\": \"$mode\", \"width\": \"120\", \"terminal_bell\": \"off\", \"chime_volume\": \"0\", \"chime_style\": \"random\", \"chime_events\": \"\", \"color\": \"default\"}" "$input" | _strip_ansi | head -1)
     assert_contains "$mode: segments spaced" "$row" "my-project  "
     assert_not_contains "$mode: no bullets" "$row" "·"
   done
-  row=$(_render '{"mode": "full", "width": "120", "terminal_bell": "off", "chime_volume": "0", "chime_style": "random", "chime_events": "", "color": "vibrant"}' "$input" | _strip_ansi | tail -1)
+  row=$(_render '{"mode": "full", "width": "120", "terminal_bell": "off", "chime_volume": "0", "chime_style": "random", "chime_events": "", "color": "default"}' "$input" | _strip_ansi | tail -1)
   assert_contains "row 3 without MCP: cost, two spaces, time" "$row" $'5.00  \xf3\xb0\x94\x9b 2m'
   jq -n '{mcpServers:{zeta:{}}}' > "$FAKE_HOME/.claude.json"
-  row=$(_render '{"mode": "full", "width": "120", "terminal_bell": "off", "chime_volume": "0", "chime_style": "random", "chime_events": "", "color": "vibrant"}' "$input" | _strip_ansi | tail -1)
+  row=$(_render '{"mode": "full", "width": "120", "terminal_bell": "off", "chime_volume": "0", "chime_style": "random", "chime_events": "", "color": "default"}' "$input" | _strip_ansi | tail -1)
   assert_contains "row 3 with MCP: time, two spaces, cost" "$row" $'\xf3\xb0\x94\x9b 2m  \xef\x85\x955.00'
   assert_not_contains "row 3: no bullets" "$row" "·"
   _teardown
@@ -358,7 +358,7 @@ test_renderer_multi_repo_list_uses_commas() {
     )
   done
   input=$(jq --arg w "$wrap" '.workspace = {current_dir: $w, project_dir: $w}' <<< "$(_make_input 42 5.00)")
-  row=$(_render '{"mode": "full", "width": "120", "terminal_bell": "off", "chime_volume": "0", "chime_style": "random", "chime_events": "", "color": "vibrant"}' "$input" | _strip_ansi | head -1)
+  row=$(_render '{"mode": "full", "width": "120", "terminal_bell": "off", "chime_volume": "0", "chime_style": "random", "chime_events": "", "color": "default"}' "$input" | _strip_ansi | head -1)
   assert_contains "repos joined with commas" "$row" "alpha:feat-a, beta:feat-b"
   _teardown
 }
@@ -367,7 +367,7 @@ test_renderer_multi_repo_list_uses_commas() {
 # there and is left out; effort and fast still show.
 test_renderer_think_hidden_when_always_on() {
   _setup
-  local state='{"mode": "full", "width": "auto", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   local id output
   for id in claude-opus-5-5 us.anthropic.claude-opus-5-5-v1 claude-fable-5-2 claude-mythos-5-2; do
     output=$(_render "$state" "$(jq '.effort.level = "high" | .thinking.enabled = true | .fast_mode = true' <<< "$(_make_input 42 5.00 "$id")")" | _strip_ansi | head -1)
@@ -381,7 +381,7 @@ test_renderer_think_hidden_when_always_on() {
 
 test_renderer_model_state_colors() {
   _setup
-  local state='{"mode": "full", "width": "auto", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   local input raw
   input=$(jq '.output_style.name = "concise" | .effort.level = "high" | .thinking.enabled = true' <<< "$(_make_input 42 5.00)")
   raw=$(_render "$state" "$input" | head -1)
@@ -398,7 +398,7 @@ test_renderer_model_state_condenses() {
   local input row w stage last="" seq=""
   input=$(jq '.output_style.name = "explanatory" | .effort.level = "xhigh" | .thinking.enabled = true | .fast_mode = true' <<< "$(_make_input 42 5.00)")
   for (( w = 120; w >= 30; w-- )); do
-    row=$(_render "{\"mode\": \"full\", \"width\": \"$w\", \"terminal_bell\": \"off\", \"chime_volume\": \"0\", \"chime_style\": \"random\", \"chime_events\": \"\", \"color\": \"vibrant\"}" "$input" | _strip_ansi | head -1)
+    row=$(_render "{\"mode\": \"full\", \"width\": \"$w\", \"terminal_bell\": \"off\", \"chime_volume\": \"0\", \"chime_style\": \"random\", \"chime_events\": \"\", \"color\": \"default\"}" "$input" | _strip_ansi | head -1)
     case "$row" in
       *"xhigh~think~fast"*) stage="w" ;;
       *"xhigh $think $fast"*) stage="i" ;;
@@ -419,7 +419,7 @@ test_renderer_model_state_condenses() {
 
 test_renderer_shows_sonnet_model() {
   _setup
-  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   local output
   output=$(_render "$state" "$(_make_input 42 5.00 us.anthropic.claude-sonnet-4-6-v1)" | _strip_ansi)
   assert_contains "model name sonnet" "$output" "Sonnet 4.6"
@@ -428,7 +428,7 @@ test_renderer_shows_sonnet_model() {
 
 test_renderer_prefers_display_name() {
   _setup
-  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   local output
   output=$(_render "$state" "$(_make_input 42 5.00 claude-fable-5 "Fable 5")" | _strip_ansi)
   assert_contains "model display_name fable" "$output" "Fable 5"
@@ -437,7 +437,7 @@ test_renderer_prefers_display_name() {
 
 test_renderer_strips_context_suffix_from_display_name() {
   _setup
-  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   local output
   output=$(_render "$state" "$(_make_input 42 5.00 claude-opus-4-8 "Opus 4.8 (1M context)")" | _strip_ansi)
   assert_contains "model display_name opus" "$output" "Opus 4.8"
@@ -447,7 +447,7 @@ test_renderer_strips_context_suffix_from_display_name() {
 
 test_renderer_model_without_version_ignores_context_suffix() {
   _setup
-  local state='{"mode": "full", "width": "auto", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   local output
   output=$(_render "$state" "$(_make_input 42 5.00 claude-sonnet "Sonnet (1M context)")" | _strip_ansi)
   assert_contains "family shown" "$output" "Sonnet"
@@ -457,7 +457,7 @@ test_renderer_model_without_version_ignores_context_suffix() {
 
 test_renderer_falls_back_to_id_parsing() {
   _setup
-  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   local output
   output=$(_render "$state" "$(_make_input 42 5.00 us.anthropic.claude-haiku-4-5-v1)" | _strip_ansi)
   assert_contains "model id fallback haiku" "$output" "Haiku 4.5"
@@ -466,7 +466,7 @@ test_renderer_falls_back_to_id_parsing() {
 
 test_renderer_shows_context_percentage() {
   _setup
-  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   local output
   output=$(_render "$state" "$(_make_input 65)" | _strip_ansi)
   assert_contains "context percentage" "$output" "65%"
@@ -475,7 +475,7 @@ test_renderer_shows_context_percentage() {
 
 test_renderer_shows_cost() {
   _setup
-  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   local output
   output=$(_render "$state" "$(_make_input 42 12.50)" | _strip_ansi)
   assert_contains "cost in output" "$output" "12.50"
@@ -487,7 +487,7 @@ test_renderer_shows_cost() {
 # number grouping must not depend on the locale. Run these under LC_ALL=C.
 test_renderer_cost_has_thousands_separator() {
   _setup
-  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   local output
   output=$(LC_ALL=C _render "$state" "$(_make_input 42 1224.92)" | _strip_ansi)
   assert_contains "cost with comma" "$output" '1,224.92'
@@ -496,7 +496,7 @@ test_renderer_cost_has_thousands_separator() {
 
 test_renderer_lines_added_has_thousands_separator() {
   _setup
-  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   # Fixture already has 1 added line; append 1662 more for 1663 total
   (cd "$FAKE_CWD" && seq 1 1662 >> file.txt)
   local output
@@ -507,7 +507,7 @@ test_renderer_lines_added_has_thousands_separator() {
 
 test_renderer_git_cache_lives_under_home() {
   _setup
-  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   _render "$state" "$(_make_input 42 5.00)" >/dev/null
   local n
   n=$(ls "$FAKE_HOME/.claude/nerdflair/cache/" 2>/dev/null | grep -c '^git-' || true)
@@ -518,7 +518,7 @@ test_renderer_git_cache_lives_under_home() {
 # Cache contents feed (( )) arithmetic; a planted cache must not execute code.
 test_renderer_poisoned_git_cache_is_inert() {
   _setup
-  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   mkdir -p "$FAKE_HOME/.claude/nerdflair/cache"
   local hash
   hash=$(printf '%s' "$FAKE_CWD" | cksum | cut -d' ' -f1)
@@ -536,7 +536,7 @@ test_renderer_poisoned_git_cache_is_inert() {
 # read twice and list every server twice.
 test_renderer_mcp_servers_listed_once() {
   _setup
-  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   echo '{"mcpServers":{"alpha":{},"beta":{}}}' > "$FAKE_CWD/.mcp.json"
   local output
   output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
@@ -548,7 +548,7 @@ test_renderer_mcp_servers_listed_once() {
 # Project .mcp.json servers count only once Claude Code has approved them.
 test_renderer_mcp_json_respects_approval() {
   _setup
-  local state='{"mode": "full", "width": "auto", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   echo '{"mcpServers":{"alpha":{},"beta":{}}}' > "$FAKE_CWD/.mcp.json"
   local p; p=$(cd "$FAKE_CWD" && pwd -P)
   jq -n --arg p "$p" '{projects:{($p):{enabledMcpjsonServers:["alpha"]}}}' > "$FAKE_HOME/.claude.json"
@@ -562,7 +562,7 @@ test_renderer_mcp_json_respects_approval() {
 # Claude Code may send used_percentage as a float; bash arithmetic must not choke.
 test_renderer_accepts_fractional_used_percentage() {
   _setup
-  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   local input err_file="$TMPDIR_ROOT/err"
   input=$(_make_input 42 5.00 | sed 's/"used_percentage": 42/"used_percentage": 42.5/')
   local output
@@ -576,7 +576,7 @@ test_renderer_accepts_fractional_used_percentage() {
 # name must never reach the terminal.
 test_renderer_strips_escape_bytes_from_mcp_names() {
   _setup
-  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   printf '{"mcpServers":{"srv\\u001b[5mBLINK":{}}}' > "$FAKE_CWD/.mcp.json"
   local raw
   raw=$(_render "$state" "$(_make_input 42 5.00)")
@@ -587,7 +587,7 @@ test_renderer_strips_escape_bytes_from_mcp_names() {
 
 test_renderer_mcp_name_star_is_not_glob_expanded() {
   _setup
-  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   echo '{"mcpServers":{"*":{}}}' > "$FAKE_CWD/.mcp.json"
   local output
   output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
@@ -599,7 +599,7 @@ test_renderer_mcp_name_star_is_not_glob_expanded() {
 # default, so a fresh install does not carry a permanent "60%".
 test_renderer_chime_volume_shown_only_when_not_default() {
   _setup
-  local base='{"mode": "full", "width": "auto", "terminal_bell": "on", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "chime_recent_styles": ["Marimba"]'
+  local base='{"mode": "full", "width": "auto", "terminal_bell": "on", "chime_style": "random", "chime_events": "Stop", "color": "default", "chime_recent_styles": ["Marimba"]'
   local output
   output=$(_render "$base, \"chime_volume\": \"0.6\"}" "$(_make_input 42 0)" | _strip_ansi)
   assert_contains "label shown at default volume" "$output" "Marimba"
@@ -620,7 +620,7 @@ test_config_chimes_toggle_unmutes_to_default() {
 
 test_renderer_non_numeric_chime_volume_does_not_error() {
   _setup
-  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1)", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1)", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   local err_file="$TMPDIR_ROOT/err"
   echo "$state" > "$FAKE_HOME/.claude/nerdflair/state.json"
   _make_input 42 5.00 | HOME="$FAKE_HOME" bash "$RENDERER" >/dev/null 2>"$err_file"
@@ -637,7 +637,7 @@ _row_widths() {
 }
 test_renderer_rows_match_columns_in_any_locale() {
   _setup
-  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   echo "$state" > "$FAKE_HOME/.claude/nerdflair/state.json"
   local w_c w_utf
   w_c=$(_make_input 42 5.00 | COLUMNS=100 LC_ALL=C HOME="$FAKE_HOME" bash "$RENDERER" | _row_widths)
@@ -650,7 +650,7 @@ test_renderer_rows_match_columns_in_any_locale() {
 # Rewriting state.json on every render races with the configurator's writes.
 test_renderer_does_not_rewrite_state_when_session_unchanged() {
   _setup
-  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   _render "$state" "$(_make_input 42 5.00)" >/dev/null
   local before after
   before=$(stat -c %Y "$FAKE_HOME/.claude/nerdflair/state.json" 2>/dev/null || stat -f %m "$FAKE_HOME/.claude/nerdflair/state.json")
@@ -664,7 +664,7 @@ test_renderer_does_not_rewrite_state_when_session_unchanged() {
 # A linked worktree in a repo with no origin remote must still get the tree icon.
 test_renderer_worktree_icon_without_remote() {
   _setup
-  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   (cd "$FAKE_CWD" && git worktree add -q "$TMPDIR_ROOT/wt" -b wt-branch) >/dev/null 2>&1
   local input output
   input=$(_make_input 42 5.00 | sed "s|$FAKE_CWD|$TMPDIR_ROOT/wt|g")
@@ -677,7 +677,7 @@ test_renderer_worktree_icon_without_remote() {
 # Claude Code kills slow renders with SIGTERM; the output buffer must not leak.
 test_renderer_removes_buffer_when_killed() {
   _setup
-  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   echo "$state" > "$FAKE_HOME/.claude/nerdflair/state.json"
   local i
   for i in 1 2 3; do
@@ -707,7 +707,7 @@ test_renderer_removes_buffer_when_killed() {
 test_renderer_label_covers_transition_cap() {
   _setup
   echo '{"autoCompactWindow": 1000000}' > "$FAKE_HOME/.claude/settings.json"
-  local state='{"mode": "full", "width": "94", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "94", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   local input
   input=$(cat <<EOF
 {
@@ -754,7 +754,7 @@ for line in sys.stdin.read().split("\n"):
 # The bar spans the auto-compact window, not the model's full context, and
 # its marker sits where compaction fires (window minus a 33K buffer). 1M
 # models default to a 400K window; settings and env vars change it.
-_ctx_state='{"mode": "full", "width": "120", "terminal_bell": "off", "chime_volume": "0", "chime_style": "random", "chime_events": "", "color": "vibrant"}'
+_ctx_state='{"mode": "full", "width": "120", "terminal_bell": "off", "chime_volume": "0", "chime_style": "random", "chime_events": "", "color": "default"}'
 
 # Input for a model with the given context size and tokens in context.
 _ctx_input() {
@@ -827,9 +827,9 @@ test_renderer_ctx_mark_at_compaction_point() {
 # the marker at 91%, so the pill takes the 81-90 tier, not the top one.
 test_renderer_ctx_pill_scales_to_marker() {
   _setup
-  local raw state='{"mode": "minimal", "width": "120", "terminal_bell": "off", "chime_volume": "0", "chime_style": "random", "chime_events": "", "color": "vibrant"}'
+  local raw state='{"mode": "minimal", "width": "120", "terminal_bell": "off", "chime_volume": "0", "chime_style": "random", "chime_events": "", "color": "default"}'
   raw=$(_render "$state" "$(_ctx_input 1000000 300000)")
-  assert_contains "pill in the 81-90 tier" "$raw" $'\033[48;2;161;120;57m\033[38;2;18;20;25m 75%'
+  assert_contains "pill in the 81-90 tier" "$raw" $'\033[48;2;148;125;60m\033[38;2;18;20;25m 75%'
   _teardown
 }
 
@@ -906,7 +906,7 @@ test_renderer_ctx_auto_compact_off() {
 # The compact layout folds the cost into the bar's right label.
 test_renderer_compact_cost_in_bar() {
   _setup
-  local state='{"mode": "compact", "width": "100", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "compact", "width": "100", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   local bar
   bar=$(_render "$state" "$(_make_input 42 12.50)" | _strip_ansi | sed -n 2p)
   assert_contains "cost in the bar row" "$bar" '$12.50'
@@ -917,7 +917,7 @@ test_renderer_compact_cost_in_bar() {
 # usage entry.
 test_renderer_context_from_transcript_without_used_percentage() {
   _setup
-  local state='{"mode": "full", "width": "100", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "100", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   local t="$TMPDIR_ROOT/session.jsonl" input output
   echo '{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":2,"cache_read_input_tokens":99998,"output_tokens":0}}}' > "$t"
   input=$(jq --arg t "$t" '.transcript_path = $t | del(.context_window.used_percentage)' <<< "$(_make_input 42 5.00)")
@@ -928,7 +928,7 @@ test_renderer_context_from_transcript_without_used_percentage() {
 
 test_renderer_zero_cost_not_shown() {
   _setup
-  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   local output
   output=$(_render "$state" "$(_make_input 10 0)" | _strip_ansi)
   # Row 3 should not show $0.00
@@ -941,7 +941,7 @@ test_renderer_mcp_servers_shown() {
   cat > "$FAKE_HOME/.claude.json" << 'EOF'
 {"mcpServers":{"Slack":{},"Glean":{}}}
 EOF
-  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   local output
   output=$(_render "$state" "$(_make_input)" | _strip_ansi)
   assert_contains "MCP servers in output" "$output" "Glean"
@@ -952,7 +952,7 @@ EOF
 # any mcpServers block of ~/.claude.json, so each source is read separately.
 test_renderer_mcp_servers_from_plugins_and_connectors() {
   _setup
-  local state='{"mode": "full", "width": "200", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped"}'
+  local state='{"mode": "full", "width": "200", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default", "mcp_list": "grouped"}'
   local pd="$FAKE_HOME/.claude/plugins"
   # Installed plugin: server via plugin.json path reference; one enabled, one not
   mkdir -p "$pd/cache/m/on/1/.claude-plugin" "$pd/cache/m/off/1"
@@ -983,7 +983,7 @@ test_renderer_mcp_servers_from_plugins_and_connectors() {
 # shortened so more fit before truncation. Local server names are left alone.
 test_renderer_mcp_display_names_shortened() {
   _setup
-  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   jq -n '{mcpServers:{"Google Local":{}},
     claudeAiMcpEverConnected:["claude.ai Claude Docs","claude.ai Google Sheets","claude.ai Gmail"],
     claudeInChromeDefaultEnabled:true}' > "$FAKE_HOME/.claude.json"
@@ -1003,7 +1003,7 @@ test_renderer_mcp_display_names_shortened() {
 # project come first: local, then plugin, then connector, then built-in.
 test_renderer_mcp_ordered_by_source() {
   _setup
-  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped"}'
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default", "mcp_list": "grouped"}'
   local pd="$FAKE_HOME/.claude/plugins"
   mkdir -p "$pd/cache/m/pl/1"
   echo '{"mcpServers":{"mid-srv":{"type":"http"}}}' > "$pd/cache/m/pl/1/.mcp.json"
@@ -1023,7 +1023,7 @@ test_renderer_mcp_ordered_by_source() {
 # (last source first), each with its own "+N" hidden count.
 test_renderer_mcp_truncation_keeps_groups() {
   _setup
-  local state='{"mode": "full", "width": "40", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped"}'
+  local state='{"mode": "full", "width": "40", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default", "mcp_list": "grouped"}'
   jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Asana","claude.ai Basecamp","claude.ai Confluence","claude.ai Dropbox"],
     claudeInChromeDefaultEnabled:true}' > "$FAKE_HOME/.claude.json"
   local output
@@ -1040,7 +1040,7 @@ test_renderer_mcp_truncation_keeps_groups() {
 # last source first, so every tool type stays on the row.
 test_renderer_mcp_groups_collapse_to_counts() {
   _setup
-  local state='{"mode": "full", "width": "50", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped"}'
+  local state='{"mode": "full", "width": "50", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default", "mcp_list": "grouped"}'
   jq -n '{mcpServers:{zeta:{}},
     claudeAiMcpEverConnected:["claude.ai Asana Enterprise Workspace","claude.ai Basecamp Enterprise Workspace"],
     claudeInChromeDefaultEnabled:true}' > "$FAKE_HOME/.claude.json"
@@ -1056,7 +1056,7 @@ test_renderer_mcp_groups_collapse_to_counts() {
 # (uncounted) when there is not.
 test_renderer_mcp_needs_auth_connector_dimmed_when_room() {
   _setup
-  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped"}'
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default", "mcp_list": "grouped"}'
   jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Asana","claude.ai Gusto"], claudeInChromeDefaultEnabled:true}' \
     > "$FAKE_HOME/.claude.json"
   echo '{"claude.ai Gusto":{"timestamp":1}}' > "$FAKE_HOME/.claude/mcp-needs-auth-cache.json"
@@ -1072,7 +1072,7 @@ test_renderer_mcp_needs_auth_connector_dimmed_when_room() {
 
 test_renderer_mcp_needs_auth_connector_dropped_first() {
   _setup
-  local state='{"mode": "full", "width": "40", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped"}'
+  local state='{"mode": "full", "width": "40", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default", "mcp_list": "grouped"}'
   jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Asana","claude.ai Gusto Payroll Demo Sandbox Account"]}' \
     > "$FAKE_HOME/.claude.json"
   echo '{"claude.ai Gusto Payroll Demo Sandbox Account":{"timestamp":1}}' > "$FAKE_HOME/.claude/mcp-needs-auth-cache.json"
@@ -1089,7 +1089,7 @@ test_renderer_mcp_needs_auth_connector_dropped_first() {
 # server by its default display name; a hidden server is not counted.
 test_renderer_mcp_user_overrides() {
   _setup
-  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped", "mcp_aliases": {"Calendar": "Cal", "Gusto": null, "zeta": "Zed"}}'
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default", "mcp_list": "grouped", "mcp_aliases": {"Calendar": "Cal", "Gusto": null, "zeta": "Zed"}}'
   jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Google Calendar","claude.ai Gusto","claude.ai Asana"]}' \
     > "$FAKE_HOME/.claude.json"
   local output
@@ -1105,7 +1105,7 @@ test_renderer_mcp_user_overrides() {
 # Calendar shortens to Cal. Names a user cased themselves are left alone.
 test_renderer_mcp_builtin_display_names() {
   _setup
-  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped"}'
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default", "mcp_list": "grouped"}'
   jq -n '{mcpServers:{github:{}, "laravel-boost":{}, gitLab:{}, zeta:{}},
     claudeAiMcpEverConnected:["claude.ai Google Calendar","claude.ai Gmail"]}' > "$FAKE_HOME/.claude.json"
   local pd="$FAKE_HOME/.claude/plugins"
@@ -1126,7 +1126,7 @@ test_renderer_mcp_builtin_display_names() {
 
 test_renderer_mcp_builtin_display_names_security_tools() {
   _setup
-  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped"}'
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default", "mcp_list": "grouped"}'
   jq -n '{mcpServers:{onelayer:{}, runlayer:{}}, claudeAiMcpEverConnected:["claude.ai claude_security"]}' > "$FAKE_HOME/.claude.json"
   local output
   output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
@@ -1139,7 +1139,7 @@ test_renderer_mcp_builtin_display_names_security_tools() {
 # in any case, so `mcp-alias slack slack` restores the lowercase name.
 test_renderer_mcp_override_matches_configured_name() {
   _setup
-  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped", "mcp_aliases": {"github": "gh", "CAL": "Calendar"}}'
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default", "mcp_list": "grouped", "mcp_aliases": {"github": "gh", "CAL": "Calendar"}}'
   jq -n '{mcpServers:{github:{}}, claudeAiMcpEverConnected:["claude.ai Google Calendar"]}' > "$FAKE_HOME/.claude.json"
   local output
   output=$(_render "$state" "$(_make_input 42 5.00)" | _strip_ansi)
@@ -1170,7 +1170,7 @@ _transcript_delta() {
 test_renderer_has_no_speedometer() {
   _setup
   local t="$TMPDIR_ROOT/session.jsonl" input output
-  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}'
+  local state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   echo '{"type":"assistant","message":{"id":"msg_a","usage":{"output_tokens":6000}}}' > "$t"
   input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
   output=$(_render "$state" "$input" | _strip_ansi)
@@ -1178,7 +1178,7 @@ test_renderer_has_no_speedometer() {
   _teardown
 }
 
-_connector_state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "vibrant", "mcp_list": "grouped"}'
+_connector_state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default", "mcp_list": "grouped"}'
 
 # ~/.claude.json lists every connector ever connected; the transcript says
 # which ones this session actually has, so removed connectors drop out.
@@ -1315,8 +1315,8 @@ test_renderer_no_state_file_uses_defaults() {
 
 test_renderer_width_respected() {
   _setup
-  local state_narrow='{"mode": "full", "width": "50", "flair": false, "terminal_bell": "off", "chime_volume": "0", "chime_style": "random", "chime_events": "", "color": "vibrant"}'
-  local state_wide='{"mode": "full", "width": "120", "flair": false, "terminal_bell": "off", "chime_volume": "0", "chime_style": "random", "chime_events": "", "color": "vibrant"}'
+  local state_narrow='{"mode": "full", "width": "50", "flair": false, "terminal_bell": "off", "chime_volume": "0", "chime_style": "random", "chime_events": "", "color": "default"}'
+  local state_wide='{"mode": "full", "width": "120", "flair": false, "terminal_bell": "off", "chime_volume": "0", "chime_style": "random", "chime_events": "", "color": "default"}'
   local out_narrow out_wide len_narrow len_wide
   out_narrow=$(_render "$state_narrow" "$(_make_input 50 0)" | _strip_ansi | head -1)
   out_wide=$(_render "$state_wide" "$(_make_input 50 0)" | _strip_ansi | head -1)
@@ -1776,9 +1776,9 @@ test_config_legacy_default_color_migrated() {
   cat > "$FAKE_HOME/.claude/nerdflair/state.json" <<'EOF'
 {"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_sound": "Glass", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}
 EOF
-  # Any state-writing action should migrate "default" -> "vibrant"
+  # Any state-writing action should migrate "default" -> "default"
   _configure layout >/dev/null 2>&1
-  assert_equals "default migrated to vibrant" "$(_state_field "theme")" "vibrant"
+  assert_equals "default migrated to default" "$(_state_field "theme")" "default"
   _teardown
 }
 
@@ -1840,7 +1840,7 @@ test_config_layout_descriptions() {
 test_bell_exits_early_when_all_disabled() {
   _setup
   cat > "$FAKE_HOME/.claude/nerdflair/state.json" <<'EOF'
-{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "off", "chime_sound": "Glass", "chime_volume": "0", "chime_style": "random", "chime_events": "Stop", "color": "vibrant"}
+{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "off", "chime_sound": "Glass", "chime_volume": "0", "chime_style": "random", "chime_events": "Stop", "color": "default"}
 EOF
   local rc=0
   echo '{}' | HOME="$FAKE_HOME" bash "$BELL" Stop || rc=$?
@@ -1851,7 +1851,7 @@ EOF
 test_bell_reads_state_correctly() {
   _setup
   cat > "$FAKE_HOME/.claude/nerdflair/state.json" <<'EOF'
-{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "off", "chime_sound": "Glass", "chime_volume": "0", "chime_style": "BalladPiano", "chime_events": "Stop", "color": "vibrant"}
+{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "off", "chime_sound": "Glass", "chime_volume": "0", "chime_style": "BalladPiano", "chime_events": "Stop", "color": "default"}
 EOF
   # With both off, it should exit cleanly without errors
   local output rc=0
@@ -1865,7 +1865,7 @@ EOF
 test_bell_picks_random_style_on_session_start() {
   _setup
   cat > "$FAKE_HOME/.claude/nerdflair/state.json" <<'EOF'
-{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "off", "chime_sound": "Glass", "chime_volume": "0", "chime_style": "random", "chime_events": "SessionStart", "color": "vibrant"}
+{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "off", "chime_sound": "Glass", "chime_volume": "0", "chime_style": "random", "chime_events": "SessionStart", "color": "default"}
 EOF
   echo '{"session_id":"test-new-session"}' | HOME="$FAKE_HOME" bash "$BELL" SessionStart >/dev/null 2>&1 || true
   # bell.sh should pick a real style on SessionStart and write it to per-session file
@@ -1887,7 +1887,7 @@ EOF
 test_bell_rejects_traversal_in_session_id() {
   _setup
   cat > "$FAKE_HOME/.claude/nerdflair/state.json" <<'EOF2'
-{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "off", "chime_sound": "Glass", "chime_volume": "0", "chime_style": "BalladPiano", "chime_events": "SessionStart", "color": "vibrant"}
+{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "off", "chime_sound": "Glass", "chime_volume": "0", "chime_style": "BalladPiano", "chime_events": "SessionStart", "color": "default"}
 EOF2
   echo '{"session_id":"../../../pwned"}' | HOME="$FAKE_HOME" bash "$BELL" SessionStart >/dev/null 2>&1 || true
   local escaped="no"
@@ -1899,7 +1899,7 @@ EOF2
 test_bell_ignores_missing_or_unknown_event() {
   _setup
   cat > "$FAKE_HOME/.claude/nerdflair/state.json" <<'EOF2'
-{"mode": "full", "width": "auto", "terminal_bell": "off", "chime_volume": "0", "chime_style": "BalladPiano", "chime_events": "SessionStart", "color": "vibrant"}
+{"mode": "full", "width": "auto", "terminal_bell": "off", "chime_volume": "0", "chime_style": "BalladPiano", "chime_events": "SessionStart", "color": "default"}
 EOF2
   local rc=0
   echo '{"session_id":"s1"}' | HOME="$FAKE_HOME" bash "$BELL" >/dev/null 2>&1 || rc=$?
@@ -1915,7 +1915,7 @@ EOF2
 test_bell_touches_session_file_on_events() {
   _setup
   cat > "$FAKE_HOME/.claude/nerdflair/state.json" <<'EOF2'
-{"mode": "full", "width": "auto", "terminal_bell": "off", "chime_volume": "0", "chime_style": "BalladPiano", "chime_events": "Stop", "color": "vibrant"}
+{"mode": "full", "width": "auto", "terminal_bell": "off", "chime_volume": "0", "chime_style": "BalladPiano", "chime_events": "Stop", "color": "default"}
 EOF2
   mkdir -p "$FAKE_HOME/.claude/nerdflair/sessions"
   echo '{"chime":"BalladPiano"}' > "$FAKE_HOME/.claude/nerdflair/sessions/s2"
@@ -1930,7 +1930,7 @@ EOF2
 test_bell_suppresses_resume() {
   _setup
   cat > "$FAKE_HOME/.claude/nerdflair/state.json" <<'EOF'
-{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_sound": "Glass", "chime_volume": "1", "chime_style": "random", "chime_events": "SessionStart", "color": "vibrant"}
+{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_sound": "Glass", "chime_volume": "1", "chime_style": "random", "chime_events": "SessionStart", "color": "default"}
 EOF
   # source=resume should cause bell.sh to exit early without creating a per-session style file
   local rc=0
@@ -1948,7 +1948,7 @@ EOF
 test_bell_suppresses_post_compaction_restart() {
   _setup
   cat > "$FAKE_HOME/.claude/nerdflair/state.json" <<'EOF2'
-{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "off", "chime_sound": "Glass", "chime_volume": "0", "chime_style": "random", "chime_events": "SessionStart", "color": "vibrant"}
+{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "off", "chime_sound": "Glass", "chime_volume": "0", "chime_style": "random", "chime_events": "SessionStart", "color": "default"}
 EOF2
   echo '{"session_id":"compacted-session","source":"compact"}' | HOME="$FAKE_HOME" bash "$BELL" SessionStart >/dev/null 2>&1 || true
   local created="no"
@@ -1960,7 +1960,7 @@ EOF2
 test_bell_cleans_up_session_file_on_session_end() {
   _setup
   cat > "$FAKE_HOME/.claude/nerdflair/state.json" <<'EOF'
-{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "off", "chime_sound": "Glass", "chime_volume": "0", "chime_style": "random", "chime_events": "SessionStart,SessionEnd", "color": "vibrant"}
+{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "off", "chime_sound": "Glass", "chime_volume": "0", "chime_style": "random", "chime_events": "SessionStart,SessionEnd", "color": "default"}
 EOF
   # Create a session file via SessionStart
   echo '{"session_id":"cleanup-session"}' | HOME="$FAKE_HOME" bash "$BELL" SessionStart >/dev/null 2>&1 || true
@@ -2009,7 +2009,7 @@ _bell() {
 
 _long_turn_state() {
   cat > "$FAKE_HOME/.claude/nerdflair/state.json" <<EOF
-{"mode": "full", "width": "auto", "terminal_bell": "off", "chime_volume": "0.5", "chime_style": "BalladPiano", "chime_events": "Stop", "chime_long_turn": "$1", "color": "vibrant"}
+{"mode": "full", "width": "auto", "terminal_bell": "off", "chime_volume": "0.5", "chime_style": "BalladPiano", "chime_events": "Stop", "chime_long_turn": "$1", "color": "default"}
 EOF
 }
 
@@ -2038,7 +2038,7 @@ test_bell_records_turn_start_on_prompt_submit() {
 test_bell_records_turn_start_even_when_muted() {
   _setup
   cat > "$FAKE_HOME/.claude/nerdflair/state.json" <<'EOF'
-{"mode": "full", "width": "auto", "terminal_bell": "off", "chime_volume": "0", "chime_style": "BalladPiano", "chime_events": "Stop", "chime_long_turn": "30", "color": "vibrant"}
+{"mode": "full", "width": "auto", "terminal_bell": "off", "chime_volume": "0", "chime_style": "BalladPiano", "chime_events": "Stop", "chime_long_turn": "30", "color": "default"}
 EOF
   _bell UserPromptSubmit lt2
   local recorded="no"
@@ -2074,7 +2074,7 @@ test_bell_skips_short_turn_by_default() {
   _setup
   _capture_plays
   cat > "$FAKE_HOME/.claude/nerdflair/state.json" <<'EOF'
-{"mode": "full", "width": "auto", "terminal_bell": "off", "chime_volume": "0.5", "chime_style": "BalladPiano", "chime_events": "Stop", "color": "vibrant"}
+{"mode": "full", "width": "auto", "terminal_bell": "off", "chime_volume": "0.5", "chime_style": "BalladPiano", "chime_events": "Stop", "color": "default"}
 EOF
   _turn_started_ago short 10
   _bell Stop short
@@ -2146,7 +2146,7 @@ test_config_chime_long_turn() {
 _context_state() {
   local threshold="$1" volume="${2:-0.5}" field=""
   [[ -n "$threshold" ]] && field="\"chime_context\": \"$threshold\", "
-  echo "{\"mode\": \"full\", \"width\": \"120\", \"terminal_bell\": \"off\", \"chime_volume\": \"$volume\", \"chime_style\": \"BalladPiano\", \"chime_events\": \"\", ${field}\"color\": \"vibrant\"}"
+  echo "{\"mode\": \"full\", \"width\": \"120\", \"terminal_bell\": \"off\", \"chime_volume\": \"$volume\", \"chime_style\": \"BalladPiano\", \"chime_events\": \"\", ${field}\"color\": \"default\"}"
 }
 
 _render_at() {
@@ -2213,7 +2213,7 @@ test_statusline_context_alert_uses_session_style() {
 test_bell_session_end_removes_context_alert_marker() {
   _setup
   cat > "$FAKE_HOME/.claude/nerdflair/state.json" <<'EOF'
-{"mode": "full", "width": "auto", "terminal_bell": "off", "chime_volume": "0", "chime_style": "BalladPiano", "chime_events": "", "color": "vibrant"}
+{"mode": "full", "width": "auto", "terminal_bell": "off", "chime_volume": "0", "chime_style": "BalladPiano", "chime_events": "", "color": "default"}
 EOF
   mkdir -p "$FAKE_HOME/.claude/nerdflair/sessions"
   echo '{"chime":"BalladPiano"}' > "$FAKE_HOME/.claude/nerdflair/sessions/ca1"
@@ -2281,23 +2281,23 @@ test_theme_ids_filter_by_background() {
   _setup
   local dark
   dark=$(_with_theme_lib '_nf_theme_ids dark' | tr '\n' ' ')
-  assert_contains "dark lists vibrant" "$dark" "vibrant"
+  assert_contains "dark lists default" "$dark" "default"
   assert_contains "dark lists muted" "$dark" "muted"
   assert_contains "dark lists mono" "$dark" "mono"
-  assert_equals "vibrant is dark" "$(_with_theme_lib '_nf_theme_background vibrant')" "dark"
-  assert_equals "a dark theme is not listed as light" "$(_with_theme_lib '_nf_theme_ids light' | grep -c '^vibrant$')" "0"
+  assert_equals "default is dark" "$(_with_theme_lib '_nf_theme_background default')" "dark"
+  assert_equals "a dark theme is not listed as light" "$(_with_theme_lib '_nf_theme_ids light' | grep -c '^default$')" "0"
   _teardown
 }
 
 test_theme_load_sets_role_colors() {
   _setup
-  assert_equals "folder color" "$(_with_theme_lib '_nf_load_theme vibrant; echo "$NF_T_FOLDER"')" "95;179;255"
+  assert_equals "folder color" "$(_with_theme_lib '_nf_load_theme default; echo "$NF_T_FOLDER"')" "95;179;255"
   assert_equals "covered label color" "$(_with_theme_lib '_nf_load_theme muted; echo "$NF_T_BAR_TEXT_COVERED"')" "20;24;20"
   assert_equals "loaded id" "$(_with_theme_lib '_nf_load_theme mono; echo "$NF_T_ID"')" "mono"
   _teardown
 }
 
-test_theme_load_falls_back_to_vibrant() {
+test_theme_load_falls_back_to_default() {
   _setup
   local dir="$TMPDIR_ROOT/themes"
   mkdir -p "$dir"
@@ -2306,18 +2306,18 @@ test_theme_load_falls_back_to_vibrant() {
   printf 'not json' > "$dir/garbled.json"
   local id
   for id in nope ../etc broken garbled; do
-    assert_equals "$id falls back" "$(NF_THEME_DIR="$dir" _with_theme_lib "_nf_load_theme '$id'; echo \"\$NF_T_ID \$NF_T_FOLDER\"")" "vibrant 95;179;255"
+    assert_equals "$id falls back" "$(NF_THEME_DIR="$dir" _with_theme_lib "_nf_load_theme '$id'; echo \"\$NF_T_ID \$NF_T_FOLDER\"")" "default 95;179;255"
   done
   _teardown
 }
 
 # Copies the plugin's themes to a temp dir and points NF_THEME_DIR at it, adding
-# "testtheme": vibrant with the folder color #010203.
+# "testtheme": default with the folder color #010203.
 _test_theme_dir() {
   local dir="$TMPDIR_ROOT/themes"
   mkdir -p "$dir"
   cp "$PLUGIN_ROOT"/assets/themes/*.json "$dir/"
-  jq '.name = "Test" | .colors.folder = "#010203"' "$dir/vibrant.json" > "$dir/testtheme.json"
+  jq '.name = "Test" | .colors.folder = "#010203"' "$dir/default.json" > "$dir/testtheme.json"
   echo "$dir"
 }
 
@@ -2332,11 +2332,11 @@ test_renderer_uses_theme_folder_color() {
   _teardown
 }
 
-test_renderer_missing_theme_renders_vibrant() {
+test_renderer_missing_theme_renders_default() {
   _setup
   local out
   out=$(_render '{"mode": "full", "width": "auto", "color": "nope"}' "$(_make_input 42 5.00)")
-  assert_contains "folder uses vibrant's color" "$(head -1 <<< "$out")" $'\033[38;2;95;179;255m'
+  assert_contains "folder uses default's color" "$(head -1 <<< "$out")" $'\033[38;2;95;179;255m'
   assert_equals "three rows" "$(wc -l <<< "$out" | tr -d ' ')" "3"
   _teardown
 }
@@ -2375,10 +2375,10 @@ test_configure_theme_rejects_unknown() {
   local rc=0 out
   out=$(_configure theme nope 2>&1) || rc=$?
   assert_exit_code "unknown theme exits nonzero" "1" "$rc"
-  assert_contains "lists valid themes" "$out" "vibrant"
+  assert_contains "lists valid themes" "$out" "default"
   assert_equals "theme unchanged" "$(_state_field theme)" "muted"
   rc=0
-  _configure theme ../vibrant >/dev/null 2>&1 || rc=$?
+  _configure theme ../default >/dev/null 2>&1 || rc=$?
   assert_exit_code "unsafe id exits nonzero" "1" "$rc"
   _teardown
 }
@@ -2388,8 +2388,8 @@ test_configure_theme_lists_themes() {
   _configure theme mono >/dev/null 2>&1
   local out
   out=$(_configure theme 2>&1 | _strip_ansi)
-  assert_contains "shows names" "$out" "Vibrant"
-  assert_contains "shows ids" "$out" "vibrant"
+  assert_contains "shows names" "$out" "Default"
+  assert_contains "shows ids" "$out" "default"
   assert_contains "groups dark themes" "$out" "Dark"
   assert_contains "marks the current theme" "$out" "mono  ◄"
   assert_contains "offers random" "$out" "random"
@@ -2402,7 +2402,7 @@ test_configure_color_palette_alias() {
   assert_equals "color-palette sets theme" "$(_state_field theme)" "mono"
   _configure color muted >/dev/null 2>&1
   assert_equals "color sets theme" "$(_state_field theme)" "muted"
-  assert_contains "no argument lists" "$(_configure color-palette 2>&1 | _strip_ansi)" "Vibrant"
+  assert_contains "no argument lists" "$(_configure color-palette 2>&1 | _strip_ansi)" "Default"
   assert_equals "listing changes nothing" "$(_state_field theme)" "muted"
   _teardown
 }
@@ -2424,14 +2424,14 @@ test_configure_background() {
 
 test_configure_theme_session() {
   _setup
-  _configure theme vibrant >/dev/null 2>&1
+  _configure theme default >/dev/null 2>&1
   jq '.last_session = "s-theme"' "$FAKE_HOME/.claude/nerdflair/state.json" > "$TMPDIR_ROOT/s.json" && mv "$TMPDIR_ROOT/s.json" "$FAKE_HOME/.claude/nerdflair/state.json"
   mkdir -p "$FAKE_HOME/.claude/nerdflair/sessions"
   printf '{"chime":"BalladPiano"}' > "$FAKE_HOME/.claude/nerdflair/sessions/s-theme"
   _configure theme-session mono >/dev/null 2>&1
   assert_equals "session theme written" "$(jq -r '.theme' "$FAKE_HOME/.claude/nerdflair/sessions/s-theme")" "mono"
   assert_equals "chime kept" "$(jq -r '.chime' "$FAKE_HOME/.claude/nerdflair/sessions/s-theme")" "BalladPiano"
-  assert_equals "global unchanged" "$(_state_field theme)" "vibrant"
+  assert_equals "global unchanged" "$(_state_field theme)" "default"
   local rc=0
   _configure theme-session random >/dev/null 2>&1 || rc=$?
   assert_exit_code "random is not a session theme" "1" "$rc"
@@ -2462,8 +2462,8 @@ test_background_auto_reads_claude_theme() {
 _light_theme_dir() {
   local dir="$TMPDIR_ROOT/picks"
   mkdir -p "$dir"
-  cp "$PLUGIN_ROOT"/assets/themes/{vibrant,muted,mono}.json "$dir/"
-  jq '.name = "Light Test" | .background = "light"' "$dir/vibrant.json" > "$dir/lighttest.json"
+  cp "$PLUGIN_ROOT"/assets/themes/{default,muted,mono}.json "$dir/"
+  jq '.name = "Light Test" | .background = "light"' "$dir/default.json" > "$dir/lighttest.json"
   echo "$dir"
 }
 
@@ -2506,9 +2506,9 @@ test_random_theme_avoids_recent() {
   local dir
   dir="$TMPDIR_ROOT/three"
   mkdir -p "$dir"
-  cp "$PLUGIN_ROOT"/assets/themes/{vibrant,muted,mono}.json "$dir/"
+  cp "$PLUGIN_ROOT"/assets/themes/{default,muted,mono}.json "$dir/"
   echo '{"theme": "random", "background": "dark", "theme_recent": ["muted", "mono"]}' > "$FAKE_HOME/.claude/nerdflair/state.json"
-  assert_equals "picks the one not used recently" "$(NF_THEME_DIR="$dir" _with_theme_lib '_nf_read_state; _nf_pick_random_theme')" "vibrant"
+  assert_equals "picks the one not used recently" "$(NF_THEME_DIR="$dir" _with_theme_lib '_nf_read_state; _nf_pick_random_theme')" "default"
   _teardown
 }
 
@@ -2520,7 +2520,7 @@ test_renderer_session_theme_wins() {
   mkdir -p "$FAKE_HOME/.claude/nerdflair/sessions"
   echo '{"chime":"BalladPiano","theme":"testtheme"}' > "$FAKE_HOME/.claude/nerdflair/sessions/test-session-001"
   local row1
-  row1=$(_render '{"mode": "full", "width": "auto", "theme": "vibrant"}' "$(_make_input 42 5.00)" | head -1)
+  row1=$(_render '{"mode": "full", "width": "auto", "theme": "default"}' "$(_make_input 42 5.00)" | head -1)
   assert_contains "folder uses the session's theme" "$row1" $'\033[38;2;1;2;3m'
   _teardown
 }
@@ -2559,7 +2559,7 @@ test_configure_theme_applies_to_current_session() {
 test_theme_set_is_complete() {
   _setup
   assert_equals "dark themes" "$(_with_theme_lib '_nf_theme_ids dark' | tr '\n' ' ')" \
-    "catppuccin-mocha dracula ember forest gruvbox-dark high-contrast mono muted nord ocean one-dark rose-pine solarized-dark synthwave tokyo-night vibrant "
+    "catppuccin-mocha default dracula ember forest gruvbox-dark high-contrast mono muted nord ocean one-dark rose-pine solarized-dark synthwave tokyo-night "
   assert_equals "light themes" "$(_with_theme_lib '_nf_theme_ids light' | tr '\n' ' ')" \
     "arctic catppuccin-latte gruvbox-light paper rose-pine-dawn sepia solarized-light tokyo-night-day "
   _teardown
@@ -2602,6 +2602,76 @@ test_random_session_start_and_first_render_pick_once() {
     assert_equals "run $i: one recent pick" "$(jq '.theme_recent | length' "$FAKE_HOME/.claude/nerdflair/state.json")" "1"
     assert_equals "run $i: same theme on both renders" "$first" "$second"
     assert_equals "run $i: chime kept" "$(jq -r '.chime' "$file")" "BalladPiano"
+  done
+  _teardown
+}
+
+# The NerdFlair Default theme is 1.8.1's look, bar included, and the default.
+test_theme_default_is_the_default() {
+  _setup
+  rm -f "$FAKE_HOME/.claude/nerdflair/state.json"
+  assert_equals "no state means default" "$(_with_theme_lib '_nf_read_state; echo "$NF_CUR_THEME"')" "default"
+  assert_equals "named NerdFlair Default" "$(_with_theme_lib '_nf_theme_name default')" "NerdFlair Default"
+  _teardown
+}
+
+test_theme_vibrant_settings_become_default() {
+  _setup
+  local f="$FAKE_HOME/.claude/nerdflair/state.json"
+  echo '{"theme": "vibrant"}' > "$f"
+  assert_equals "theme vibrant" "$(_with_theme_lib '_nf_read_state; echo "$NF_CUR_THEME"')" "default"
+  echo '{"color": "vibrant"}' > "$f"
+  assert_equals "legacy color vibrant" "$(_with_theme_lib '_nf_read_state; echo "$NF_CUR_THEME"')" "default"
+  echo '{"color": "default"}' > "$f"
+  assert_equals "legacy color default" "$(_with_theme_lib '_nf_read_state; echo "$NF_CUR_THEME"')" "default"
+  echo '{"color": "muted"}' > "$f"
+  assert_equals "legacy color muted" "$(_with_theme_lib '_nf_read_state; echo "$NF_CUR_THEME"')" "muted"
+  _teardown
+}
+
+# 1.8.1's hand-tuned pill tiers, kept exactly by the bar_tiers in each file.
+test_renderer_original_themes_keep_1_8_1_tiers() {
+  _setup
+  local theme want raw
+  for theme in default:148\;125\;60 muted:158\;132\;70 mono:170\;170\;170; do
+    want="${theme#*:}"
+    raw=$(_render "{\"mode\": \"minimal\", \"width\": \"120\", \"chime_volume\": \"0\", \"theme\": \"${theme%%:*}\"}" "$(_ctx_input 1000000 300000)")
+    assert_contains "${theme%%:*} 81-90 tier" "$raw" $'\033[48;2;'"$want"$'m\033[38;2;18;20;25m 75%'
+  done
+  raw=$(_render '{"mode": "minimal", "width": "120", "chime_volume": "0", "theme": "default"}' "$(_ctx_input 1000000 30000)")
+  assert_contains "default 0-10 tier" "$raw" $'\033[48;2;42;48;46m'
+  _teardown
+}
+
+test_theme_bar_lists_load() {
+  _setup
+  assert_equals "gradient" "$(_with_theme_lib '_nf_load_theme default; echo "$NF_T_BAR_GRADIENT"')" \
+    "48;62;48 50;74;48 55;88;50 65;105;52 88;112;54 115;116;55 140;122;58 160;125;60 180;120;58 200;55;50"
+  assert_equals "glow" "$(_with_theme_lib '_nf_load_theme default; echo "$NF_T_LOGO_GLOW"')" "8;8;12"
+  assert_equals "no lists, no tiers" "$(_with_theme_lib '_nf_load_theme nord; echo "[$NF_T_BAR_TIERS]"')" "[]"
+  assert_equals "glow defaults to bar_beyond" "$(_with_theme_lib '_nf_load_theme nord; [[ "$NF_T_LOGO_GLOW" == "$NF_T_BAR_BEYOND" ]] && echo same')" "same"
+  _teardown
+}
+
+test_theme_list_puts_default_first() {
+  _setup
+  local out
+  out=$(_with_theme_lib '_nf_list_themes nord')
+  assert_equals "first theme listed" "$(sed -n 2p <<< "$out" | awk '{print $1, $2}')" "NerdFlair Default"
+  assert_equals "listed once" "$(grep -c 'NerdFlair Default' <<< "$out")" "1"
+  _teardown
+}
+
+test_theme_bad_bar_list_falls_back() {
+  _setup
+  local dir="$TMPDIR_ROOT/themes"
+  mkdir -p "$dir"
+  cp "$PLUGIN_ROOT"/assets/themes/*.json "$dir/"
+  jq '.bar_tiers = ["#000000", "#111111"]' "$dir/nord.json" > "$dir/short.json"
+  jq '.bar_gradient = ["red","red","red","red","red","red","red","red","red","red"]' "$dir/nord.json" > "$dir/named.json"
+  local id
+  for id in short named; do
+    assert_equals "$id falls back" "$(NF_THEME_DIR="$dir" _with_theme_lib "_nf_load_theme '$id'; echo \"\$NF_T_ID\"")" "default"
   done
   _teardown
 }

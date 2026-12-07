@@ -3,9 +3,9 @@
 #
 # Renders multiple statusline variations by calling the real
 # statusline.sh with controlled inputs:
-#   (1) Full layout × 3 color modes (vibrant, muted, mono)
-#   (2) Compact layout (vibrant)
-#   (3) Minimal layout (vibrant)
+#   (1) Full layout × 3 color modes (default, muted, mono)
+#   (2) Compact layout (default)
+#   (3) Minimal layout (default)
 #
 # The model is Opus 5.5 at high effort (thinking is always on there, so it
 # is not shown) with the explanatory style, and the MCP row shows one server
@@ -182,7 +182,7 @@ if [[ "${1:-}" == "main" ]]; then
   rule=$(printf '%*s' "$cols" '' | sed 's/ /─/g')
   ORANGE='\033[38;2;215;119;87m'; GRAY='\033[38;2;100;100;100m'; RST='\033[0m'
   DIM='\033[38;2;153;153;153m'
-  # The turn footer as hooks/footer-format.ts draws it, in the vibrant palette.
+  # The turn footer as hooks/footer-format.ts draws it, in the default theme.
   F_TIME='\033[38;2;145;130;155m'; F_COST='\033[38;2;90;120;82m'; F_TOK='\033[38;2;95;140;150m'
   coins=$'\xf3\xb0\x9a\x95'; up=$'\xe2\x96\xb4'; down=$'\xe2\x96\xbe'
   watch=$'\xf3\xb0\x94\x9b'; dollar=$'\xef\x85\x95'
@@ -195,7 +195,7 @@ if [[ "${1:-}" == "main" ]]; then
   printf '%b❯%b \033[7m \033[0m\n' "$GRAY" "$RST"
   printf '%b%s%b\n' "$GRAY" "$rule" "$RST"
   # Claude Code indents the status line by two columns.
-  COLUMNS=$(( cols - 2 )) render_variation "full" "vibrant" "15" "" | sed '1,2d; s/^/  /'
+  COLUMNS=$(( cols - 2 )) render_variation "full" "default" "15" "" | sed '1,2d; s/^/  /'
   printf '\n'
   exit 0
 fi
@@ -220,16 +220,16 @@ if [[ "${1:-}" == "themes" ]]; then
 fi
 
 # ── (1) Full layout × 3 themes ───────────────────────────────────
-render_variation "full" "vibrant" "" "Theme: vibrant"
+render_variation "full" "default" "" "Theme: NerdFlair Default"
 
 render_variation "full" "muted"   "" "Theme: muted"
 
 render_variation "full" "mono"    "" "Theme: mono"
 
 # ── (2) Compact layout ───────────────────────────────────────────
-render_variation "compact" "vibrant" "" "Layout: compact"
+render_variation "compact" "default" "" "Layout: compact"
 
 # ── (3) Minimal layout ──────────────────────────────────────────
-render_variation "minimal" "vibrant" "" "Layout: minimal"
+render_variation "minimal" "default" "" "Layout: minimal"
 
 printf '\n\n'
