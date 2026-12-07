@@ -27,6 +27,8 @@ AUDIO_DIR="$PLUGIN_ROOT/assets/audio"
 
 # shellcheck source=../scripts/lib.sh
 source "$PLUGIN_ROOT/scripts/lib.sh"
+# shellcheck source=../scripts/theme.sh
+source "$PLUGIN_ROOT/scripts/theme.sh"
 _nf_require_jq
 
 # Only known hook events do anything; a missing or unknown name is a no-op.
@@ -150,6 +152,10 @@ fi
 if [[ -n "$_session_file" ]]; then
   if [[ "$EVENT" == "SessionStart" ]]; then
     jq -n --arg c "$_resolved_style" '{chime:$c}' > "$_session_file"
+    # A random theme is picked once per session, here, and kept in its file.
+    if [[ "$NF_CUR_THEME" == "random" ]]; then
+      _nf_set_session_theme "$_session_id" "$(_nf_pick_random_theme)"
+    fi
   elif [[ "$_resolved_style" != "random" && ! -f "$_session_file" ]]; then
     jq -n --arg c "$_resolved_style" '{chime:$c}' > "$_session_file"
   elif [[ -f "$_session_file" ]]; then

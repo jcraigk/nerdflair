@@ -2458,6 +2458,103 @@ test_background_auto_reads_claude_theme() {
   _teardown
 }
 
+# Adds "lighttest", a light theme, to a temp copy of the themes.
+_light_theme_dir() {
+  local dir
+  dir=$(_test_theme_dir)
+  jq '.name = "Light Test" | .background = "light"' "$dir/vibrant.json" > "$dir/lighttest.json"
+  echo "$dir"
+}
+
+test_bell_session_start_picks_random_theme() {
+  _setup
+  echo '{"mode": "full", "chime_volume": "0", "chime_style": "BalladPiano", "chime_events": "Stop", "theme": "random", "background": "dark"}' > "$FAKE_HOME/.claude/nerdflair/state.json"
+  _bell SessionStart s-rand
+  local picked dark
+  picked=$(jq -r '.theme // empty' "$FAKE_HOME/.claude/nerdflair/sessions/s-rand")
+  dark=$(_with_theme_lib '_nf_theme_ids dark' | tr '\n' ' ')
+  assert_contains "picked a dark theme" " $dark" " $picked "
+  assert_equals "chime kept beside it" "$(jq -r '.chime' "$FAKE_HOME/.claude/nerdflair/sessions/s-rand")" "BalladPiano"
+  assert_equals "remembered as recent" "$(jq -r '.theme_recent | last' "$FAKE_HOME/.claude/nerdflair/state.json")" "$picked"
+  _teardown
+}
+
+test_bell_session_start_without_random_writes_no_theme() {
+  _setup
+  echo '{"mode": "full", "chime_volume": "0", "chime_style": "BalladPiano", "chime_events": "Stop", "theme": "nord"}' > "$FAKE_HOME/.claude/nerdflair/state.json"
+  _bell SessionStart s-fixed
+  assert_equals "no session theme" "$(jq -r 'has("theme")' "$FAKE_HOME/.claude/nerdflair/sessions/s-fixed")" "false"
+  _teardown
+}
+
+test_random_theme_respects_light_background() {
+  _setup
+  local NF_THEME_DIR
+  NF_THEME_DIR=$(_light_theme_dir)
+  export NF_THEME_DIR
+  echo '{"theme": "random", "background": "light", "theme_recent": ["lighttest"]}' > "$FAKE_HOME/.claude/nerdflair/state.json"
+  local i
+  for i in 1 2 3; do
+    assert_equals "pick $i is the light theme" "$(_with_theme_lib '_nf_read_state; _nf_pick_random_theme')" "lighttest"
+  done
+  _teardown
+}
+
+test_random_theme_avoids_recent() {
+  _setup
+  local dir
+  dir="$TMPDIR_ROOT/three"
+  mkdir -p "$dir"
+  cp "$PLUGIN_ROOT"/assets/themes/{vibrant,muted,mono}.json "$dir/"
+  echo '{"theme": "random", "background": "dark", "theme_recent": ["muted", "mono"]}' > "$FAKE_HOME/.claude/nerdflair/state.json"
+  assert_equals "picks the one not used recently" "$(NF_THEME_DIR="$dir" _with_theme_lib '_nf_read_state; _nf_pick_random_theme')" "vibrant"
+  _teardown
+}
+
+test_renderer_session_theme_wins() {
+  _setup
+  local NF_THEME_DIR
+  NF_THEME_DIR=$(_test_theme_dir)
+  export NF_THEME_DIR
+  mkdir -p "$FAKE_HOME/.claude/nerdflair/sessions"
+  echo '{"chime":"BalladPiano","theme":"testtheme"}' > "$FAKE_HOME/.claude/nerdflair/sessions/test-session-001"
+  local row1
+  row1=$(_render '{"mode": "full", "width": "auto", "theme": "vibrant"}' "$(_make_input 42 5.00)" | head -1)
+  assert_contains "folder uses the session's theme" "$row1" $'\033[38;2;1;2;3m'
+  _teardown
+}
+
+test_renderer_old_session_file_gets_a_theme() {
+  _setup
+  mkdir -p "$FAKE_HOME/.claude/nerdflair/sessions"
+  local file="$FAKE_HOME/.claude/nerdflair/sessions/test-session-001"
+  echo '{"chime":"BalladPiano"}' > "$file"
+  local state='{"mode": "full", "width": "auto", "theme": "random", "background": "dark"}'
+  _render "$state" "$(_make_input 42 5.00)" >/dev/null
+  local first
+  first=$(jq -r '.theme // empty' "$file")
+  assert_equals "first render picks a dark theme" "$(_with_theme_lib "_nf_theme_background '$first'")" "dark"
+  assert_equals "chime kept" "$(jq -r '.chime' "$file")" "BalladPiano"
+  _render "$state" "$(_make_input 42 5.00)" >/dev/null
+  assert_equals "second render keeps it" "$(jq -r '.theme' "$file")" "$first"
+  _teardown
+}
+
+test_configure_theme_applies_to_current_session() {
+  _setup
+  mkdir -p "$FAKE_HOME/.claude/nerdflair/sessions"
+  local file="$FAKE_HOME/.claude/nerdflair/sessions/test-session-001"
+  echo '{"chime":"BalladPiano","theme":"muted"}' > "$file"
+  echo '{"mode": "full", "width": "auto", "theme": "random", "last_session": "test-session-001"}' > "$FAKE_HOME/.claude/nerdflair/state.json"
+  _configure theme mono >/dev/null 2>&1
+  assert_equals "session theme cleared" "$(jq -r 'has("theme")' "$file")" "false"
+  assert_equals "chime kept" "$(jq -r '.chime' "$file")" "BalladPiano"
+  local row1
+  row1=$(printf '%s' "$(_make_input 42 5.00)" | HOME="$FAKE_HOME" bash "$RENDERER" | head -1)
+  assert_contains "next render uses mono" "$row1" $'\033[38;2;190;190;190m'
+  _teardown
+}
+
 # ════════════════════════════════════════════════════════════════
 # RUN ALL TESTS
 # ════════════════════════════════════════════════════════════════

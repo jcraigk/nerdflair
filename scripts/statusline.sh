@@ -477,7 +477,30 @@ for _ms in ${mcp_sources_sorted[@]+"${mcp_sources_sorted[@]}"}; do
   (( _ms != MCP_SRC_NEEDS_AUTH )) && (( mcp_active++ ))
 done
 
+# ── Per-session data: chime style and theme ────
+# bell.sh writes ~/.claude/nerdflair/sessions/<session_id> on SessionStart:
+#   {"chime":"StyleName","theme":"theme-id"}  (theme only when random)
+_SESSION_DIR="$NF_SESSION_DIR"
+_session_file=""
+_session_chime=""
+_session_theme=""
+if [[ -n "$session_id" ]]; then
+  _session_file="$_SESSION_DIR/${session_id}"
+  if [[ -f "$_session_file" ]]; then
+    IFS=$'\x1f' read -r _session_chime _session_theme <<< "$(jq -r '[.chime // "", .theme // ""] | map(strings) | join("\u001f")' "$_session_file" 2>/dev/null || true)"
+  fi
+fi
+
 # ── Colors, from the theme ────────────────────────────────────────
+# The session's own theme wins (a random pick or theme-session), then the
+# setting. A random session without a pick yet (it started before random was
+# chosen, or bell.sh did not run) gets one now, kept in its file.
+if _nf_theme_valid_id "$_session_theme"; then
+  _SL_THEME="$_session_theme"
+elif [[ "$_SL_THEME" == "random" && -n "$session_id" ]]; then
+  _SL_THEME=$(_nf_pick_random_theme)
+  _nf_set_session_theme "$session_id" "$_SL_THEME"
+fi
 _nf_load_theme "$_SL_THEME"
 # Row 1: workspace identity
 BLUE="\033[38;2;${NF_T_FOLDER}m"
@@ -1166,19 +1189,6 @@ fi
 if (( compact_window != ctx_total && compact_window > 0 )); then
   ctx_total=$compact_window
   pct=$(( total_used * 100 / ctx_total ))
-fi
-
-# ── Per-session data: chime style ────
-# bell.sh writes ~/.claude/nerdflair/sessions/<session_id> on SessionStart:
-#   {"chime":"StyleName"}
-_SESSION_DIR="$NF_SESSION_DIR"
-_session_file=""
-_session_chime=""
-if [[ -n "$session_id" ]]; then
-  _session_file="$_SESSION_DIR/${session_id}"
-  if [[ -f "$_session_file" ]]; then
-    _session_chime=$(jq -r '.chime // empty' "$_session_file" 2>/dev/null || true)
-  fi
 fi
 
 # ── Context alert ────

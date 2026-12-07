@@ -85,6 +85,44 @@ _nf_set_session_theme() {
   fi
 }
 
+# Removes the session's own theme, so the setting applies to it again.
+_nf_clear_session_theme() {
+  local file="$NF_SESSION_DIR/${1:-}"
+  _nf_valid_session_id "${1:-}" && [[ -f "$file" ]] || return 0
+  _nf_jq_write "$file" 'if type == "object" then del(.theme) else {} end' "$file" 2>/dev/null || true
+}
+
+NF_THEME_RECENT_MAX=5
+
+# Prints a random theme for the resolved background, avoiding the state's
+# theme_recent picks when any other theme of that background is left, and
+# records the pick in theme_recent. Needs _nf_read_state first.
+_nf_pick_random_theme() {
+  local ids=() candidates=() recent pick id
+  while IFS= read -r id; do
+    [[ -n "$id" ]] && ids+=("$id")
+  done <<< "$(_nf_theme_ids "$(_nf_resolve_background)")"
+  if (( ${#ids[@]} == 0 )); then
+    echo "$NF_THEME_FALLBACK"
+    return
+  fi
+  _nf_state_lock
+  recent=""
+  [[ -f "$NF_STATE_FILE" ]] && recent=$(jq -r '.theme_recent // [] | if type == "array" then map(strings) | join(" ") else "" end' "$NF_STATE_FILE" 2>/dev/null)
+  for id in "${ids[@]}"; do
+    [[ " $recent " == *" $id "* ]] || candidates+=("$id")
+  done
+  (( ${#candidates[@]} > 0 )) || candidates=("${ids[@]}")
+  pick="${candidates[$((RANDOM % ${#candidates[@]}))]}"
+  if [[ -f "$NF_STATE_FILE" ]]; then
+    _nf_jq_write "$NF_STATE_FILE" --arg p "$pick" --argjson n "$NF_THEME_RECENT_MAX" \
+      '.theme_recent = (((.theme_recent // []) | if type == "array" then . else [] end) + [$p] | .[-$n:])' \
+      "$NF_STATE_FILE" 2>/dev/null || true
+  fi
+  _nf_state_unlock
+  echo "$pick"
+}
+
 # Prints the theme's role colors as R;G;B, separated by unit separators, or
 # fails when the file is missing, unparsable, or lacks a role.
 _nf_theme_rgb() {

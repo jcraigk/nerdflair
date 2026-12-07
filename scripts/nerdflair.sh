@@ -353,6 +353,9 @@ while [[ $# -gt 0 ]]; do
         exit 1
       fi
       _nf_update_field theme "$2"
+      # Takes effect in the current session at once, even over its random
+      # pick; with random, it draws a fresh one on its next render.
+      _nf_clear_session_theme "$NF_CUR_LAST_SESSION"
       if [[ "$2" == "random" ]]; then
         printf '%b✓ Theme: random%b (a %s theme for each new session)\n' "$NF_GREEN" "$NF_RST" "$(_nf_resolve_background)"
       else
