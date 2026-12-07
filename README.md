@@ -25,6 +25,8 @@
 <details>
 <summary><strong>Color themes</strong></summary>
 
+24 themes: 16 for dark terminals, 8 for light ones. Set one with `/nerdflair theme <name>`, or `random` for a new one each session.
+
 ![nerdflair themes](assets/images/preview-themes.png)
 
 </details>

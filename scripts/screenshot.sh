@@ -3,9 +3,9 @@
 #
 # Renders multiple statusline variations by calling the real
 # statusline.sh with controlled inputs:
-#   (1) Full layout × 3 color modes (default, muted, mono)
-#   (2) Compact layout (default)
-#   (3) Minimal layout (default)
+#   (1) Full layout, (2) compact layout and (3) minimal layout, all in the
+#   default theme. "screenshot.sh themes [dark|light] [ids...]" renders the
+#   theme gallery instead.
 #
 # The model is Opus 5.5 at high effort (thinking is always on there, so it
 # is not shown) with the explanatory style, and the MCP row shows one server
@@ -219,12 +219,8 @@ if [[ "${1:-}" == "themes" ]]; then
   exit 0
 fi
 
-# ── (1) Full layout × 3 themes ───────────────────────────────────
-render_variation "full" "default" "" "Theme: NerdFlair Default"
-
-render_variation "full" "muted"   "" "Theme: muted"
-
-render_variation "full" "mono"    "" "Theme: mono"
+# ── (1) Full layout ──────────────────────────────────────────────
+render_variation "full" "default" "" "Layout: full"
 
 # ── (2) Compact layout ───────────────────────────────────────────
 render_variation "compact" "default" "" "Layout: compact"
