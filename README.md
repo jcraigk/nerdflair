@@ -22,15 +22,6 @@
 
 </details>
 
-<details>
-<summary><strong>Color themes</strong></summary>
-
-24 themes: 16 for dark terminals, 8 for light ones. Set one with `/nerdflair theme <name>`, or `random` for a new one each session.
-
-![nerdflair themes](assets/images/preview-themes.png)
-
-</details>
-
 
 ## Quick Start
 
@@ -46,10 +37,10 @@ Restart Claude Code after install for the changes to take effect.
 ## Features
 
 - **3 layout modes:** full (3 rows), compact (2 rows), minimal (1 row)
-- **Context bar:** color shifts from green to red as context fills. The bar spans the auto-compact window (400K on 1M models by default, or whatever `/autocompact`, `autoCompactWindow` or `CLAUDE_CODE_AUTO_COMPACT_WINDOW` set), with a marker where compaction fires; with auto-compaction off it spans the full context and the marker hides
-- **24 color themes:** 16 for dark terminals and 8 for light ones. Some follow popular editor schemes (Dracula, Nord, Gruvbox, Catppuccin, Tokyo Night, Rosé Pine, One Dark, Solarized), each with its own context bar colors. Others rework the whole look: single-color Ocean, Ember and Forest, and on light terminals Sepia and Arctic; neon Synthwave; High Contrast; and nerdflair's own muted, mono and the grayscale Paper. The default is NerdFlair Default, the look nerdflair has always had. A theme colors the whole status line and the turn stats. Set `random` and each new session gets its own theme to match your terminal's background, kept until the session ends
+- **Context bar:** its color deepens as context fills, from green to orange in the default theme. The bar spans the auto-compact window (400K on 1M models by default, or whatever `/autocompact`, `autoCompactWindow` or `CLAUDE_CODE_AUTO_COMPACT_WINDOW` set), with a marker where compaction fires; with auto-compaction off it spans the full context and the marker hides
+- **24 color themes:** 16 for dark terminals and 8 for light ones, each coloring the whole status line and the turn stats, or `random` for a new one each session (see [Color Themes](#color-themes))
 - **Custom spinner verbs:** 150 themed thinking/working phrases
-- **Turn stats:** the line that closes each turn shows its tokens in and out, generation speed, how long it ran and its cost, with the status line's icons (terminal only, on Claude Code builds that load plugin hooks modules)
+- **Turn stats:** the line that closes each turn shows its tokens in and out, generation speed, how long it ran and its cost, with the status line's icons, in the theme's colors (terminal only, on Claude Code builds that load plugin hooks modules)
 - **Terminal bell**: (tab indicator) on Notification, PermissionRequest, and Stop events
 - **Audio chimes (macOS, Linux)**: 20 styles, configurable per-event, adjustable volume. The Stop chime and bell wait for turns of 30 seconds or more, and a heads-up chime plays once as context nears auto-compact
 - **Project folder display:** always shows the launch directory, not the current subdirectory Claude may have navigated to
@@ -59,6 +50,22 @@ Restart Claude Code after install for the changes to take effect.
 - Active MCP servers in one list, with connectors waiting on authentication dimmed at the end, or grouped by source with a glyph each (local, plugin, claude.ai connector, built-in) via `mcp-list grouped`
 - Session cost and API duration
 - Chime style label (shown for the random style before any cost is incurred)
+
+
+## Color Themes
+
+The default is **NerdFlair Default**, the look nerdflair has always had. Some themes follow popular editor schemes, each with its own context bar colors; others rework the whole look, down to a single color.
+
+| | Dark terminals | Light terminals |
+|---|---|---|
+| **nerdflair originals** | `default` (NerdFlair Default), `muted`, `mono` | `paper` (grayscale) |
+| **Editor schemes** | `catppuccin-mocha`, `dracula`, `gruvbox-dark`, `nord`, `one-dark`, `rose-pine`, `solarized-dark`, `tokyo-night` | `catppuccin-latte`, `gruvbox-light`, `rose-pine-dawn`, `solarized-light`, `tokyo-night-light` |
+| **Single color** | `ocean` (blues), `ember` (reds and oranges), `forest` (greens) | `sepia` (browns), `arctic` (icy blues) |
+| **Bold** | `synthwave` (neon pink and cyan), `high-contrast` (pure colors, white text) | |
+
+Set one with `/nerdflair theme <name>`. With `/nerdflair theme random`, each new session picks a theme for your terminal's background and keeps it until the session ends.
+
+![nerdflair themes](assets/images/preview-themes.png)
 
 
 ## Prerequisites
@@ -134,7 +141,7 @@ Try `/nerdflair theme` to see the color themes, then `/nerdflair theme nord` (or
 
 ## How It Works
 
-Four bash scripts, a shared library (`scripts/lib.sh`), one JSON state file, and a hooks module for the turn stats.
+Four bash scripts, two shared libraries (`scripts/lib.sh` for settings, `scripts/theme.sh` for themes), one JSON state file, a JSON file per color theme, and a hooks module for the turn stats.
 
 ![NerdFlair architecture](assets/images/architecture.svg)
 
