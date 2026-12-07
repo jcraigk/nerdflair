@@ -1,0 +1,30 @@
+{
+  "name": "Catppuccin Mocha",
+  "background": "dark",
+  "colors": {
+    "folder": "#89b4fa",
+    "branch": "#cba6f7",
+    "model": "#94e2d5",
+    "style": "#a6e3a1",
+    "edits": "#f9e2af",
+    "diff_plus": "#a6e3a1",
+    "diff_minus": "#f38ba8",
+    "diff_bracket": "#45475a",
+    "mcp": "#bf99b9",
+    "mcp_auth": "#947894",
+    "time": "#b4befe",
+    "cost": "#7da87e",
+    "tokens": "#89dceb",
+    "dim": "#6c7086",
+    "bar_low": "#434d52",
+    "bar_mid": "#6c8a72",
+    "bar_high": "#d2997a",
+    "bar_peak": "#d67e99",
+    "bar_track": "#313244",
+    "bar_beyond": "#181922",
+    "bar_text": "#6c7086",
+    "bar_text_covered": "#11111b",
+    "logo": "#977dbb",
+    "pill_text": "#11111b"
+  }
+}

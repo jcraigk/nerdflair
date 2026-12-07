@@ -1,0 +1,30 @@
+{
+  "name": "Gruvbox Dark",
+  "background": "dark",
+  "colors": {
+    "folder": "#83a598",
+    "branch": "#d3869b",
+    "model": "#8ec07c",
+    "style": "#a9b665",
+    "edits": "#fabd2f",
+    "diff_plus": "#b8bb26",
+    "diff_minus": "#fb4934",
+    "diff_bracket": "#504945",
+    "mcp": "#c86a1d",
+    "mcp_auth": "#9e5820",
+    "time": "#a06a78",
+    "cost": "#8d8f27",
+    "tokens": "#749a67",
+    "dim": "#928374",
+    "bar_low": "#4f4c34",
+    "bar_mid": "#7a7a2e",
+    "bar_high": "#d7721f",
+    "bar_peak": "#de4634",
+    "bar_track": "#3c3836",
+    "bar_beyond": "#1e1c1b",
+    "bar_text": "#928374",
+    "bar_text_covered": "#181818",
+    "logo": "#a06a78",
+    "pill_text": "#181818"
+  }
+}

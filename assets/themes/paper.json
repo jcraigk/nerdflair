@@ -1,0 +1,30 @@
+{
+  "name": "Paper",
+  "background": "light",
+  "colors": {
+    "folder": "#3a3a3a",
+    "branch": "#555555",
+    "model": "#4a4a4a",
+    "style": "#666666",
+    "edits": "#444444",
+    "diff_plus": "#555555",
+    "diff_minus": "#555555",
+    "diff_bracket": "#b0b0b0",
+    "mcp": "#5a5a5a",
+    "mcp_auth": "#9a9a9a",
+    "time": "#6a6a6a",
+    "cost": "#606060",
+    "tokens": "#646464",
+    "dim": "#8a8a8a",
+    "bar_low": "#d8d8d8",
+    "bar_mid": "#b4b4b4",
+    "bar_high": "#8c8c8c",
+    "bar_peak": "#707070",
+    "bar_track": "#e6e6e6",
+    "bar_beyond": "#d0d0d0",
+    "bar_text": "#8a8a8a",
+    "bar_text_covered": "#1a1a1a",
+    "logo": "#6a6a6a",
+    "pill_text": "#1a1a1a"
+  }
+}

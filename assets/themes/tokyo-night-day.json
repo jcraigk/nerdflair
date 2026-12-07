@@ -1,0 +1,30 @@
+{
+  "name": "Tokyo Night Day",
+  "background": "light",
+  "colors": {
+    "folder": "#2e7de9",
+    "branch": "#9854f1",
+    "model": "#007197",
+    "style": "#118c74",
+    "edits": "#8c6c3e",
+    "diff_plus": "#587539",
+    "diff_minus": "#f52a65",
+    "diff_bracket": "#a1a6c5",
+    "mcp": "#925d30",
+    "mcp_auth": "#c79868",
+    "time": "#7847bd",
+    "cost": "#587539",
+    "tokens": "#007197",
+    "dim": "#848cb5",
+    "bar_low": "#aeb7ba",
+    "bar_mid": "#839679",
+    "bar_high": "#b5722c",
+    "bar_peak": "#ee4277",
+    "bar_track": "#c4c8da",
+    "bar_beyond": "#b0b4c4",
+    "bar_text": "#848cb5",
+    "bar_text_covered": "#1e2030",
+    "logo": "#9854f1",
+    "pill_text": "#1e2030"
+  }
+}

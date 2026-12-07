@@ -1,0 +1,30 @@
+{
+  "name": "Rosé Pine Dawn",
+  "background": "light",
+  "colors": {
+    "folder": "#286983",
+    "branch": "#907aa9",
+    "model": "#56949f",
+    "style": "#3f7f93",
+    "edits": "#ea9d34",
+    "diff_plus": "#56949f",
+    "diff_minus": "#b4637a",
+    "diff_bracket": "#cecacd",
+    "mcp": "#9d5f7a",
+    "mcp_auth": "#d4a4ae",
+    "time": "#797593",
+    "cost": "#56949f",
+    "tokens": "#286983",
+    "dim": "#9893a5",
+    "bar_low": "#d3d8d4",
+    "bar_mid": "#94b6b9",
+    "bar_high": "#ecac57",
+    "bar_peak": "#bd7789",
+    "bar_track": "#f2e9e1",
+    "bar_beyond": "#dad2ca",
+    "bar_text": "#9893a5",
+    "bar_text_covered": "#575279",
+    "logo": "#907aa9",
+    "pill_text": "#575279"
+  }
+}

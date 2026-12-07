@@ -2458,10 +2458,11 @@ test_background_auto_reads_claude_theme() {
   _teardown
 }
 
-# Adds "lighttest", a light theme, to a temp copy of the themes.
+# Themes for picking: three dark ones and "lighttest", the only light one.
 _light_theme_dir() {
-  local dir
-  dir=$(_test_theme_dir)
+  local dir="$TMPDIR_ROOT/picks"
+  mkdir -p "$dir"
+  cp "$PLUGIN_ROOT"/assets/themes/{vibrant,muted,mono}.json "$dir/"
   jq '.name = "Light Test" | .background = "light"' "$dir/vibrant.json" > "$dir/lighttest.json"
   echo "$dir"
 }
@@ -2552,6 +2553,35 @@ test_configure_theme_applies_to_current_session() {
   local row1
   row1=$(printf '%s' "$(_make_input 42 5.00)" | HOME="$FAKE_HOME" bash "$RENDERER" | head -1)
   assert_contains "next render uses mono" "$row1" $'\033[38;2;190;190;190m'
+  _teardown
+}
+
+test_theme_set_is_complete() {
+  _setup
+  assert_equals "dark themes" "$(_with_theme_lib '_nf_theme_ids dark' | tr '\n' ' ')" \
+    "catppuccin-mocha dracula gruvbox-dark mono muted nord one-dark rose-pine solarized-dark tokyo-night vibrant "
+  assert_equals "light themes" "$(_with_theme_lib '_nf_theme_ids light' | tr '\n' ' ')" \
+    "catppuccin-latte gruvbox-light paper rose-pine-dawn solarized-light tokyo-night-day "
+  _teardown
+}
+
+# Text on a light terminal must be dark enough to read: relative luminance of
+# each text role at most 0.45.
+test_light_themes_have_readable_text() {
+  _setup
+  local id f bright
+  for id in $(_with_theme_lib '_nf_theme_ids light'); do
+    f="$PLUGIN_ROOT/assets/themes/$id.json"
+    bright=$(jq -r '
+      def ch: . / 255 | if . <= 0.03928 then . / 12.92 else pow((. + 0.055) / 1.055; 2.4) end;
+      def lum: ascii_downcase | ltrimstr("#") | explode
+        | map(if . >= 97 then . - 87 else . - 48 end)
+        | [(.[0]*16+.[1]), (.[2]*16+.[3]), (.[4]*16+.[5])] | map(ch)
+        | 0.2126 * .[0] + 0.7152 * .[1] + 0.0722 * .[2];
+      [ "folder", "branch", "model", "style", "edits", "mcp", "time", "cost", "dim" ] as $roles
+      | [ $roles[] as $r | select((.colors[$r] | lum) > 0.45) | $r ] | join(" ")' "$f")
+    assert_equals "$id text is dark enough" "$bright" ""
+  done
   _teardown
 }
 

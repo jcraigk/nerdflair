@@ -1,0 +1,30 @@
+{
+  "name": "Catppuccin Latte",
+  "background": "light",
+  "colors": {
+    "folder": "#1e66f5",
+    "branch": "#8839ef",
+    "model": "#179299",
+    "style": "#40a02b",
+    "edits": "#df8e1d",
+    "diff_plus": "#40a02b",
+    "diff_minus": "#d20f39",
+    "diff_bracket": "#acb0be",
+    "mcp": "#c26cb2",
+    "mcp_auth": "#ecadde",
+    "time": "#7287fd",
+    "cost": "#40a02b",
+    "tokens": "#04a5e5",
+    "dim": "#8c8fa1",
+    "bar_low": "#b0c6b7",
+    "bar_mid": "#78b371",
+    "bar_high": "#f47a34",
+    "bar_peak": "#d12c51",
+    "bar_track": "#ccd0da",
+    "bar_beyond": "#b8bbc4",
+    "bar_text": "#8c8fa1",
+    "bar_text_covered": "#4c4f69",
+    "logo": "#8839ef",
+    "pill_text": "#4c4f69"
+  }
+}

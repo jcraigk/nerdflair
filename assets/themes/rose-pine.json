@@ -1,0 +1,30 @@
+{
+  "name": "Rosé Pine",
+  "background": "dark",
+  "colors": {
+    "folder": "#9ccfd8",
+    "branch": "#c4a7e7",
+    "model": "#ebbcba",
+    "style": "#5e9fb8",
+    "edits": "#f6c177",
+    "diff_plus": "#9ccfd8",
+    "diff_minus": "#eb6f92",
+    "diff_bracket": "#403d52",
+    "mcp": "#b69394",
+    "mcp_auth": "#8c7276",
+    "time": "#908caa",
+    "cost": "#8fb6be",
+    "tokens": "#b69394",
+    "dim": "#6e6a86",
+    "bar_low": "#2a3345",
+    "bar_mid": "#31748f",
+    "bar_high": "#cca16b",
+    "bar_peak": "#cd6485",
+    "bar_track": "#26233a",
+    "bar_beyond": "#13121d",
+    "bar_text": "#6e6a86",
+    "bar_text_covered": "#0f0e16",
+    "logo": "#917cac",
+    "pill_text": "#0f0e16"
+  }
+}

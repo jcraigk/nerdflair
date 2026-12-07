@@ -1,0 +1,30 @@
+{
+  "name": "Solarized Dark",
+  "background": "dark",
+  "colors": {
+    "folder": "#268bd2",
+    "branch": "#d33682",
+    "model": "#2aa198",
+    "style": "#859900",
+    "edits": "#b58900",
+    "diff_plus": "#859900",
+    "diff_minus": "#dc322f",
+    "diff_bracket": "#2d4f58",
+    "mcp": "#5160a0",
+    "mcp_auth": "#3b5284",
+    "time": "#6c71c4",
+    "cost": "#5d7810",
+    "tokens": "#208480",
+    "dim": "#586e75",
+    "bar_low": "#1a4538",
+    "bar_mid": "#466821",
+    "bar_high": "#a4471f",
+    "bar_peak": "#bc3332",
+    "bar_track": "#073642",
+    "bar_beyond": "#041b21",
+    "bar_text": "#586e75",
+    "bar_text_covered": "#001e26",
+    "logo": "#94336b",
+    "pill_text": "#001e26"
+  }
+}

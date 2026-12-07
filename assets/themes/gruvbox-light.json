@@ -1,0 +1,30 @@
+{
+  "name": "Gruvbox Light",
+  "background": "light",
+  "colors": {
+    "folder": "#076678",
+    "branch": "#8f3f71",
+    "model": "#427b58",
+    "style": "#79740e",
+    "edits": "#b57614",
+    "diff_plus": "#79740e",
+    "diff_minus": "#9d0006",
+    "diff_bracket": "#bdae93",
+    "mcp": "#923a10",
+    "mcp_auth": "#d18c5b",
+    "time": "#8f3f71",
+    "cost": "#79740e",
+    "tokens": "#076678",
+    "dim": "#928374",
+    "bar_low": "#d4c691",
+    "bar_mid": "#a79d50",
+    "bar_high": "#bb5a26",
+    "bar_peak": "#a92120",
+    "bar_track": "#ebdbb2",
+    "bar_beyond": "#d4c5a0",
+    "bar_text": "#928374",
+    "bar_text_covered": "#282828",
+    "logo": "#8f3f71",
+    "pill_text": "#282828"
+  }
+}

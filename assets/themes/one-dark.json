@@ -1,0 +1,30 @@
+{
+  "name": "One Dark",
+  "background": "dark",
+  "colors": {
+    "folder": "#61afef",
+    "branch": "#c678dd",
+    "model": "#56b6c2",
+    "style": "#7fbf9a",
+    "edits": "#e5c07b",
+    "diff_plus": "#98c379",
+    "diff_minus": "#e06c75",
+    "diff_bracket": "#3e4451",
+    "mcp": "#a77e5a",
+    "mcp_auth": "#856850",
+    "time": "#9761aa",
+    "cost": "#769664",
+    "tokens": "#4a949e",
+    "dim": "#5c6370",
+    "bar_low": "#444f4d",
+    "bar_mid": "#667f5f",
+    "bar_high": "#b2875f",
+    "bar_peak": "#c6656e",
+    "bar_track": "#353b45",
+    "bar_beyond": "#1a1e22",
+    "bar_text": "#5c6370",
+    "bar_text_covered": "#181a1f",
+    "logo": "#9761aa",
+    "pill_text": "#181a1f"
+  }
+}

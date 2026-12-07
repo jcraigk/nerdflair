@@ -1,0 +1,30 @@
+{
+  "name": "Dracula",
+  "background": "dark",
+  "colors": {
+    "folder": "#bd93f9",
+    "branch": "#ff79c6",
+    "model": "#8be9fd",
+    "style": "#69e09a",
+    "edits": "#f1fa8c",
+    "diff_plus": "#50fa7b",
+    "diff_minus": "#ff5555",
+    "diff_bracket": "#44475a",
+    "mcp": "#c9945e",
+    "mcp_auth": "#9e7854",
+    "time": "#a48bd0",
+    "cost": "#44bc66",
+    "tokens": "#7ccbe0",
+    "dim": "#6272a4",
+    "bar_low": "#38544e",
+    "bar_mid": "#429860",
+    "bar_high": "#d69e64",
+    "bar_peak": "#e15053",
+    "bar_track": "#343746",
+    "bar_beyond": "#1a1c23",
+    "bar_text": "#6272a4",
+    "bar_text_covered": "#181920",
+    "logo": "#be619b",
+    "pill_text": "#181920"
+  }
+}

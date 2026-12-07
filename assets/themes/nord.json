@@ -1,0 +1,30 @@
+{
+  "name": "Nord",
+  "background": "dark",
+  "colors": {
+    "folder": "#81a1c1",
+    "branch": "#b48ead",
+    "model": "#88c0d0",
+    "style": "#8fbcbb",
+    "edits": "#ebcb8b",
+    "diff_plus": "#a3be8c",
+    "diff_minus": "#bf616a",
+    "diff_bracket": "#4c566a",
+    "mcp": "#a87264",
+    "mcp_auth": "#87625a",
+    "time": "#8c738c",
+    "cost": "#809575",
+    "tokens": "#729dac",
+    "dim": "#616e88",
+    "bar_low": "#4b555b",
+    "bar_mid": "#6f806f",
+    "bar_high": "#b2796a",
+    "bar_peak": "#ab5c66",
+    "bar_track": "#3b4252",
+    "bar_beyond": "#1e2129",
+    "bar_text": "#616e88",
+    "bar_text_covered": "#1c1f26",
+    "logo": "#8c738c",
+    "pill_text": "#1c1f26"
+  }
+}
