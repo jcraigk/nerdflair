@@ -40,9 +40,9 @@ Restart Claude Code after install for the changes to take effect.
 - **Context bar:** color shifts from green to red as context fills. The bar spans the auto-compact window (400K on 1M models by default, or whatever `/autocompact`, `autoCompactWindow` or `CLAUDE_CODE_AUTO_COMPACT_WINDOW` set), with a marker where compaction fires; with auto-compaction off it spans the full context and the marker hides
 - **3 color palettes**: vibrant (full color), muted (desaturated), mono (grayscale)
 - **Custom spinner verbs:** 150 themed thinking/working phrases
-- **Turn stats:** the line that closes each turn adds the turn's cost, tokens in and out, and generation speed: `Worked for 1m 4s til 11:46pm · $0.38 · 85k in · 4.2k out · 61 tok/s` (terminal only, on Claude Code builds that load plugin hooks modules)
+- **Turn stats:** the line that closes each turn shows its tokens in and out, generation speed, how long it ran and its cost, with the status line's icons (terminal only, on Claude Code builds that load plugin hooks modules)
 - **Terminal bell**: (tab indicator) on Notification, PermissionRequest, and Stop events
-- **Audio chimes (macOS, Linux)**: 20 styles, configurable per-event, adjustable volume
+- **Audio chimes (macOS, Linux)**: 20 styles, configurable per-event, adjustable volume. The Stop chime and bell wait for turns of 30 seconds or more, and a heads-up chime plays once as context nears auto-compact
 - **Project folder display:** always shows the launch directory, not the current subdirectory Claude may have navigated to
 - Git branch, files edited, and lines added/removed
 - **Multi-repo folders and worktrees:** launched in a folder that wraps several repos, the branch segment shows each repo that is off `main` as `repo:branch` (collapsing to "N branches", or "N repos" when all are on `main`); linked worktrees get a tree icon
@@ -121,7 +121,7 @@ Use the `/nerdflair` command to configure the statusline:
 
 ## How It Works
 
-Four bash scripts, a shared library (`scripts/lib.sh`), and one JSON state file.
+Four bash scripts, a shared library (`scripts/lib.sh`), one JSON state file, and a hooks module for the turn stats.
 
 ![NerdFlair architecture](assets/images/architecture.svg)
 
@@ -129,6 +129,7 @@ Four bash scripts, a shared library (`scripts/lib.sh`), and one JSON state file.
 - **Launcher** (`scripts/launcher.sh`, installed as `~/.claude/nerdflair/statusline.sh`) — What `statusLine` runs. Finds the current plugin version in `~/.claude/plugins/installed_plugins.json` and hands over to its renderer, so plugin updates apply without re-running install.
 - **Configurator** (`scripts/nerdflair.sh`) — Handles `/nerdflair` commands. Reads and writes the state file.
 - **Hook Handler** (`hooks/bell.sh`) — Fired on Claude Code events. Sends terminal bell and plays audio chimes (macOS, Linux) based on user-defined config.
+- **Hooks Module** (`hooks/register.tsx`) — Loaded by Claude Code builds that support plugin hooks modules. Times each turn and its requests, and draws the turn stats on the line that closes the turn.
 
 All settings persist in `~/.claude/nerdflair/state.json`. Per-session data (chime style) is stored as JSON in `~/.claude/nerdflair/sessions/` and cleaned up automatically. Git status is cached for a few seconds in `~/.claude/nerdflair/cache/`.
 

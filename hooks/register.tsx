@@ -1,6 +1,6 @@
 import type { Register } from 'claude-code'
 
-import { footerLine, formatClock, type TurnStats } from './footer-format'
+import { PALETTES, PART_GAP, footerParts, toPalette, type TurnStats } from './footer-format'
 
 // Function hooks, loaded alongside the command hooks in hooks.json. Claude Code
 // builds without hooks modules skip this file and keep their default footer.
@@ -16,6 +16,21 @@ const sessionCost = async ($: { session: { usage: () => Promise<{ cost?: { usd: 
     return (await $.session.usage()).cost?.usd
   } catch {
     return undefined
+  }
+}
+
+// The palette the status line draws in, from nerdflair's state file, so the
+// footer's colors match it. Vibrant when the file is missing or unreadable.
+const palette = async ($: {
+  env: { get: (name: string) => Promise<string | undefined> }
+  fs: { read: (path: string) => Promise<string> }
+}) => {
+  try {
+    const home = await $.env.get('HOME')
+    if (!home) return toPalette(undefined)
+    return toPalette(JSON.parse(await $.fs.read(`${home}/.claude/nerdflair/state.json`)).color)
+  } catch {
+    return toPalette(undefined)
   }
 }
 
@@ -49,13 +64,13 @@ export const register: Register = on => {
     const after = await sessionCost($)
     finished.push({
       durationMs: e.durationMs,
-      doneAt: formatClock(await $.clock.now()),
       costUsd: before !== undefined && after !== undefined ? after - before : undefined,
       inputTokens: e.usage
         ? e.usage.input_tokens + e.usage.cache_read_input_tokens + e.usage.cache_creation_input_tokens
         : undefined,
       outputTokens: e.usage?.output_tokens,
       apiMs: apiMs.get(e.turnId) ?? 0,
+      palette: await palette($),
     })
     if (finished.length > KEEP_TURNS) finished.shift()
     costAtStart.delete(e.turnId)
@@ -91,7 +106,17 @@ export const register: Register = on => {
     const { Box, Text } = $.ui.resolve(e)
     return (
       <Box marginTop={1}>
-        <Text dimColor>{footerLine(e.props.durationMs, stats)}</Text>
+        <Text>
+          <Text dimColor>✻ </Text>
+          {footerParts(e.props.durationMs, stats).map((part, i) => {
+            const text = `${i > 0 ? PART_GAP : ''}${part.text}`
+            return (
+              <Text key={`part-${i}`} color={PALETTES[stats.palette][part.tone]}>
+                {text}
+              </Text>
+            )
+          })}
+        </Text>
       </Box>
     )
   })

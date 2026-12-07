@@ -1615,7 +1615,7 @@ fi
 
 # ── Build time + cost segments for row 3 ─────────────────────────
 time_segment=""
-time_icon=$'\xf3\xb0\x85\x90'  # U+F0150 nf-md-clock_outline
+time_icon=$'\xf3\xb0\x94\x9b'  # U+F051B nf-md-timer_outline (duration)
 cost_icon=$'\xef\x85\x95'       # U+F155 dollar
 
 TIME_COLOR="$MAUVE"

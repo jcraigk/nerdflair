@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.8.1 — 2026-12-06
+
+### Changed
+- The turn footer groups its figures the way the status line's third row does, with its icons in place of words and dots: coins on tokens sent and written, marked with small up and down triangles, followed by tokens per second (`61/s`), a stopwatch on the turn's length and the dollar on its cost. Tokens, time and cost are colored to match the status line in the palette set with `/nerdflair color-palette`
+- The status line's API time uses a stopwatch icon in place of the clock, to match the turn footer's duration
+
 ## 1.8.0 — 2026-12-04
 
 ### Added

@@ -181,7 +181,16 @@ if [[ "${1:-}" == "main" ]]; then
   cols=${COLUMNS:-$(tput cols 2>/dev/null || echo 98)}
   rule=$(printf '%*s' "$cols" '' | sed 's/ /─/g')
   ORANGE='\033[38;2;215;119;87m'; GRAY='\033[38;2;100;100;100m'; RST='\033[0m'
-  printf '\n%b✢ 🎯 Bullseyeing womp rats…%b\n\n\n' "$ORANGE" "$RST"
+  DIM='\033[38;2;153;153;153m'
+  # The turn footer as hooks/footer-format.ts draws it, in the vibrant palette.
+  F_TIME='\033[38;2;145;130;155m'; F_COST='\033[38;2;90;120;82m'; F_TOK='\033[38;2;95;140;150m'
+  coins=$'\xf3\xb0\x9a\x95'; up=$'\xe2\x96\xb4'; down=$'\xe2\x96\xbe'
+  watch=$'\xf3\xb0\x94\x9b'; dollar=$'\xef\x85\x95'
+  # The spinner and the turn footer never show at once; both appear so the
+  # preview shows the spinner verbs and the turn stats together.
+  printf '\n%b✢ 🎯 Bullseyeing womp rats…%b\n\n' "$ORANGE" "$RST"
+  printf '%b✻ %b%s 85k%s 4.2k%s 61/s  %b%s 1m 24s  %b%s0.38%b\n\n' \
+    "$DIM" "$F_TOK" "$coins" "$up" "$down" "$F_TIME" "$watch" "$F_COST" "$dollar" "$RST"
   printf '%b%s%b\n' "$GRAY" "$rule" "$RST"
   printf '%b❯%b \033[7m \033[0m\n' "$GRAY" "$RST"
   printf '%b%s%b\n' "$GRAY" "$rule" "$RST"

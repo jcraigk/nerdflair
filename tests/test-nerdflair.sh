@@ -335,10 +335,10 @@ test_renderer_row1_has_no_bullets() {
     assert_not_contains "$mode: no bullets" "$row" "·"
   done
   row=$(_render '{"mode": "full", "width": "120", "terminal_bell": "off", "chime_volume": "0", "chime_style": "random", "chime_events": "", "color": "vibrant"}' "$input" | _strip_ansi | tail -1)
-  assert_contains "row 3 without MCP: cost, two spaces, time" "$row" $'5.00  \xf3\xb0\x85\x90 2m'
+  assert_contains "row 3 without MCP: cost, two spaces, time" "$row" $'5.00  \xf3\xb0\x94\x9b 2m'
   jq -n '{mcpServers:{zeta:{}}}' > "$FAKE_HOME/.claude.json"
   row=$(_render '{"mode": "full", "width": "120", "terminal_bell": "off", "chime_volume": "0", "chime_style": "random", "chime_events": "", "color": "vibrant"}' "$input" | _strip_ansi | tail -1)
-  assert_contains "row 3 with MCP: time, two spaces, cost" "$row" $'\xf3\xb0\x85\x90 2m  \xef\x85\x955.00'
+  assert_contains "row 3 with MCP: time, two spaces, cost" "$row" $'\xf3\xb0\x94\x9b 2m  \xef\x85\x955.00'
   assert_not_contains "row 3: no bullets" "$row" "·"
   _teardown
 }

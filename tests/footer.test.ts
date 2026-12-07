@@ -1,7 +1,7 @@
 import type { On } from 'claude-code'
 import { expect, mock, test, type Engine } from 'claude-code/testing'
 
-import { formatClock, formatDuration } from '../hooks/footer-format'
+import { ICONS, formatDuration } from '../hooks/footer-format'
 
 const FOOTER = { plugin: 'nerdflair', surface: 'terminal', component: 'TurnDuration' } as const
 
@@ -64,6 +64,21 @@ const answerSteps = (on: On, clock: { advance: (ms: number) => Promise<void> }) 
   })
 }
 
+// The footer line as a pattern: {name} for an icon.
+const line = (shape: string) =>
+  new RegExp(
+    '^' +
+      shape
+        .split(/(\{\w+\})/)
+        .map((part) =>
+          /^\{\w+\}$/.test(part)
+            ? ICONS[part.slice(1, -1) as keyof typeof ICONS]
+            : part.replace(/[$.*+?()[\]{}|/\\]/g, '\\$&'),
+        )
+        .join('') +
+      '$',
+  )
+
 // Plays a turn and returns the footer line the plugin draws for it.
 const footerFor = async ($: Engine, on: On, turn: { durationMs: number; outputTokens: number; before: number; after: number }) => {
   const clock = mock.clock(on)
@@ -71,28 +86,45 @@ const footerFor = async ($: Engine, on: On, turn: { durationMs: number; outputTo
   answerSteps(on, clock)
   await playTurn($, { turnId: 't', ...turn }, cost)
   const ui = await $.ui.mount({ ...FOOTER, requestId: 'm', props: { word: 'Worked', durationMs: turn.durationMs } })
-  const line = await ui.find({ type: 'Text', text: /^✻ / })
+  const found = await ui.find({ type: 'Text', text: /^✻ / })
   await ui.unmount()
-  return line?.text
+  return found?.text
 }
 
 test("the footer shows the turn's cost, tokens in and out, and speed", async ($, on) => {
   // 4,200 tokens over 3s of API time
   expect(await footerFor($, on, { durationMs: 65_000, outputTokens: 4_200, before: 1.1, after: 1.48 })).toMatch(
-    /^✻ Worked for 1m 5s til \d{1,2}:\d{2}[ap]m · \$0\.38 · 85k in · 4\.2k out · 1400 tok\/s$/,
+    line('✻ {coins} 85k{up} 4.2k{down} 1400/s  {watch} 1m 5s  {dollar}0.38'),
   )
 })
 
 test('a free turn leaves the cost out', async ($, on) => {
   expect(await footerFor($, on, { durationMs: 8_000, outputTokens: 900, before: 2, after: 2 })).toMatch(
-    /^✻ Worked for 8s til \d{1,2}:\d{2}[ap]m · 85k in · 900 out · 300 tok\/s$/,
+    line('✻ {coins} 85k{up} 900{down} 300/s  {watch} 8s'),
   )
 })
 
 test('a short reply leaves the speed out, since first-token wait swamps it', async ($, on) => {
   expect(await footerFor($, on, { durationMs: 6_000, outputTokens: 5, before: 1, after: 1.2 })).toMatch(
-    /^✻ Worked for 6s til \d{1,2}:\d{2}[ap]m · \$0\.20 · 85k in · 5 out$/,
+    line('✻ {coins} 85k{up} 5{down}  {watch} 6s  {dollar}0.20'),
   )
+})
+
+test("the footer takes the nerdflair palette's colors", async ($, on) => {
+  on('env.get', () => ({ value: '/home/test' }) as never)
+  on('fs.read', (_, e) =>
+    (e as { path: string }).path === '/home/test/.claude/nerdflair/state.json'
+      ? ({ value: '{"color": "mono"}' } as never)
+      : ({ value: '{}' } as never),
+  )
+  const clock = mock.clock(on)
+  const cost = mockCost(on)
+  answerSteps(on, clock)
+  await playTurn($, { turnId: 't', durationMs: 8_000, outputTokens: 900, before: 1, after: 1.5 }, cost)
+  const ui = await $.ui.mount({ ...FOOTER, requestId: 'm', props: { word: 'Worked', durationMs: 8_000 } })
+  const colors = JSON.stringify(await ui.drawn()).match(/#[0-9a-f]{6}/g)
+  await ui.unmount()
+  expect(new Set(colors)).toEqual(new Set(['#8c8c8c', '#969696', '#919191']))
 })
 
 test("a footer with no matching turn is Claude Code's own", async ($, on) => {
@@ -113,15 +145,4 @@ test('a waiting footer is left alone', async ($, on) => {
 
 test('durations read as Claude Code writes them', () => {
   expect([9_400, 65_000, 3_725_000].map(formatDuration)).toEqual(['9s', '1m 5s', '1h 2m 5s'])
-})
-
-test('the time reads like 12:03am, in local time', () => {
-  const at = (h: number, m: number) => new Date(2026, 11, 4, h, m).getTime()
-  expect([at(0, 3), at(11, 46), at(12, 0), at(13, 5), at(23, 59)].map(formatClock)).toEqual([
-    '12:03am',
-    '11:46am',
-    '12:00pm',
-    '1:05pm',
-    '11:59pm',
-  ])
 })
