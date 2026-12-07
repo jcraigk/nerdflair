@@ -829,7 +829,7 @@ test_renderer_ctx_pill_scales_to_marker() {
   _setup
   local raw state='{"mode": "minimal", "width": "120", "terminal_bell": "off", "chime_volume": "0", "chime_style": "random", "chime_events": "", "color": "vibrant"}'
   raw=$(_render "$state" "$(_ctx_input 1000000 300000)")
-  assert_contains "pill in the 81-90 tier" "$raw" $'\033[48;2;148;125;60m\033[38;2;18;20;25m 75%'
+  assert_contains "pill in the 81-90 tier" "$raw" $'\033[48;2;161;120;57m\033[38;2;18;20;25m 75%'
   _teardown
 }
 
@@ -2328,6 +2328,45 @@ test_theme_load_falls_back_to_vibrant() {
   for id in nope ../etc broken garbled; do
     assert_equals "$id falls back" "$(NF_THEME_DIR="$dir" _with_theme_lib "_nf_load_theme '$id'; echo \"\$NF_T_ID \$NF_T_FOLDER\"")" "vibrant 95;179;255"
   done
+  _teardown
+}
+
+# Copies the plugin's themes to a temp dir and points NF_THEME_DIR at it, adding
+# "testtheme": vibrant with the folder color #010203.
+_test_theme_dir() {
+  local dir="$TMPDIR_ROOT/themes"
+  mkdir -p "$dir"
+  cp "$PLUGIN_ROOT"/assets/themes/*.json "$dir/"
+  jq '.name = "Test" | .colors.folder = "#010203"' "$dir/vibrant.json" > "$dir/testtheme.json"
+  echo "$dir"
+}
+
+test_renderer_uses_theme_folder_color() {
+  _setup
+  local NF_THEME_DIR
+  NF_THEME_DIR=$(_test_theme_dir)
+  export NF_THEME_DIR
+  local row1
+  row1=$(_render '{"mode": "full", "width": "auto", "color": "testtheme"}' "$(_make_input 42 5.00)" | head -1)
+  assert_contains "folder uses the theme's color" "$row1" $'\033[38;2;1;2;3m'
+  _teardown
+}
+
+test_renderer_missing_theme_renders_vibrant() {
+  _setup
+  local out
+  out=$(_render '{"mode": "full", "width": "auto", "color": "nope"}' "$(_make_input 42 5.00)")
+  assert_contains "folder uses vibrant's color" "$(head -1 <<< "$out")" $'\033[38;2;95;179;255m'
+  assert_equals "three rows" "$(wc -l <<< "$out" | tr -d ' ')" "3"
+  _teardown
+}
+
+test_blend_endpoints() {
+  _setup
+  assert_equals "start" "$(_with_theme_lib '_nf_blend "0;0;0" "100;50;10" 0 5')" "0;0;0"
+  assert_equals "end" "$(_with_theme_lib '_nf_blend "0;0;0" "100;50;10" 5 5')" "100;50;10"
+  assert_equals "middle" "$(_with_theme_lib '_nf_blend "0;0;0" "100;50;10" 1 2')" "50;25;5"
+  assert_equals "downward" "$(_with_theme_lib '_nf_blend "100;50;10" "0;0;0" 1 2')" "50;25;5"
   _teardown
 }
 

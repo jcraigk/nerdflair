@@ -64,3 +64,22 @@ _nf_load_theme() {
     NF_T_LOGO NF_T_PILL_TEXT \
     <<< "$rgb"
 }
+
+# Sets the variable named $1 to the integer blend of two R;G;B colors:
+# from + (to - from) * num / den, per channel. No subshell, for the renderer.
+_nf_blend_v() {
+  local _fr _fg _fb _tr _tg _tb
+  IFS=';' read -r _fr _fg _fb <<< "$2"
+  IFS=';' read -r _tr _tg _tb <<< "$3"
+  printf -v "$1" '%d;%d;%d' \
+    $(( _fr + (_tr - _fr) * $4 / $5 )) \
+    $(( _fg + (_tg - _fg) * $4 / $5 )) \
+    $(( _fb + (_tb - _fb) * $4 / $5 ))
+}
+
+# Prints the blend of two R;G;B colors (see _nf_blend_v).
+_nf_blend() {
+  local _out
+  _nf_blend_v _out "$@"
+  printf '%s\n' "$_out"
+}

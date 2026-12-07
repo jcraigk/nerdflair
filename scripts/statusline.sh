@@ -33,13 +33,15 @@ trap '_sl_abort' INT TERM HUP
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=lib.sh
 source "$SCRIPT_DIR/lib.sh"
+# shellcheck source=theme.sh
+source "$SCRIPT_DIR/theme.sh"
 _nf_require_jq
 
 # ── Layout mode & width from state file ──────────────────────────
 _nf_read_state
 _SL_MODE="$NF_CUR_MODE"
 _SL_WIDTH="$NF_CUR_WIDTH"
-_SL_COLOR_MODE="$NF_CUR_COLOR"
+_SL_THEME="$NF_CUR_COLOR"
 _SL_CHIME_VOLUME="$NF_CUR_CHIME_VOLUME"
 _SL_CHIME_STYLE="$NF_CUR_CHIME_STYLE"
 _SL_LAST_SESSION="$NF_CUR_LAST_SESSION"
@@ -475,62 +477,27 @@ for _ms in ${mcp_sources_sorted[@]+"${mcp_sources_sorted[@]}"}; do
   (( _ms != MCP_SRC_NEEDS_AUTH )) && (( mcp_active++ ))
 done
 
-# ── Colors (4-color palette + brand) ──────────────────────────────────
-# Primary: workspace identity
-BLUE="\033[38;2;95;179;255m"
-MAGENTA="\033[38;2;198;120;221m"
-CYAN="\033[38;2;86;182;194m"
+# ── Colors, from the theme ────────────────────────────────────────
+_nf_load_theme "$_SL_THEME"
+# Row 1: workspace identity
+BLUE="\033[38;2;${NF_T_FOLDER}m"
+MAGENTA="\033[38;2;${NF_T_BRANCH}m"
+CYAN="\033[38;2;${NF_T_MODEL}m"
 # Output style segment (effort, thinking and fast share the model's color)
-STATE_COLOR="\033[38;2;72;200;170m"
-# Muted: secondary info (timing, chime)
-MAUVE="\033[38;2;145;130;155m"
+STATE_COLOR="\033[38;2;${NF_T_STYLE}m"
+# Secondary info (timing, chime)
+MAUVE="\033[38;2;${NF_T_TIME}m"
 # MCP tool list; servers waiting on re-authentication keep the hue, grayed
-MCP_COLOR="\033[38;2;175;135;142m"
-MCP_AUTH_COLOR="\033[38;2;118;103;107m"
-# Accent: dirty files
-MUSTARD="\033[38;2;180;155;95m"
-# Cost
-COST_GREEN="\033[38;2;90;120;82m"
-# Diff
-DIFF_PLUS="\033[38;2;130;190;110m"
-DIFF_MINUS="\033[38;2;235;100;90m"
-DIFF_BRACKET="\033[1;38;2;72;78;74m"
-# Utility
-DIM="\033[38;2;85;90;100m"
+MCP_COLOR="\033[38;2;${NF_T_MCP}m"
+MCP_AUTH_COLOR="\033[38;2;${NF_T_MCP_AUTH}m"
+# Dirty files
+MUSTARD="\033[38;2;${NF_T_EDITS}m"
+COST_GREEN="\033[38;2;${NF_T_COST}m"
+DIFF_PLUS="\033[38;2;${NF_T_DIFF_PLUS}m"
+DIFF_MINUS="\033[38;2;${NF_T_DIFF_MINUS}m"
+DIFF_BRACKET="\033[1;38;2;${NF_T_DIFF_BRACKET}m"
+DIM="\033[38;2;${NF_T_DIM}m"
 RESET="\033[0m"
-
-# ── Color mode overrides ────────────────────────────────────────
-# Palette swaps based on _SL_COLOR_MODE. The vibrant palette above
-# is left untouched; mono/dim simply reassign the same variable names.
-if [[ "$_SL_COLOR_MODE" == "mono" ]]; then
-  # Monochrome: shades of gray only
-  BLUE="\033[38;2;190;190;190m"
-  MAGENTA="\033[38;2;170;170;170m"
-  CYAN="\033[38;2;180;180;180m"
-  STATE_COLOR="\033[38;2;150;150;150m"
-  MAUVE="\033[38;2;140;140;140m"
-  MCP_COLOR="\033[38;2;160;160;160m"
-  MCP_AUTH_COLOR="\033[38;2;100;100;100m"
-  MUSTARD="\033[38;2;185;185;185m"
-  COST_GREEN="\033[38;2;150;150;150m"
-  DIFF_PLUS="\033[38;2;160;160;160m"
-  DIFF_MINUS="\033[38;2;160;160;160m"
-  DIM="\033[38;2;90;90;90m"
-elif [[ "$_SL_COLOR_MODE" == "muted" ]]; then
-  # Muted: same hues, ~40% saturation
-  BLUE="\033[38;2;140;170;210m"
-  MAGENTA="\033[38;2;170;145;185m"
-  CYAN="\033[38;2;130;165;170m"
-  STATE_COLOR="\033[38;2;95;175;150m"
-  MAUVE="\033[38;2;140;135;150m"
-  MCP_COLOR="\033[38;2;160;135;139m"
-  MCP_AUTH_COLOR="\033[38;2;110;100;103m"
-  MUSTARD="\033[38;2;185;170;115m"
-  COST_GREEN="\033[38;2;120;135;118m"
-  DIFF_PLUS="\033[38;2;115;135;110m"
-  DIFF_MINUS="\033[38;2;175;125;118m"
-  DIM="\033[38;2;95;95;105m"
-fi
 
 # Rows 1 and 3 separate their segments with spaces, no bullets: the icons
 # already mark where each one starts, and most Nerd Font icons spill into the
@@ -1738,130 +1705,41 @@ fi
 # ── Row 2: progress bar with Powerline caps ─────────────────────
 bar_width=$ROW_WIDTH
 
-# Bar fill colors — 10-tier gradient: grey-green, green, gold, orange
-# Each tier: BG (fill background), FG (powerline cap foreground), TEXT (label text)
-# Starts near the empty bar color (35;38;45) with a subtle green tint,
-# then gradually saturates through green to gold to orange.
-#   0–10%  off grey-green    (barely distinguishable from empty bar)
-#   11–20% grey-green        (subtle hint of green)
-#   21–30% muted green       (green becoming visible)
-#   31–40% soft green        (clearly green now)
-#   41–50% green             (solid green)
-#   51–60% green             (still green, barely warming)
-#   61–70% green-gold        (first hint of warmth)
-#   71–80% gold              (noticeable transition)
-#   81–90% warm gold-orange  (approaching compaction)
-#   91–100% orange            (near compaction, not red)
-TIER_BG=(
-  "\033[48;2;42;48;46m"     # 0–10   off grey-green (close to empty bar 35;38;45)
-  "\033[48;2;46;56;48m"     # 11–20  grey-green
-  "\033[48;2;50;65;50m"     # 21–30  muted green
-  "\033[48;2;56;76;54m"     # 31–40  soft green
-  "\033[48;2;64;88;56m"     # 41–50  green
-  "\033[48;2;76;100;56m"    # 51–60  green (barely warming)
-  "\033[48;2;95;105;55m"    # 61–70  green-gold
-  "\033[48;2;120;115;58m"   # 71–80  soft gold
-  "\033[48;2;148;125;60m"   # 81–90  muted gold-orange
-  "\033[48;2;170;130;62m"   # 91–100 muted orange
-)
-TIER_FG=(
-  "\033[38;2;42;48;46m"
-  "\033[38;2;46;56;48m"
-  "\033[38;2;50;65;50m"
-  "\033[38;2;56;76;54m"
-  "\033[38;2;64;88;56m"
-  "\033[38;2;76;100;56m"
-  "\033[38;2;95;105;55m"
-  "\033[38;2;120;115;58m"
-  "\033[38;2;148;125;60m"
-  "\033[38;2;170;130;62m"
-)
-EMPTY_BG="\033[48;2;35;38;45m"
-EMPTY_FG="\033[38;2;35;38;45m"
-LIGHT_FG="\033[38;2;85;90;100m"    # dim text on empty bg
-LABEL_COVERED_FG="\033[38;2;18;20;25m"  # near-black label text on filled bar
-
-# ── Color mode overrides for progress bar gradient ───────────────
-if [[ "$_SL_COLOR_MODE" == "mono" ]]; then
-  # Monochrome gradient: 10 gray tiers from dark to bright
-  TIER_BG=(
-    "\033[48;2;60;60;60m"     # 0–10
-    "\033[48;2;72;72;72m"     # 11–20
-    "\033[48;2;84;84;84m"     # 21–30
-    "\033[48;2;96;96;96m"     # 31–40
-    "\033[48;2;108;108;108m"  # 41–50
-    "\033[48;2;120;120;120m"  # 51–60
-    "\033[48;2;135;135;135m"  # 61–70
-    "\033[48;2;150;150;150m"  # 71–80
-    "\033[48;2;170;170;170m"  # 81–90
-    "\033[48;2;190;190;190m"  # 91–100
-  )
-  TIER_FG=(
-    "\033[38;2;60;60;60m"
-    "\033[38;2;72;72;72m"
-    "\033[38;2;84;84;84m"
-    "\033[38;2;96;96;96m"
-    "\033[38;2;108;108;108m"
-    "\033[38;2;120;120;120m"
-    "\033[38;2;135;135;135m"
-    "\033[38;2;150;150;150m"
-    "\033[38;2;170;170;170m"
-    "\033[38;2;190;190;190m"
-  )
-  EMPTY_BG="\033[48;2;38;38;38m"
-  EMPTY_FG="\033[38;2;38;38;38m"
-  LIGHT_FG="\033[38;2;90;90;90m"
-  LABEL_COVERED_FG="\033[38;2;22;22;22m"
-elif [[ "$_SL_COLOR_MODE" == "muted" ]]; then
-  # Muted gradient: same green, yellow, orange hues, reduced saturation (~40%)
-  TIER_BG=(
-    "\033[48;2;68;82;66m"     # 0–10   muted soft green
-    "\033[48;2;70;85;68m"     # 11–20  muted green
-    "\033[48;2;73;88;69m"     # 21–30  muted green
-    "\033[48;2;76;90;68m"     # 31–40  muted green
-    "\033[48;2;80;93;67m"     # 41–50  muted green
-    "\033[48;2;85;96;65m"     # 51–60  muted green (barely warming)
-    "\033[48;2;100;103;64m"   # 61–70  muted green-gold
-    "\033[48;2;130;122;68m"   # 71–80  muted gold
-    "\033[48;2;158;132;70m"   # 81–90  muted gold-orange
-    "\033[48;2;178;132;68m"   # 91–100 muted orange
-  )
-  TIER_FG=(
-    "\033[38;2;68;82;66m"
-    "\033[38;2;70;85;68m"
-    "\033[38;2;73;88;69m"
-    "\033[38;2;76;90;68m"
-    "\033[38;2;80;93;67m"
-    "\033[38;2;85;96;65m"
-    "\033[38;2;100;103;64m"
-    "\033[38;2;130;122;68m"
-    "\033[38;2;158;132;70m"
-    "\033[38;2;178;132;68m"
-  )
-  EMPTY_BG="\033[48;2;38;40;45m"
-  EMPTY_FG="\033[38;2;38;40;45m"
-  LIGHT_FG="\033[38;2;88;92;102m"
-  LABEL_COVERED_FG="\033[38;2;20;24;20m"
-fi
-
-# ── Smooth gradient control points per color mode ────────────────
-# 10 control points (one per tier), linearly interpolated per-cell in _render_bar.
-# Default: grey-green, green, gold, orange, red at the very end
-GRAD_BG_R=(48 50 55 65  88  115 140 160 180 200)
-GRAD_BG_G=(62 74 88 105 112 116 122 125 120 55)
-GRAD_BG_B=(48 48 50 52  54  55  58  60  58  50)
-
-if [[ "$_SL_COLOR_MODE" == "mono" ]]; then
-  # Monochrome: dark grey to bright grey, subtle brightness ramp
-  GRAD_BG_R=(45 55 65 76 88  100 115 132 155 185)
-  GRAD_BG_G=(45 55 65 76 88  100 115 132 155 185)
-  GRAD_BG_B=(45 55 65 76 88  100 115 132 155 185)
-elif [[ "$_SL_COLOR_MODE" == "muted" ]]; then
-  # Muted: same hue progression as default but desaturated (~40% saturation)
-  GRAD_BG_R=(48 52 55 62 76  92  110 132 150 168)
-  GRAD_BG_G=(52 58 65 74 86  96  104 108 104 68)
-  GRAD_BG_B=(50 52 54 56 58  58  60  62  60  56)
-fi
+# ── Bar fill colors, blended from the theme's stops ──────────────
+# TIER_*: 10 tiers for the caps, label and minimal pill. GRAD_BG_*: 10
+# control points for the bar's per-cell gradient, linearly interpolated in
+# _compute_gradient_cache. Both run from bar_low to bar_mid over steps 0 to 3
+# (the green arrives early, as the hand-tuned ramps had it), then on to
+# bar_high. The gradient's last point is bar_peak, the color at the
+# compaction mark; the tiers end at bar_high.
+TIER_BG=()
+TIER_FG=()
+GRAD_BG_R=()
+GRAD_BG_G=()
+GRAD_BG_B=()
+for (( _ti=0; _ti<10; _ti++ )); do
+  if (( _ti <= 3 )); then
+    _nf_blend_v _trgb "$NF_T_BAR_LOW" "$NF_T_BAR_MID" "$_ti" 3
+    _grgb="$_trgb"
+  else
+    _nf_blend_v _trgb "$NF_T_BAR_MID" "$NF_T_BAR_HIGH" $(( _ti - 3 )) 6
+    if (( _ti <= 8 )); then
+      _nf_blend_v _grgb "$NF_T_BAR_MID" "$NF_T_BAR_HIGH" $(( _ti - 3 )) 5
+    else
+      _grgb="$NF_T_BAR_PEAK"
+    fi
+  fi
+  TIER_BG+=("\033[48;2;${_trgb}m")
+  TIER_FG+=("\033[38;2;${_trgb}m")
+  IFS=';' read -r _tr _tg _tb <<< "$_grgb"
+  GRAD_BG_R+=("$_tr")
+  GRAD_BG_G+=("$_tg")
+  GRAD_BG_B+=("$_tb")
+done
+EMPTY_BG="\033[48;2;${NF_T_BAR_TRACK}m"
+EMPTY_FG="\033[38;2;${NF_T_BAR_TRACK}m"
+LIGHT_FG="\033[38;2;${NF_T_BAR_TEXT}m"              # dim text on the empty track
+LABEL_COVERED_FG="\033[38;2;${NF_T_BAR_TEXT_COVERED}m"  # label text on the filled bar
 
 # Powerline semicircle glyphs
 PL_RIGHT=$'\xee\x82\xb4'  # U+E0B4 right semicircle (closing cap)
@@ -1879,7 +1757,7 @@ if [[ "$_SL_MODE" == "minimal" ]]; then
   (( _pill_tier < 0 )) && _pill_tier=0
   _PILL_BG="${TIER_BG[$_pill_tier]}"
   _PILL_FG="${TIER_FG[$_pill_tier]}"
-  _PILL_TEXT_FG="\033[38;2;18;20;25m"
+  _PILL_TEXT_FG="\033[38;2;${NF_T_PILL_TEXT}m"
   pill_label="${pct}%"
   pill_segment="${_PILL_FG}${PL_LEFT}${_PILL_BG}${_PILL_TEXT_FG} ${pill_label} ${RESET}${_PILL_FG}${PL_RIGHT}${RESET}"
   # Append the pill to row 1 left
@@ -1925,13 +1803,10 @@ _compute_logo_gradient() {
   local _bar_area=$1
   _logo_bg_cache=()
   _logo_fg_cache=()
-  local _lg_dark_r=8 _lg_dark_g=8 _lg_dark_b=12
-  local _lg_peak_r _lg_peak_g _lg_peak_b
-  case "$_SL_COLOR_MODE" in
-    mono)  _lg_peak_r=38; _lg_peak_g=38; _lg_peak_b=38 ;;
-    muted) _lg_peak_r=38; _lg_peak_g=40; _lg_peak_b=45 ;;
-    *)     _lg_peak_r=35; _lg_peak_g=38; _lg_peak_b=45 ;;
-  esac
+  # Dark centre: the zone past compaction; edges: the empty track.
+  local _lg_dark_r _lg_dark_g _lg_dark_b _lg_peak_r _lg_peak_g _lg_peak_b
+  IFS=';' read -r _lg_dark_r _lg_dark_g _lg_dark_b <<< "$NF_T_BAR_BEYOND"
+  IFS=';' read -r _lg_peak_r _lg_peak_g _lg_peak_b <<< "$NF_T_BAR_TRACK"
   local _dark_start=$(( _bar_area * 325 / 1000 ))
   local _dark_end=$(( _bar_area * 675 / 1000 ))
   for (( _gi=0; _gi<_bar_area; _gi++ )); do
@@ -1966,7 +1841,8 @@ _render_bar() {
   # NerdFlair logo: shown right-aligned in empty area of bar
   local _logo_icons=()
   local _logo_start=0
-  local _NF_BRAND_COLOR="\033[38;2;145;130;155m"
+  local _NF_BRAND_COLOR
+  _NF_BRAND_COLOR="\033[38;2;${NF_T_LOGO}m"
   _logo_icons=(
     $'\xee\xa0\xb8' " "
     $'\xf3\xb0\xaf\xb7' " "
@@ -2015,8 +1891,9 @@ _render_bar() {
 
   # Compact mark: visual position of the compaction divider (-1 = none)
   local _compact_mark_pos=-1
-  local _COMPACT_EMPTY_BG="\033[48;2;18;20;25m"
-  local _COMPACT_EMPTY_FG="\033[38;2;18;20;25m"
+  local _COMPACT_EMPTY_BG _COMPACT_EMPTY_FG
+  _COMPACT_EMPTY_BG="\033[48;2;${NF_T_BAR_BEYOND}m"
+  _COMPACT_EMPTY_FG="\033[38;2;${NF_T_BAR_BEYOND}m"
   if [[ -n "$_compact_mark_pct" ]] && (( _compact_mark_pct > 0 && _compact_mark_pct < 100 )); then
     _compact_mark_pos=$(( _bar_area * _compact_mark_pct / 100 ))
   fi
