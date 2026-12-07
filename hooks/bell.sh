@@ -151,10 +151,14 @@ fi
 # Write session file as JSON
 if [[ -n "$_session_file" ]]; then
   if [[ "$EVENT" == "SessionStart" ]]; then
-    jq -n --arg c "$_resolved_style" '{chime:$c}' > "$_session_file"
-    # A random theme is picked once per session, here, and kept in its file.
+    # Merge, not overwrite: the session's first render may already have
+    # picked its random theme.
+    _nf_jq_write "$_session_file" --arg c "$_resolved_style" \
+      '(if type == "object" then . else {} end) + {chime: $c}' "$_session_file" 2>/dev/null \
+      || jq -n --arg c "$_resolved_style" '{chime:$c}' > "$_session_file"
+    # A random theme is picked once per session and kept in its file.
     if [[ "$NF_CUR_THEME" == "random" ]]; then
-      _nf_set_session_theme "$_session_id" "$(_nf_pick_random_theme)"
+      _nf_ensure_session_theme "$_session_id" >/dev/null
     fi
   elif [[ "$_resolved_style" != "random" && ! -f "$_session_file" ]]; then
     jq -n --arg c "$_resolved_style" '{chime:$c}' > "$_session_file"

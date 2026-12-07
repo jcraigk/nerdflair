@@ -16,17 +16,25 @@ _nf_theme_valid_id() {
 }
 
 # Prints theme ids, sorted; with dark or light, only themes of that background.
+# One jq call reads every file's background; if any file will not parse, each
+# is read on its own so one broken file hides only itself.
 _nf_theme_ids() {
-  local want="${1:-}" f id
-  for f in "$NF_THEME_DIR"/*.json; do
-    [[ -f "$f" ]] || continue
+  local want="${1:-}" f id bg listing
+  listing=$(jq -r '[input_filename, (.background // "dark")] | @tsv' "$NF_THEME_DIR"/*.json 2>/dev/null) || {
+    listing=""
+    for f in "$NF_THEME_DIR"/*.json; do
+      [[ -f "$f" ]] || continue
+      bg=$(jq -r '.background // "dark"' "$f" 2>/dev/null) || continue
+      listing+="$f"$'\t'"$bg"$'\n'
+    done
+  }
+  while IFS=$'\t' read -r f bg; do
+    [[ -n "$f" ]] || continue
     id=$(basename "$f" .json)
     _nf_theme_valid_id "$id" || continue
-    if [[ -n "$want" && "$(_nf_theme_background "$id")" != "$want" ]]; then
-      continue
-    fi
-    printf '%s\n' "$id"
-  done | sort
+    [[ "$bg" == "light" ]] || bg="dark"
+    [[ -z "$want" || "$bg" == "$want" ]] && printf '%s\n' "$id"
+  done <<< "$listing" | sort
 }
 
 # Prints dark or light.
@@ -98,6 +106,13 @@ NF_THEME_RECENT_MAX=5
 # theme_recent picks when any other theme of that background is left, and
 # records the pick in theme_recent. Needs _nf_read_state first.
 _nf_pick_random_theme() {
+  _nf_state_lock
+  _nf_pick_random_theme_unlocked
+  _nf_state_unlock
+}
+
+# _nf_pick_random_theme for a caller already holding the state lock.
+_nf_pick_random_theme_unlocked() {
   local ids=() candidates=() recent pick id
   while IFS= read -r id; do
     [[ -n "$id" ]] && ids+=("$id")
@@ -106,7 +121,6 @@ _nf_pick_random_theme() {
     echo "$NF_THEME_FALLBACK"
     return
   fi
-  _nf_state_lock
   recent=""
   [[ -f "$NF_STATE_FILE" ]] && recent=$(jq -r '.theme_recent // [] | if type == "array" then map(strings) | join(" ") else "" end' "$NF_STATE_FILE" 2>/dev/null)
   for id in "${ids[@]}"; do
@@ -119,8 +133,23 @@ _nf_pick_random_theme() {
       '.theme_recent = (((.theme_recent // []) | if type == "array" then . else [] end) + [$p] | .[-$n:])' \
       "$NF_STATE_FILE" 2>/dev/null || true
   fi
-  _nf_state_unlock
   echo "$pick"
+}
+
+# Prints the session's theme, picking a random one and saving it in the
+# session file first when it has none. bell.sh at SessionStart and the
+# session's first render both call this; the state lock makes the check and
+# the pick one step, so a session gets exactly one pick.
+_nf_ensure_session_theme() {
+  local id
+  _nf_state_lock
+  id=$(_nf_session_theme "$1")
+  if [[ -z "$id" ]]; then
+    id=$(_nf_pick_random_theme_unlocked)
+    _nf_set_session_theme "$1" "$id"
+  fi
+  _nf_state_unlock
+  printf '%s\n' "$id"
 }
 
 # Prints the theme's role colors as R;G;B, separated by unit separators, or

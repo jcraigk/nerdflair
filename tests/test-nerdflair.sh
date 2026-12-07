@@ -2585,6 +2585,27 @@ test_light_themes_have_readable_text() {
   _teardown
 }
 
+# SessionStart and the first render race to give a random session its theme;
+# exactly one pick must win and stay.
+test_random_session_start_and_first_render_pick_once() {
+  _setup
+  local state='{"mode": "full", "width": "auto", "chime_volume": "0", "chime_style": "BalladPiano", "chime_events": "Stop", "theme": "random", "background": "dark"}'
+  local file="$FAKE_HOME/.claude/nerdflair/sessions/test-session-001"
+  local i first second
+  for i in 1 2 3 4 5; do
+    rm -rf "$FAKE_HOME/.claude/nerdflair/sessions"
+    echo "$state" > "$FAKE_HOME/.claude/nerdflair/state.json"
+    _bell SessionStart test-session-001 &
+    first=$(printf '%s' "$(_make_input 42 5.00)" | HOME="$FAKE_HOME" bash "$RENDERER" | head -1)
+    wait
+    second=$(printf '%s' "$(_make_input 42 5.00)" | HOME="$FAKE_HOME" bash "$RENDERER" | head -1)
+    assert_equals "run $i: one recent pick" "$(jq '.theme_recent | length' "$FAKE_HOME/.claude/nerdflair/state.json")" "1"
+    assert_equals "run $i: same theme on both renders" "$first" "$second"
+    assert_equals "run $i: chime kept" "$(jq -r '.chime' "$file")" "BalladPiano"
+  done
+  _teardown
+}
+
 # ════════════════════════════════════════════════════════════════
 # RUN ALL TESTS
 # ════════════════════════════════════════════════════════════════

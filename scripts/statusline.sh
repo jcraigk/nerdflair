@@ -498,8 +498,7 @@ fi
 if _nf_theme_valid_id "$_session_theme"; then
   _SL_THEME="$_session_theme"
 elif [[ "$_SL_THEME" == "random" && -n "$session_id" ]]; then
-  _SL_THEME=$(_nf_pick_random_theme)
-  _nf_set_session_theme "$session_id" "$_SL_THEME"
+  _SL_THEME=$(_nf_ensure_session_theme "$session_id")
 fi
 _nf_load_theme "$_SL_THEME"
 # Row 1: workspace identity
