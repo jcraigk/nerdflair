@@ -176,9 +176,10 @@ JSONEOF
   printf '%s' "$json_input" | HOME="$FAKE_HOME" bash "$RENDERER"
 }
 
-# The turn footer as hooks/footer-style.ts draws it in its default style:
-# each part in a rounded pill, tinted a quarter of the way from Claude Code's
-# prompt background (dark or light, as theme $1 is) to the part's color.
+# The turn footer as hooks/footer-style.ts draws it, on Claude Code's prompt
+# background (dark or light, as theme $1 is). Style $2: pills (the default),
+# each part in a rounded pill tinted a quarter of the way to its color; or bar,
+# the parts on one rounded bar $3 columns wide.
 render_footer() {
   local rgb t c k track
   rgb=$(jq -r '[.colors.time, .colors.cost, .colors.tokens, (if .background == "light" then "#f0f0f0" else "#373737" end)]
@@ -195,6 +196,14 @@ render_footer() {
     printf '\033[38;2;%sm%s\033[48;2;%sm\033[38;2;%sm %s \033[0m\033[38;2;%sm%s\033[0m' \
       "$tint" "$cap_l" "$tint" "$1" "$2" "$tint" "$cap_r"
   }
+  if [[ "${2:-pills}" == "bar" ]]; then
+    local plain="$coins 85k$up 4.2k$down 61/s  $watch 1m 24s  ${dollar}0.38"
+    local fill=$(( $3 - 3 - ${#plain} ))
+    (( fill < 0 )) && fill=0
+    printf '\033[38;2;%sm%s\033[48;2;%sm \033[38;2;%sm%s  \033[38;2;%sm%s  \033[38;2;%sm%s%*s\033[0m\033[38;2;%sm%s\033[0m\n' \
+      "$track" "$cap_l" "$track" "$k" "$coins 85k$up 4.2k$down 61/s" "$t" "$watch 1m 24s" "$c" "${dollar}0.38" "$fill" '' "$track" "$cap_r"
+    return
+  fi
   _footer_pill "$k" "$coins 85k$up 4.2k$down 61/s"; printf ' '
   _footer_pill "$t" "$watch 1m 24s"; printf ' '
   _footer_pill "$c" "${dollar}0.38"; printf '\n'
@@ -216,7 +225,7 @@ if [[ "${1:-}" == "main" ]]; then
   # The spinner and the turn footer never show at once; both appear so the
   # preview shows the spinner verbs and the turn stats together.
   printf '\n%b✢ 🎯 Bullseyeing womp rats…%b\n\n' "$ORANGE" "$RST"
-  render_footer default
+  render_footer default bar "$cols"
   printf '\n'
   printf '%b%s%b\n' "$GRAY" "$rule" "$RST"
   printf '%b❯%b \033[7m \033[0m\n' "$GRAY" "$RST"
