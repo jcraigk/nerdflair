@@ -228,7 +228,8 @@ if [[ "${1:-}" == "main" ]]; then
   # the preview shows the turn stats and the spinner verbs together.
   printf '\n● Added due-date reminders to the todo list, with a test for each repeat interval.\n\n'
   render_footer default bar "$cols"
-  printf '\n%b✢ 🎯 Bullseyeing womp rats…%b\n\n' "$ORANGE" "$RST"
+  verb=$(grep -m1 'Bullseyeing womp rats' "$SCRIPT_DIR/../assets/text/spinners.txt")
+  printf '\n%b✢ %s…%b\n\n' "$ORANGE" "$verb" "$RST"
   printf '%b%s%b\n' "$GRAY" "$rule" "$RST"
   printf '%b❯%b \033[7m \033[0m\n' "$GRAY" "$RST"
   printf '%b%s%b\n' "$GRAY" "$rule" "$RST"
