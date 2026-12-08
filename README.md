@@ -43,9 +43,9 @@ Restart Claude Code after install for the changes to take effect.
 - **Turn stats:** the line that closes each turn shows its tokens in and out, generation speed, how long it ran and its cost, with the status line's icons, in the theme's colors (terminal only, on Claude Code builds that load plugin hooks modules)
 - **Terminal bell**: (tab indicator) on Notification, PermissionRequest, and Stop events
 - **Audio chimes (macOS, Linux)**: 20 styles, configurable per-event, adjustable volume. The Stop chime and bell wait for turns of 30 seconds or more, and a heads-up chime plays once as context nears auto-compact
-- **Project folder display:** always shows the launch directory, not the current subdirectory Claude may have navigated to
+- **Project folder display:** always shows the launch directory, not the current subdirectory or worktree Claude may have moved to
 - Git branch, files edited, and lines added/removed
-- **Multi-repo folders and worktrees:** launched in a folder that wraps several repos, the branch segment shows each repo that is off `main` as `repo:branch` (collapsing to "N branches", or "N repos" when all are on `main`); linked worktrees get a tree icon
+- **Multi-repo folders and worktrees:** launched in a folder that wraps several repos, the branch segment shows each repo that is off `main` as `repo:branch` (collapsing to "N branches", or "N repos" when all are on `main`); in a linked worktree the branch gets a tree icon
 - Model name, followed by reasoning effort, extended thinking and fast mode (`xhigh~think~fast`) and the output style behind a speech bubble icon (`Explain`), which condense to icons and then hide on narrow terminals
 - Active MCP servers in one list, with connectors waiting on authentication dimmed at the end, or grouped by source with a glyph each (local, plugin, claude.ai connector, built-in) via `mcp-list grouped`
 - Session cost and API duration

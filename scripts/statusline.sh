@@ -64,7 +64,7 @@ _sanitize() { printf '%s' "$1" | LC_ALL=C tr -d '\\\000-\037\177'; }
 # would collapse empty values in read.
 IFS=$'\x1f' read -r cwd project_dir raw_model worktree_branch cost total_api_ms \
   output_style effort_level thinking_enabled fast_mode session_id \
-  used_pct ctx_size transcript model_id ctx_used_tokens < <(printf '%s' "$input" | jq -r '[
+  used_pct ctx_size transcript model_id ctx_used_tokens worktree_origin < <(printf '%s' "$input" | jq -r '[
     .workspace.current_dir // "",
     .workspace.project_dir // "",
     (if (.model | type) == "object" then (.model.display_name // .model.id // "") else (.model // "") end),
@@ -81,7 +81,8 @@ IFS=$'\x1f' read -r cwd project_dir raw_model worktree_branch cost total_api_ms 
     .transcript_path // "",
     (if (.model | type) == "object" then (.model.id // "") else "" end),
     (.context_window.current_usage
-      | if type == "object" then ((.input_tokens // 0) + (.cache_creation_input_tokens // 0) + (.cache_read_input_tokens // 0)) else "" end)
+      | if type == "object" then ((.input_tokens // 0) + (.cache_creation_input_tokens // 0) + (.cache_read_input_tokens // 0)) else "" end),
+    .worktree.original_cwd // ""
   ] | map(tostring) | join("\u001f")' 2>/dev/null)
 _nf_valid_session_id "$session_id" || session_id=""
 # Resolve symlinks so the path matches the key stored in ~/.claude.json
@@ -827,10 +828,12 @@ folder_segment=""
 # collapse logic below. Default it here (not only inside the guard block) so it
 # is always defined when referenced later, even when there is no display dir.
 _branch_is_multi=0
-_display_dir="${project_dir:-$cwd}"
+# A session moved into a worktree (--worktree or EnterWorktree) reports the
+# worktree as its project; worktree.original_cwd is where it started.
+_display_dir="${worktree_origin:-${project_dir:-$cwd}}"
 if [[ -n "$_display_dir" ]]; then
-  # Folder name: based on project_dir (launch directory) so it stays stable
-  # even when Claude cd's into subdirectories during a session
+  # Folder name: the launch directory, so it stays stable even when Claude
+  # cd's into subdirectories or a worktree during a session
   if [[ "$_display_dir" == "$HOME" ]]; then
     folder_name=""
     _is_home=1
@@ -858,10 +861,12 @@ if [[ -n "$_display_dir" ]]; then
   fi
 fi
 
-# Worktree indicator lives on the folder segment, where the worktree's directory name shows.
-folder_icon=$'\xef\x86\xbb'  # U+F1BB nf-fa-tree (worktree)
-if [[ "${_gc_worktree:-0}" != "1" && -z "$worktree_branch" ]]; then
-  folder_icon=$'\xf3\xb0\x89\x8b'  # U+F024B nf-md-folder (normal)
+# The folder is always where Claude Code started; a worktree is a git
+# checkout, so the tree icon marks the branch instead of its branch icon.
+folder_icon=$'\xf3\xb0\x89\x8b'  # U+F024B nf-md-folder
+branch_icon=$'\xf3\xb0\x98\xac'  # U+F062C nf-md-source_branch
+if [[ "${_gc_worktree:-0}" == "1" || -n "$worktree_branch" ]]; then
+  branch_icon=$'\xef\x86\xbb'  # U+F1BB nf-fa-tree (worktree)
 fi
 
 # ── Helper: format milliseconds ──────────────────────────────────
@@ -1555,13 +1560,13 @@ fi
 # Assemble folder segment
 if [[ "${_is_home:-0}" == "1" ]]; then
   if [[ -n "$branch" ]]; then
-    folder_segment="${BLUE} ${SEG_SEP}${MAGENTA}󰘬 ${branch}${RESET}"
+    folder_segment="${BLUE} ${SEG_SEP}${MAGENTA}${branch_icon} ${branch}${RESET}"
   else
     folder_segment="${BLUE} ${RESET}"
   fi
 elif [[ -n "$folder_name" ]]; then
   if [[ -n "$branch" ]]; then
-    folder_segment="${BLUE}${folder_icon} ${folder_name}${SEG_SEP}${MAGENTA}󰘬 ${branch}${RESET}"
+    folder_segment="${BLUE}${folder_icon} ${folder_name}${SEG_SEP}${MAGENTA}${branch_icon} ${branch}${RESET}"
   else
     folder_segment="${BLUE}${folder_icon} ${folder_name}${RESET}"
   fi

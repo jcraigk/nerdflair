@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- In a worktree, the folder keeps showing the folder Claude Code was launched in, with its folder icon, and the tree icon moves to the branch. A session moved into a worktree used to show the worktree's name, which repeated the branch
+
 ## 1.9.0 — 2026-12-07
 
 ### Added

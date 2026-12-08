@@ -661,7 +661,9 @@ test_renderer_does_not_rewrite_state_when_session_unchanged() {
   _teardown
 }
 
-# A linked worktree in a repo with no origin remote must still get the tree icon.
+# Launched inside a linked worktree (no origin remote): the folder is the
+# worktree's own directory, where Claude Code started, with the plain folder
+# icon; the tree icon marks the branch.
 test_renderer_worktree_icon_without_remote() {
   _setup
   local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
@@ -670,7 +672,36 @@ test_renderer_worktree_icon_without_remote() {
   input=$(_make_input 42 5.00 | sed "s|$FAKE_CWD|$TMPDIR_ROOT/wt|g")
   echo "$state" > "$FAKE_HOME/.claude/nerdflair/state.json"
   output=$(printf '%s' "$input" | HOME="$FAKE_HOME" bash "$RENDERER" | _strip_ansi)
-  assert_contains "tree icon on worktree folder" "$output" $'\xef\x86\xbb wt'
+  assert_contains "folder icon on the launch folder" "$output" $'\xf3\xb0\x89\x8b wt'
+  assert_contains "tree icon on the branch" "$output" $'\xef\x86\xbb wt-branch'
+  _teardown
+}
+
+# A session moved into a worktree (--worktree or EnterWorktree): Claude Code
+# reports the worktree as the project and the launch folder as
+# worktree.original_cwd. The folder shows where Claude Code started.
+test_renderer_worktree_session_shows_launch_folder() {
+  _setup
+  local state='{"mode": "full", "width": "auto", "chime_volume": "0", "theme": "default"}'
+  (cd "$FAKE_CWD" && git worktree add -q "$TMPDIR_ROOT/wt" -b wt-branch) >/dev/null 2>&1
+  local input output
+  input=$(_make_input 42 5.00 | sed "s|$FAKE_CWD|$TMPDIR_ROOT/wt|g" \
+    | jq --arg o "$FAKE_CWD" --arg p "$TMPDIR_ROOT/wt" '.worktree = {name: "wt", path: $p, branch: "wt-branch", original_cwd: $o}')
+  echo "$state" > "$FAKE_HOME/.claude/nerdflair/state.json"
+  output=$(printf '%s' "$input" | HOME="$FAKE_HOME" bash "$RENDERER" | _strip_ansi | head -1)
+  assert_contains "launch folder with the folder icon" "$output" $'\xf3\xb0\x89\x8b '"$(basename "$FAKE_CWD")"
+  assert_contains "tree icon on the branch" "$output" $'\xef\x86\xbb wt-branch'
+  assert_not_contains "no worktree folder name" "$output" $'\xef\x86\xbb wt '
+  _teardown
+}
+
+# Outside a worktree the branch keeps its branch icon.
+test_renderer_plain_repo_keeps_branch_icon() {
+  _setup
+  local output
+  output=$(_render '{"mode": "full", "width": "auto", "chime_volume": "0"}' "$(_make_input 42 5.00)" | _strip_ansi | head -1)
+  assert_contains "folder icon" "$output" $'\xf3\xb0\x89\x8b '"$(basename "$FAKE_CWD")"
+  assert_not_contains "no tree icon" "$output" $'\xef\x86\xbb'
   _teardown
 }
 
