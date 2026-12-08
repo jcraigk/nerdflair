@@ -75,7 +75,6 @@ _list_footer_styles() {
       pills)  desc="a tinted pill for each stat" ;;
       solid)  desc="a solid pill for each stat, dark text" ;;
       fade)   desc="a stripe that fades out to the right" ;;
-      split)  desc="a full-width bar ending in the context bar's darker shade" ;;
     esac
     [[ "$style" == "$NF_DEFAULT_FOOTER_STYLE" ]] && desc+=" (default)"
     if [[ "$style" == "$NF_CUR_FOOTER_STYLE" ]]; then

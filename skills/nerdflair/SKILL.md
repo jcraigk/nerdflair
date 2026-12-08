@@ -347,8 +347,8 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" spinner-verbs disable
 - `color-palette` and `color` are older names for `theme`.
 
 ### Footer Styles
-- How the turn stats line sits on its row, in the theme's colors: `none` (no background), `stripe` (a full-width stripe), `bar` (a full-width bar with rounded ends, like the context bar), `pill` (one rounded pill around the stats), `pills` (the default: a pill per stat, tinted toward its color), `solid` (a solid pill per stat with dark text), `fade` (a stripe that fades out to the right), `split` (a full-width bar ending in the context bar's darker shade).
-- **footer-align**: where the stats sit on the row, `left` (the default), `center` or `right`, and they stay there as the terminal is resized. In the full-width styles they move within the background; the pill styles move across the row. `fade` always draws left, as its fade starts behind the stats. With `split`, `right` sets them on the darker end.
+- How the turn stats line sits on its row, in the theme's colors: `none` (no background), `stripe` (a full-width stripe), `bar` (a full-width bar with rounded ends, like the context bar), `pill` (one rounded pill around the stats), `pills` (the default: a pill per stat, tinted toward its color), `solid` (a solid pill per stat with dark text), `fade` (a stripe that fades out to the right).
+- **footer-align**: where the stats sit on the row, `left` (the default), `center` or `right`, and they stay there as the terminal is resized. In the full-width styles they move within the background; the pill styles move across the row. `fade` always draws left, as its fade starts behind the stats.
 - A new style or alignment shows from the next turn.
 
 ### MCP List

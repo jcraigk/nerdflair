@@ -9,7 +9,6 @@ export type FooterColors = {
   cost: string
   tokens: string
   track: string
-  beyond: string
   ink: string
   fadeTo: string
 }
@@ -20,7 +19,6 @@ export const DEFAULT_FOOTER: FooterColors = {
   cost: '#5a7852',
   tokens: '#5f8c96',
   track: '#23262d',
-  beyond: '#121419',
   ink: '#121419',
   fadeTo: '#000000',
 }
@@ -52,10 +50,10 @@ const hex = (value: unknown): value is string => typeof value === 'string' && HE
 // The theme's footer colors, or the default's when any is missing.
 export const footerColorsFrom = (theme: unknown): FooterColors => {
   const colors = field(theme, 'colors')
-  const [time, cost, tokens, track, beyond, ink] = ['time', 'cost', 'tokens', 'bar_track', 'bar_beyond', 'pill_text'].map((k) =>
+  const [time, cost, tokens, track, ink] = ['time', 'cost', 'tokens', 'bar_track', 'pill_text'].map((k) =>
     field(colors, k),
   )
-  if (![time, cost, tokens, track, beyond, ink].every(hex)) return DEFAULT_FOOTER
+  if (![time, cost, tokens, track, ink].every(hex)) return DEFAULT_FOOTER
   const fadeTo = field(theme, 'background') === 'light' ? '#ffffff' : '#000000'
-  return { time, cost, tokens, track, beyond, ink, fadeTo } as FooterColors
+  return { time, cost, tokens, track, ink, fadeTo } as FooterColors
 }

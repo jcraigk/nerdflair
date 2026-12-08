@@ -2727,7 +2727,7 @@ test_configure_footer_style_lists_styles() {
   local out
   out=$(_configure footer-style 2>&1 | _strip_ansi)
   local s
-  for s in none stripe bar pill pills solid fade split; do
+  for s in none stripe bar pill pills solid fade; do
     assert_contains "lists $s" "$out" "  $s"
   done
   assert_contains "marks the default" "$out" "(default)"
@@ -2740,9 +2740,12 @@ test_footer_style_defaults_to_pills_and_survives_other_writes() {
   rm -f "$FAKE_HOME/.claude/nerdflair/state.json"
   _configure layout compact >/dev/null 2>&1
   assert_equals "default written" "$(_state_field footer_style)" "pills"
-  _configure footer-style split >/dev/null 2>&1
+  _configure footer-style stripe >/dev/null 2>&1
   _configure layout full >/dev/null 2>&1
-  assert_equals "kept by another write" "$(_state_field footer_style)" "split"
+  assert_equals "kept by another write" "$(_state_field footer_style)" "stripe"
+  local rc=0
+  _configure footer-style split >/dev/null 2>&1 || rc=$?
+  assert_exit_code "split is no longer a style" "1" "$rc"
   echo '{"footer_style": "bogus"}' > "$FAKE_HOME/.claude/nerdflair/state.json"
   _configure layout full >/dev/null 2>&1
   assert_equals "a bad value is reset" "$(_state_field footer_style)" "pills"

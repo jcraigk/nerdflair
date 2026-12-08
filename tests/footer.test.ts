@@ -129,9 +129,9 @@ test('a short reply leaves the speed out, since first-token wait swamps it', asy
 const THEME_T = JSON.stringify({
   name: 'T',
   background: 'light',
-  colors: { time: '#111111', cost: '#222222', tokens: '#333333', bar_track: '#444444', bar_beyond: '#555555', pill_text: '#666666' },
+  colors: { time: '#111111', cost: '#222222', tokens: '#333333', bar_track: '#444444', pill_text: '#666666' },
 })
-const T_COLORS = { time: '#111111', cost: '#222222', tokens: '#333333', track: '#444444', beyond: '#555555', ink: '#666666', fadeTo: '#ffffff' }
+const T_COLORS = { time: '#111111', cost: '#222222', tokens: '#333333', track: '#444444', ink: '#666666', fadeTo: '#ffffff' }
 
 // Plays a turn and returns the set of colors its footer draws in.
 const footerColors = async ($: Engine, on: On) => {

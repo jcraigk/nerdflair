@@ -4,7 +4,7 @@ import type { FooterPart } from '../hooks/footer-format'
 import { CAP_LEFT, CAP_RIGHT, footerAlignFrom, footerStyleFrom, layoutFooter, type Piece } from '../hooks/footer-style'
 import { DEFAULT_FOOTER } from '../hooks/theme'
 
-const C = DEFAULT_FOOTER // tokens #5f8c96, time #91829b, cost #5a7852, track #23262d, beyond #121419
+const C = DEFAULT_FOOTER // tokens #5f8c96, time #91829b, cost #5a7852, track #23262d
 const PARTS: FooterPart[] = [
   { tone: 'tokens', text: 'T 85k' },
   { tone: 'time', text: 'W 8s' },
@@ -71,16 +71,11 @@ test('fade on a narrow row leaves the fade out', () => {
   expect(layoutFooter('fade', PARTS, C, 10).some((p) => p.kind === 'cells')).toBe(false)
 })
 
-test("split ends the stripe in the beyond color, as the context bar's track does past compaction", () => {
-  const pieces = layoutFooter('split', PARTS, C, 100)
-  expect(shown(pieces)).toBe(`${CAP_LEFT} T 85k  W 8s  $0.38[7][3]${CAP_RIGHT}`)
-  expect(pieces.filter((p) => p.kind === 'fill').map((p) => (p as { bg: string }).bg)).toEqual([C.track, C.beyond])
-  expect(pieces[pieces.length - 1]).toEqual({ kind: 'text', text: CAP_RIGHT, color: C.beyond })
-})
-
 test('footerStyleFrom reads footer_style, defaulting to pills', () => {
   expect(footerStyleFrom({ footer_style: 'fade' })).toBe('fade')
   expect(footerStyleFrom({ footer_style: 'nope' })).toBe('pills')
+  // split was dropped before release; a saved one falls back
+  expect(footerStyleFrom({ footer_style: 'split' })).toBe('pills')
   expect(footerStyleFrom({})).toBe('pills')
   expect(footerStyleFrom(undefined)).toBe('pills')
 })
@@ -109,15 +104,6 @@ test('center and right move the stats within a stripe, the stretches in the trac
 test('center and right move the stats within the bar, a space inside each cap', () => {
   expect(shown(layoutFooter('bar', PARTS, C, 100, 'center'))).toBe(`${CAP_LEFT} [1]T 85k  W 8s  $0.38[1] ${CAP_RIGHT}`)
   expect(shown(layoutFooter('bar', PARTS, C, 100, 'right'))).toBe(`${CAP_LEFT} [1]T 85k  W 8s  $0.38 ${CAP_RIGHT}`)
-})
-
-test('split centers the stats on the track, and right sets them on the darker end', () => {
-  const center = layoutFooter('split', PARTS, C, 100, 'center')
-  expect(shown(center)).toBe(`${CAP_LEFT} [5]T 85k  W 8s  $0.38[2][3]${CAP_RIGHT}`)
-  expect(fills(center)).toEqual([C.track, C.track, C.beyond])
-  const right = layoutFooter('split', PARTS, C, 100, 'right')
-  expect(shown(right)).toBe(`${CAP_LEFT} [7][3]T 85k  W 8s  $0.38 ${CAP_RIGHT}`)
-  expect(right.find((p) => p.kind === 'text' && p.text === 'T 85k')).toMatchObject({ bg: C.beyond })
 })
 
 test('fade keeps the stats at the left, where its fade starts', () => {

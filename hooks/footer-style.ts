@@ -2,7 +2,7 @@ import { PART_GAP, type FooterPart } from './footer-format'
 import type { FooterColors } from './theme'
 
 // How the footer sits on the row: the styles `/nerdflair footer-style` offers.
-export const FOOTER_STYLES = ['none', 'stripe', 'bar', 'pill', 'pills', 'solid', 'fade', 'split'] as const
+export const FOOTER_STYLES = ['none', 'stripe', 'bar', 'pill', 'pills', 'solid', 'fade'] as const
 export type FooterStyle = (typeof FOOTER_STYLES)[number]
 export const DEFAULT_STYLE: FooterStyle = 'pills'
 
@@ -80,7 +80,7 @@ export const layoutFooter = (
   columns: number,
   align: FooterAlign = DEFAULT_ALIGN,
 ): Piece[] => {
-  const { track, beyond } = colors
+  const { track } = colors
   // The pill styles take the width they need; aligning them puts empty
   // stretches beside them, none at all when left.
   const compact = (pieces: Piece[]) => (align === 'left' ? pieces : aligned(align, pieces))
@@ -106,14 +106,6 @@ export const layoutFooter = (
       const n = columns - used
       if (n < 1) return [...head, text(' ', undefined, track), text(CAP_RIGHT, track)]
       return [...head, { kind: 'cells', bgs: Array.from({ length: n }, (_, i) => mix(track, colors.fadeTo, i / n)) }]
-    }
-    case 'split': {
-      // The darker end takes 3 of every 10 spare columns, wherever the stats sit.
-      const head = [text(CAP_LEFT, track), space(track)]
-      if (align === 'right') return [...head, fill(7, track), fill(3, beyond), ...partsOn(parts, colors, beyond), space(beyond), text(CAP_RIGHT, beyond)]
-      const before = align === 'center' ? [fill(5, track)] : []
-      const after = align === 'center' ? [fill(2, track), fill(3, beyond)] : [fill(7, track), fill(3, beyond)]
-      return [...head, ...before, ...onTrack, ...after, text(CAP_RIGHT, beyond)]
     }
   }
 }

@@ -126,7 +126,7 @@ Try `/nerdflair theme` to see the color themes, then `/nerdflair theme nord` (or
 | `/nerdflair chime-style [style]` | Set or cycle global chime style (random, BalladPiano, ...) |
 | `/nerdflair chime-volume [0-100]` | Set chime volume (0 = muted) |
 | `/nerdflair footer-align [left\|center\|right]` | Where the turn footer's stats sit on the row (default left; fade always draws left) |
-| `/nerdflair footer-style [style]` | List the turn footer's styles, or set one: none, stripe, bar, pill, pills (default), solid, fade, split |
+| `/nerdflair footer-style [style]` | List the turn footer's styles, or set one: none, stripe, bar, pill, pills (default), solid, fade |
 | `/nerdflair layout [mode]` | Set or cycle layout (full, compact, minimal) |
 | `/nerdflair mcp-alias [name display]` | List MCP display overrides, or show a server under another name |
 | `/nerdflair mcp-hide <name>` | Leave an MCP server out of the list |
