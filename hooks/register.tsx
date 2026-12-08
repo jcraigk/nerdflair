@@ -1,7 +1,7 @@
 import type { Register } from 'claude-code'
 
 import { footerParts, type TurnStats } from './footer-format'
-import { DEFAULT_STYLE, footerStyleFrom, layoutFooter, type FooterStyle } from './footer-style'
+import { DEFAULT_ALIGN, DEFAULT_STYLE, footerAlignFrom, footerStyleFrom, layoutFooter, type FooterAlign, type FooterStyle } from './footer-style'
 import { DEFAULT_FOOTER, footerColorsFrom, themeIdFrom, type FooterColors } from './theme'
 
 // Function hooks, loaded alongside the command hooks in hooks.json. Claude Code
@@ -32,14 +32,14 @@ const readJson = async ($: { fs: { read: (path: string) => Promise<string> } }, 
 
 // The colors of the theme this session's status line draws in, so the footer
 // matches it (the session's own theme, then the setting), and the footer
-// style set. The defaults when the files cannot be read.
+// style and alignment set. The defaults when the files cannot be read.
 const footerLook = async ($: {
   env: { get: (name: string) => Promise<string | undefined> }
   fs: { read: (path: string) => Promise<string> }
   session: { id: () => Promise<string> }
   plugin: { root: string }
-}): Promise<{ colors: FooterColors; style: FooterStyle }> => {
-  const fallback = { colors: DEFAULT_FOOTER, style: DEFAULT_STYLE }
+}): Promise<{ colors: FooterColors; style: FooterStyle; align: FooterAlign }> => {
+  const fallback = { colors: DEFAULT_FOOTER, style: DEFAULT_STYLE, align: DEFAULT_ALIGN }
   try {
     const home = await $.env.get('HOME')
     if (!home) return fallback
@@ -48,7 +48,7 @@ const footerLook = async ($: {
     const session = /^[A-Za-z0-9._-]+$/.test(sessionId) ? await readJson($, `${dir}/sessions/${sessionId}`) : undefined
     const state = await readJson($, `${dir}/state.json`)
     const id = themeIdFrom(session, state)
-    return { colors: footerColorsFrom(await readJson($, `${$.plugin.root}/assets/themes/${id}.json`)), style: footerStyleFrom(state) }
+    return { colors: footerColorsFrom(await readJson($, `${$.plugin.root}/assets/themes/${id}.json`)), style: footerStyleFrom(state), align: footerAlignFrom(state) }
   } catch {
     return fallback
   }
@@ -124,8 +124,8 @@ export const register: Register = on => {
     if (!stats) return next(e)
 
     const { Box, Text } = $.ui.resolve(e)
-    const pieces = layoutFooter(stats.style, footerParts(e.props.durationMs, stats), stats.colors, e.viewport?.columns ?? 80)
-    // One row: text, fills that grow to the row's end, and the fade's cells in
+    const pieces = layoutFooter(stats.style, footerParts(e.props.durationMs, stats), stats.colors, e.viewport?.columns ?? 80, stats.align)
+    // One row: text, stretches that grow to share the rest of it, and the fade's cells in
     // a growing box that clips any the measure got wrong.
     return (
       <Box key="footer" marginTop={1} width="100%">
@@ -135,7 +135,7 @@ export const register: Register = on => {
               {piece.text}
             </Text>
           ) : piece.kind === 'fill' ? (
-            <Box key={`p${i}`} flexGrow={piece.grow} height={1} backgroundColor={piece.bg} />
+            <Box key={`p${i}`} flexGrow={piece.grow} height={1} {...(piece.bg && { backgroundColor: piece.bg })} />
           ) : (
             <Box key={`p${i}`} flexGrow={1} height={1} overflow="hidden">
               {piece.bgs.map((bg, j) => (

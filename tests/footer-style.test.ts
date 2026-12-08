@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { FooterPart } from '../hooks/footer-format'
-import { CAP_LEFT, CAP_RIGHT, footerStyleFrom, layoutFooter, type Piece } from '../hooks/footer-style'
+import { CAP_LEFT, CAP_RIGHT, footerAlignFrom, footerStyleFrom, layoutFooter, type Piece } from '../hooks/footer-style'
 import { DEFAULT_FOOTER } from '../hooks/theme'
 
 const C = DEFAULT_FOOTER // tokens #5f8c96, time #91829b, cost #5a7852, track #23262d, beyond #121419
@@ -83,4 +83,49 @@ test('footerStyleFrom reads footer_style, defaulting to pills', () => {
   expect(footerStyleFrom({ footer_style: 'nope' })).toBe('pills')
   expect(footerStyleFrom({})).toBe('pills')
   expect(footerStyleFrom(undefined)).toBe('pills')
+})
+
+const fills = (pieces: Piece[]) => pieces.filter((p) => p.kind === 'fill').map((p) => (p as { bg?: string }).bg)
+
+test('center sets a pill style between two empty stretches that share the rest of the row', () => {
+  const pieces = layoutFooter('pill', PARTS, C, 100, 'center')
+  expect(shown(pieces)).toBe(`[1]${CAP_LEFT} T 85k  W 8s  $0.38 ${CAP_RIGHT}[1]`)
+  expect(fills(pieces)).toEqual([undefined, undefined])
+})
+
+test('right pushes the pills to the end of the row', () => {
+  const pieces = layoutFooter('pills', PARTS, C, 100, 'right')
+  expect(shown(pieces).startsWith(`[1]${CAP_LEFT} T 85k `)).toBe(true)
+  expect(pieces[pieces.length - 1]).toMatchObject({ kind: 'text', text: CAP_RIGHT })
+})
+
+test('center and right move the stats within a stripe, the stretches in the track', () => {
+  expect(shown(layoutFooter('stripe', PARTS, C, 100, 'center'))).toBe('[1]T 85k  W 8s  $0.38[1]')
+  const right = layoutFooter('stripe', PARTS, C, 100, 'right')
+  expect(shown(right)).toBe('[1]T 85k  W 8s  $0.38')
+  expect(fills(right)).toEqual([C.track])
+})
+
+test('center and right move the stats within the bar, a space inside each cap', () => {
+  expect(shown(layoutFooter('bar', PARTS, C, 100, 'center'))).toBe(`${CAP_LEFT} [1]T 85k  W 8s  $0.38[1] ${CAP_RIGHT}`)
+  expect(shown(layoutFooter('bar', PARTS, C, 100, 'right'))).toBe(`${CAP_LEFT} [1]T 85k  W 8s  $0.38 ${CAP_RIGHT}`)
+})
+
+test('split centers the stats on the track, and right sets them on the darker end', () => {
+  const center = layoutFooter('split', PARTS, C, 100, 'center')
+  expect(shown(center)).toBe(`${CAP_LEFT} [5]T 85k  W 8s  $0.38[2][3]${CAP_RIGHT}`)
+  expect(fills(center)).toEqual([C.track, C.track, C.beyond])
+  const right = layoutFooter('split', PARTS, C, 100, 'right')
+  expect(shown(right)).toBe(`${CAP_LEFT} [7][3]T 85k  W 8s  $0.38 ${CAP_RIGHT}`)
+  expect(right.find((p) => p.kind === 'text' && p.text === 'T 85k')).toMatchObject({ bg: C.beyond })
+})
+
+test('fade keeps the stats at the left, where its fade starts', () => {
+  expect(layoutFooter('fade', PARTS, C, 40, 'center')).toEqual(layoutFooter('fade', PARTS, C, 40))
+})
+
+test('footerAlignFrom reads footer_align, defaulting to left', () => {
+  expect(footerAlignFrom({ footer_align: 'center' })).toBe('center')
+  expect(footerAlignFrom({ footer_align: 'middle' })).toBe('left')
+  expect(footerAlignFrom(undefined)).toBe('left')
 })

@@ -1,4 +1,4 @@
-import type { FooterStyle } from './footer-style'
+import type { FooterAlign, FooterStyle } from './footer-style'
 import type { FooterColors } from './theme'
 
 // What the footer knows about one finished main-loop turn.
@@ -11,6 +11,7 @@ export type TurnStats = {
   apiMs: number
   colors: FooterColors
   style: FooterStyle
+  align: FooterAlign
 }
 
 // The footer's icons: the status line's Nerd Font glyphs where it has them.

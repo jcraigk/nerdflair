@@ -212,8 +212,8 @@ const styleDrawer = (on: On) => {
   const cost = mockCost(on)
   answerSteps(on, clock)
   let n = 0
-  return async ($: Engine, style: string, columns = 60) => {
-    files['/home/test/.claude/nerdflair/state.json'] = JSON.stringify({ footer_style: style })
+  return async ($: Engine, style: string, columns = 60, align?: string) => {
+    files['/home/test/.claude/nerdflair/state.json'] = JSON.stringify({ footer_style: style, footer_align: align })
     n += 1
     await playTurn($, { turnId: `t${n}`, durationMs: 8_000, outputTokens: 900, before: 1, after: 1.5 }, cost)
     const ui = await $.ui.mount({ ...FOOTER, requestId: `m${n}`, props: { word: 'Worked', durationMs: 8_000 }, viewport: { columns, rows: 30 } } as never)
@@ -250,4 +250,9 @@ test('fade draws one cell per remaining column, measured from the viewport', asy
   const narrow = (await draw($, 'fade', 40)).tree.match(/"width":1\b/g)?.length ?? 0
   const wide = (await draw($, 'fade', 60)).tree.match(/"width":1\b/g)?.length ?? 0
   expect(wide - narrow).toBe(20)
+})
+
+test('the alignment setting centers the stats with a stretch on each side', async ($, on) => {
+  const { tree } = await styleDrawer(on)($, 'stripe', 60, 'center')
+  expect(tree.match(/"flexGrow":1\b/g)?.length).toBe(2)
 })

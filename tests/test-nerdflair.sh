@@ -2749,6 +2749,28 @@ test_footer_style_defaults_to_pills_and_survives_other_writes() {
   _teardown
 }
 
+# /nerdflair footer-align sets where the turn footer's stats sit on the row.
+test_configure_footer_align() {
+  _setup
+  rm -f "$FAKE_HOME/.claude/nerdflair/state.json"
+  _configure layout full >/dev/null 2>&1
+  assert_equals "defaults to left" "$(_state_field footer_align)" "left"
+  _configure footer-align center >/dev/null 2>&1
+  assert_equals "center" "$(_state_field footer_align)" "center"
+  _configure layout compact >/dev/null 2>&1
+  assert_equals "kept by another write" "$(_state_field footer_align)" "center"
+  local rc=0
+  _configure footer-align middle >/dev/null 2>&1 || rc=$?
+  assert_exit_code "unknown alignment exits nonzero" "1" "$rc"
+  assert_equals "unknown alignment leaves it" "$(_state_field footer_align)" "center"
+  assert_contains "info shows it" "$(_configure info 2>&1 | _strip_ansi)" "footer-align: center"
+  assert_contains "no argument names the choices" "$(_configure footer-align 2>&1 | _strip_ansi)" "left, center or right"
+  echo '{"footer_align": "bogus"}' > "$FAKE_HOME/.claude/nerdflair/state.json"
+  _configure layout full >/dev/null 2>&1
+  assert_equals "a bad value is reset" "$(_state_field footer_align)" "left"
+  _teardown
+}
+
 # ════════════════════════════════════════════════════════════════
 # RUN ALL TESTS
 # ════════════════════════════════════════════════════════════════

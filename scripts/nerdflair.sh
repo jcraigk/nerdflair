@@ -19,6 +19,7 @@ set -euo pipefail
 #   nerdflair background light     # which themes random picks from: auto, dark or light
 #   nerdflair footer-style         # list the turn footer's styles
 #   nerdflair footer-style fade    # set how the turn footer sits on its row
+#   nerdflair footer-align center  # where the turn footer's stats sit: left, center or right
 #   nerdflair terminal-bell        # toggle terminal bell on/off (BEL char on Notification/PermissionRequest/Stop)
 #   nerdflair width 60             # set layout width to 60
 #   nerdflair width auto           # reset to auto (terminal width)
@@ -418,6 +419,18 @@ while [[ $# -gt 0 ]]; do
       printf '%b✓ Background: %s%b (random picks %s themes)\n' "$NF_GREEN" "$2" "$NF_RST" "$(_nf_resolve_background)"
       exit 0
       ;;
+    footer-align)
+      case "${2:-}" in
+        left|center|right) ;;
+        "") printf 'Footer alignment: %s%b (left, center or right; fade always draws left)%b\n' "$NF_CUR_FOOTER_ALIGN" "$NF_DIM" "$NF_RST"
+            exit 0 ;;
+        *) printf '%b✗ footer-align must be left, center or right%b\n' "$NF_RED" "$NF_RST"
+           exit 1 ;;
+      esac
+      _nf_update_field footer_align "$2"
+      printf '%b✓ Footer alignment: %s%b (from the next turn)\n' "$NF_GREEN" "$2" "$NF_RST"
+      exit 0
+      ;;
     footer-style)
       if [[ -z "${2:-}" ]]; then
         _list_footer_styles
@@ -610,10 +623,10 @@ while [[ $# -gt 0 ]]; do
       if [[ -z "$next_mode" ]]; then
         if ! _nf_valid_mode "$1"; then
           printf '%b✗ Unknown command "%s"%b\n' "$NF_RED" "$1" "$NF_RST"
-          printf '  Commands: chime-context, chime-events, chime-long-turn, chime-session, chime-style,\n'
-          printf '            chime-volume, background, footer-style, info, install, layout, mcp-alias, mcp-hide,\n'
-          printf '            mcp-list, mcp-show, spinner-verbs, terminal-bell, theme, theme-session,\n'
-          printf '            uninstall, width\n'
+          printf '  Commands: background, chime-context, chime-events, chime-long-turn, chime-session,\n'
+          printf '            chime-style, chime-volume, footer-align, footer-style, info, install, layout,\n'
+          printf '            mcp-alias, mcp-hide, mcp-list, mcp-show, spinner-verbs, terminal-bell, theme,\n'
+          printf '            theme-session, uninstall, width\n'
           exit 1
         fi
         next_mode="$1"
@@ -668,6 +681,7 @@ if [[ "$show_info" == "true" ]]; then
   fi
   printf ' %bbackground: %s (%s)%b' "$NF_DIM" "$NF_CUR_BACKGROUND" "$(_nf_resolve_background)" "$NF_RST"
   printf ' %bfooter-style: %s%b' "$NF_GREEN" "$NF_CUR_FOOTER_STYLE" "$NF_RST"
+  printf ' %bfooter-align: %s%b' "$NF_GREEN" "$NF_CUR_FOOTER_ALIGN" "$NF_RST"
   if [[ -f "$NF_SETTINGS_FILE" ]] && jq -e '.spinnerVerbs' "$NF_SETTINGS_FILE" &>/dev/null; then
     _sv_count=$(jq '.spinnerVerbs.verbs | length' "$NF_SETTINGS_FILE")
     printf ' %bspinner-verbs: on (%s)%b' "$NF_GREEN" "$_sv_count" "$NF_RST"
