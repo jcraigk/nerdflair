@@ -176,18 +176,35 @@ JSONEOF
   printf '%s' "$json_input" | HOME="$FAKE_HOME" bash "$RENDERER"
 }
 
-# The turn footer as hooks/footer-format.ts draws it, in theme $1's time,
-# cost and tokens colors. The star before it is Claude Code's own, uncolored.
+# The turn footer as hooks/footer-style.ts draws it in its default style:
+# each part in a rounded pill, tinted a quarter of the way from theme $1's bar
+# track to the part's color.
 render_footer() {
-  local rgb t c k
-  rgb=$(jq -r '.colors | [.time, .cost, .tokens] | map(.[1:] | ascii_downcase | explode
+  local rgb t c k track
+  rgb=$(jq -r '.colors | [.time, .cost, .tokens, .bar_track] | map(.[1:] | ascii_downcase | explode
     | map(if . >= 97 then . - 87 else . - 48 end) | "\(.[0]*16+.[1]);\(.[2]*16+.[3]);\(.[4]*16+.[5])") | join(" ")' \
     "$SCRIPT_DIR/../assets/themes/$1.json")
-  read -r t c k <<< "$rgb"
+  read -r t c k track <<< "$rgb"
   local coins=$'\xf3\xb0\x9a\x95' up=$'\xe2\x96\xb4' down=$'\xe2\x96\xbe'
   local watch=$'\xf3\xb0\x94\x9b' dollar=$'\xef\x85\x95'
-  printf '\033[38;2;153;153;153m✻ \033[38;2;%sm%s 85k%s 4.2k%s 61/s  \033[38;2;%sm%s 1m 24s  \033[38;2;%sm%s0.38\033[0m\n' \
-    "$k" "$coins" "$up" "$down" "$t" "$watch" "$c" "$dollar"
+  local cap_l=$'\xee\x82\xb6' cap_r=$'\xee\x82\xb4'
+  _footer_pill() {  # $1 part color, $2 text
+    local tint
+    _nf_tint tint "$track" "$1"
+    printf '\033[38;2;%sm%s\033[48;2;%sm\033[38;2;%sm %s \033[0m\033[38;2;%sm%s\033[0m' \
+      "$tint" "$cap_l" "$tint" "$1" "$2" "$tint" "$cap_r"
+  }
+  _footer_pill "$k" "$coins 85k$up 4.2k$down 61/s"; printf ' '
+  _footer_pill "$t" "$watch 1m 24s"; printf ' '
+  _footer_pill "$c" "${dollar}0.38"; printf '\n'
+}
+
+# Sets the variable named $1 to the R;G;B a quarter of the way from $2 to $3.
+_nf_tint() {
+  local fr fg fb tr tg tb
+  IFS=';' read -r fr fg fb <<< "$2"
+  IFS=';' read -r tr tg tb <<< "$3"
+  printf -v "$1" '%d;%d;%d' $(( fr + (tr - fr) / 4 )) $(( fg + (tg - fg) / 4 )) $(( fb + (tb - fb) / 4 ))
 }
 
 # ── Main preview: the status line under a mock Claude Code prompt ──

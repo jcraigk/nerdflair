@@ -17,6 +17,8 @@ set -euo pipefail
 #   nerdflair theme random         # a random theme for each new session, matching the background
 #   nerdflair theme-session nord   # set the theme for the current session only
 #   nerdflair background light     # which themes random picks from: auto, dark or light
+#   nerdflair footer-style         # list the turn footer's styles
+#   nerdflair footer-style fade    # set how the turn footer sits on its row
 #   nerdflair terminal-bell        # toggle terminal bell on/off (BEL char on Notification/PermissionRequest/Stop)
 #   nerdflair width 60             # set layout width to 60
 #   nerdflair width auto           # reset to auto (terminal width)
@@ -58,6 +60,31 @@ _nf_spinners_are_ours() {
   [[ "$(jq '.spinnerVerbs.verbs // [] | map(select(contains("Chugging an estus flask"))) | length > 0' "$NF_SETTINGS_FILE" 2>/dev/null)" == "true" ]]
 }
 _nf_mark_spinners() { NF_CUR_SPINNER_VERBS="$1"; _nf_update_field spinner_verbs "$1"; }
+
+# Lists the turn footer's styles, marking the default and the current one.
+_list_footer_styles() {
+  local style desc mark
+  printf '%bFooter styles:%b\n' "$NF_CYAN" "$NF_RST"
+  for style in $NF_FOOTER_STYLES; do
+    case "$style" in
+      none)   desc="no background" ;;
+      stripe) desc="a full-width stripe" ;;
+      bar)    desc="a full-width bar with rounded ends, like the context bar" ;;
+      pill)   desc="one rounded pill around the stats" ;;
+      pills)  desc="a tinted pill for each stat" ;;
+      solid)  desc="a solid pill for each stat, dark text" ;;
+      fade)   desc="a stripe that fades out to the right" ;;
+      split)  desc="a full-width bar ending in the context bar's darker shade" ;;
+    esac
+    [[ "$style" == "$NF_DEFAULT_FOOTER_STYLE" ]] && desc+=" (default)"
+    if [[ "$style" == "$NF_CUR_FOOTER_STYLE" ]]; then
+      printf '  %b%-8s %s  ◄%b\n' "$NF_GREEN" "$style" "$desc" "$NF_RST"
+    else
+      printf '  %-8s %s\n' "$style" "$desc"
+    fi
+  done
+  printf '\n%bSet with: /nerdflair footer-style <style>%b\n' "$NF_DIM" "$NF_RST"
+}
 
 # Alias NF_CUR_* to current_* for readability in this script
 current_mode="$NF_CUR_MODE"
@@ -391,6 +418,20 @@ while [[ $# -gt 0 ]]; do
       printf '%b✓ Background: %s%b (random picks %s themes)\n' "$NF_GREEN" "$2" "$NF_RST" "$(_nf_resolve_background)"
       exit 0
       ;;
+    footer-style)
+      if [[ -z "${2:-}" ]]; then
+        _list_footer_styles
+        exit 0
+      fi
+      if ! _nf_valid_footer_style "$2"; then
+        printf '%b✗ Unknown footer style "%s"%b\n\n' "$NF_RED" "$2" "$NF_RST"
+        _list_footer_styles
+        exit 1
+      fi
+      _nf_update_field footer_style "$2"
+      printf '%b✓ Footer style: %s%b (from the next turn)\n' "$NF_GREEN" "$2" "$NF_RST"
+      exit 0
+      ;;
     chime-long-turn)
       # Seconds a turn must run before its Stop chime and terminal bell; 0 or off = every turn.
       case "${2:-}" in
@@ -570,7 +611,7 @@ while [[ $# -gt 0 ]]; do
         if ! _nf_valid_mode "$1"; then
           printf '%b✗ Unknown command "%s"%b\n' "$NF_RED" "$1" "$NF_RST"
           printf '  Commands: chime-context, chime-events, chime-long-turn, chime-session, chime-style,\n'
-          printf '            chime-volume, background, info, install, layout, mcp-alias, mcp-hide,\n'
+          printf '            chime-volume, background, footer-style, info, install, layout, mcp-alias, mcp-hide,\n'
           printf '            mcp-list, mcp-show, spinner-verbs, terminal-bell, theme, theme-session,\n'
           printf '            uninstall, width\n'
           exit 1
@@ -626,6 +667,7 @@ if [[ "$show_info" == "true" ]]; then
     [[ -n "$_info_session_theme" ]] && printf ' %b(this session: %s)%b' "$NF_DIM" "$_info_session_theme" "$NF_RST"
   fi
   printf ' %bbackground: %s (%s)%b' "$NF_DIM" "$NF_CUR_BACKGROUND" "$(_nf_resolve_background)" "$NF_RST"
+  printf ' %bfooter-style: %s%b' "$NF_GREEN" "$NF_CUR_FOOTER_STYLE" "$NF_RST"
   if [[ -f "$NF_SETTINGS_FILE" ]] && jq -e '.spinnerVerbs' "$NF_SETTINGS_FILE" &>/dev/null; then
     _sv_count=$(jq '.spinnerVerbs.verbs | length' "$NF_SETTINGS_FILE")
     printf ' %bspinner-verbs: on (%s)%b' "$NF_GREEN" "$_sv_count" "$NF_RST"

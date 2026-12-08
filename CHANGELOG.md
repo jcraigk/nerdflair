@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `/nerdflair footer-style` sets the turn stats line on a background in the theme's colors: a tinted pill per stat (the new default), one pill around them all, a full-width stripe, a rounded full-width bar like the context bar, a bar ending in the context bar's darker shade, a stripe that fades out, solid pills, or none
+
+### Changed
+- The turn stats line drops the leading ✻
+
 ## 1.9.1 — 2026-12-07
 
 ### Changed

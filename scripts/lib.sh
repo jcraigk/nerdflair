@@ -13,6 +13,8 @@ NF_DEFAULT_MODE="full"
 NF_DEFAULT_WIDTH="auto"
 NF_DEFAULT_THEME="default"  # a theme id from assets/themes, or random
 NF_DEFAULT_BACKGROUND="auto"  # auto, dark or light: which themes random picks from
+NF_DEFAULT_FOOTER_STYLE="pills"  # how the turn footer sits on its row; one of NF_FOOTER_STYLES
+NF_FOOTER_STYLES="none stripe bar pill pills solid fade split"
 NF_DEFAULT_TERMINAL_BELL="on"
 NF_DEFAULT_CHIME_SOUND="Glass"
 NF_DEFAULT_CHIME_STYLE="random"
@@ -87,7 +89,8 @@ _nf_read_state() {
       .audio_events // "",
       .bell_volume // "",
       .background // "",
-      .color // ""
+      .color // "",
+      .footer_style // ""
     ] | map(tostring) | join("\u001f")' "$NF_STATE_FILE" 2>/dev/null) || {
       printf "nerdflair: %s is not valid JSON; using defaults\n" "$NF_STATE_FILE" >&2
       _json=""
@@ -99,7 +102,7 @@ _nf_read_state() {
       NF_CUR_TERMINAL_BELL NF_CUR_CHIME_SOUND NF_CUR_CHIME_STYLE \
       NF_CUR_CHIME_EVENTS NF_CUR_CHIME_VOLUME NF_CUR_LAST_SESSION NF_CUR_SPINNER_VERBS \
       NF_CUR_MCP_LIST NF_CUR_CHIME_LONG_TURN NF_CUR_CHIME_CONTEXT _old_bell _old_audio_style _old_audio_events _old_bell_volume \
-      NF_CUR_BACKGROUND _old_color \
+      NF_CUR_BACKGROUND _old_color NF_CUR_FOOTER_STYLE \
       <<< "$_json"
   fi
 
@@ -114,6 +117,7 @@ _nf_read_state() {
   [[ "${NF_CUR_THEME:-}" == "vibrant" ]] && NF_CUR_THEME="default"
   NF_CUR_THEME="${NF_CUR_THEME:-$NF_DEFAULT_THEME}"
   case "${NF_CUR_BACKGROUND:-}" in auto|dark|light) ;; *) NF_CUR_BACKGROUND="$NF_DEFAULT_BACKGROUND" ;; esac
+  _nf_valid_footer_style "${NF_CUR_FOOTER_STYLE:-}" || NF_CUR_FOOTER_STYLE="$NF_DEFAULT_FOOTER_STYLE"
   NF_CUR_TERMINAL_BELL="${NF_CUR_TERMINAL_BELL:-}"
   NF_CUR_CHIME_SOUND="${NF_CUR_CHIME_SOUND:-$NF_DEFAULT_CHIME_SOUND}"
   NF_CUR_CHIME_STYLE="${NF_CUR_CHIME_STYLE:-}"
@@ -219,6 +223,7 @@ _nf_write_state_unlocked() {
     --arg chime_events "$NF_CUR_CHIME_EVENTS" \
     --arg theme "$NF_CUR_THEME" \
     --arg background "$NF_CUR_BACKGROUND" \
+    --arg footer_style "$NF_CUR_FOOTER_STYLE" \
     --arg last_session "$NF_CUR_LAST_SESSION" \
     --arg spinner_verbs "$NF_CUR_SPINNER_VERBS" \
     --arg mcp_list "$NF_CUR_MCP_LIST" \
@@ -239,6 +244,7 @@ _nf_write_state_unlocked() {
       chime_context: $chime_context,
       theme: $theme,
       background: $background,
+      footer_style: $footer_style,
       theme_recent: $recent_themes,
       last_session: $last_session,
       spinner_verbs: $spinner_verbs,
@@ -246,6 +252,11 @@ _nf_write_state_unlocked() {
       chime_recent_styles: $recent,
       mcp_aliases: $mcp_aliases
     }'
+}
+
+# True when $1 is one of NF_FOOTER_STYLES.
+_nf_valid_footer_style() {
+  [[ -n "${1:-}" && " $NF_FOOTER_STYLES " == *" $1 "* ]]
 }
 
 # ── Update a single field in state.json atomically ───────────────

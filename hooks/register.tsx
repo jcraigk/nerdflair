@@ -1,7 +1,8 @@
 import type { Register } from 'claude-code'
 
-import { PART_GAP, footerParts, type TurnStats } from './footer-format'
-import { DEFAULT_FOOTER, footerColorsFrom, themeIdFrom } from './theme'
+import { footerParts, type TurnStats } from './footer-format'
+import { DEFAULT_STYLE, footerStyleFrom, layoutFooter, type FooterStyle } from './footer-style'
+import { DEFAULT_FOOTER, footerColorsFrom, themeIdFrom, type FooterColors } from './theme'
 
 // Function hooks, loaded alongside the command hooks in hooks.json. Claude Code
 // builds without hooks modules skip this file and keep their default footer.
@@ -30,24 +31,26 @@ const readJson = async ($: { fs: { read: (path: string) => Promise<string> } }, 
 }
 
 // The colors of the theme this session's status line draws in, so the footer
-// matches it: the session's own theme, then the setting. The default theme's when
-// the files cannot be read.
-const footerColors = async ($: {
+// matches it (the session's own theme, then the setting), and the footer
+// style set. The defaults when the files cannot be read.
+const footerLook = async ($: {
   env: { get: (name: string) => Promise<string | undefined> }
   fs: { read: (path: string) => Promise<string> }
   session: { id: () => Promise<string> }
   plugin: { root: string }
-}) => {
+}): Promise<{ colors: FooterColors; style: FooterStyle }> => {
+  const fallback = { colors: DEFAULT_FOOTER, style: DEFAULT_STYLE }
   try {
     const home = await $.env.get('HOME')
-    if (!home) return DEFAULT_FOOTER
+    if (!home) return fallback
     const dir = `${home}/.claude/nerdflair`
     const sessionId = await $.session.id()
     const session = /^[A-Za-z0-9._-]+$/.test(sessionId) ? await readJson($, `${dir}/sessions/${sessionId}`) : undefined
-    const id = themeIdFrom(session, await readJson($, `${dir}/state.json`))
-    return footerColorsFrom(await readJson($, `${$.plugin.root}/assets/themes/${id}.json`))
+    const state = await readJson($, `${dir}/state.json`)
+    const id = themeIdFrom(session, state)
+    return { colors: footerColorsFrom(await readJson($, `${$.plugin.root}/assets/themes/${id}.json`)), style: footerStyleFrom(state) }
   } catch {
-    return DEFAULT_FOOTER
+    return fallback
   }
 }
 
@@ -87,7 +90,7 @@ export const register: Register = on => {
         : undefined,
       outputTokens: e.usage?.output_tokens,
       apiMs: apiMs.get(e.turnId) ?? 0,
-      colors: await footerColors($),
+      ...(await footerLook($)),
     })
     if (finished.length > KEEP_TURNS) finished.shift()
     costAtStart.delete(e.turnId)
@@ -121,19 +124,26 @@ export const register: Register = on => {
     if (!stats) return next(e)
 
     const { Box, Text } = $.ui.resolve(e)
+    const pieces = layoutFooter(stats.style, footerParts(e.props.durationMs, stats), stats.colors, e.viewport?.columns ?? 80)
+    // One row: text, fills that grow to the row's end, and the fade's cells in
+    // a growing box that clips any the measure got wrong.
     return (
-      <Box marginTop={1}>
-        <Text>
-          <Text dimColor>✻ </Text>
-          {footerParts(e.props.durationMs, stats).map((part, i) => {
-            const text = `${i > 0 ? PART_GAP : ''}${part.text}`
-            return (
-              <Text key={`part-${i}`} color={stats.colors[part.tone]}>
-                {text}
-              </Text>
-            )
-          })}
-        </Text>
+      <Box key="footer" marginTop={1} width="100%">
+        {pieces.map((piece, i) =>
+          piece.kind === 'text' ? (
+            <Text key={`p${i}`} color={piece.color} backgroundColor={piece.bg}>
+              {piece.text}
+            </Text>
+          ) : piece.kind === 'fill' ? (
+            <Box key={`p${i}`} flexGrow={piece.grow} height={1} backgroundColor={piece.bg} />
+          ) : (
+            <Box key={`p${i}`} flexGrow={1} height={1} overflow="hidden">
+              {piece.bgs.map((bg, j) => (
+                <Box key={`c${j}`} width={1} height={1} flexShrink={0} backgroundColor={bg} />
+              ))}
+            </Box>
+          ),
+        )}
       </Box>
     )
   })

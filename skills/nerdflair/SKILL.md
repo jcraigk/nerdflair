@@ -28,7 +28,7 @@ nerdflair
 
 Current settings:
   layout: full   width: auto
-  terminal-bell: on   chimes: on (BalladPiano)   theme: default   background: auto (dark)
+  terminal-bell: on   chimes: on (BalladPiano)   theme: default   background: auto (dark)   footer-style: pills
   mcp-list: compact
 
 Commands:
@@ -39,6 +39,7 @@ Commands:
   /nerdflair chime-session [style] Set chime for this session only (plays preview)
   /nerdflair chime-style [style]   Set or cycle global chime style (random, BalladPiano, ...)
   /nerdflair chime-volume [0-100]  Set chime volume (0 = muted)
+  /nerdflair footer-style [style]  List the turn footer's styles, or set one (default pills)
   /nerdflair info                Show current settings without changing anything
   /nerdflair install             Install or upgrade (font check, settings.json; preserves settings)
   /nerdflair layout [mode]      Set or cycle layout (full, compact, minimal)
@@ -241,6 +242,12 @@ Tell random which background to pick themes for (auto works it out):
 bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" background light
 ```
 
+List the turn footer's styles, or set one:
+```bash
+bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" footer-style
+bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" footer-style fade
+```
+
 Toggle terminal bell on/off (tab indicator on Notification, PermissionRequest, Stop):
 ```bash
 bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" terminal-bell
@@ -332,6 +339,10 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" spinner-verbs disable
 - **theme random**: each new session picks a theme for the terminal's background, avoiding the last few picks, and keeps it until the session ends. Setting a theme by name applies to the current session at once.
 - **background**: `auto` (the default) follows Claude Code's own theme setting, then the terminal's `COLORFGBG`, then assumes dark; `dark` or `light` overrides it. Only random uses it: a theme set by name is used whatever the background.
 - `color-palette` and `color` are older names for `theme`.
+
+### Footer Styles
+- How the turn stats line sits on its row, in the theme's colors: `none` (no background), `stripe` (a full-width stripe), `bar` (a full-width bar with rounded ends, like the context bar), `pill` (one rounded pill around the stats), `pills` (the default: a pill per stat, tinted toward its color), `solid` (a solid pill per stat with dark text), `fade` (a stripe that fades out to the right), `split` (a full-width bar ending in the context bar's darker shade).
+- A new style shows from the next turn.
 
 ### MCP List
 - The full layout's third row lists MCP servers in one alphabetized list behind the plug icon (compact, the default), with connectors needing re-auth dimmed at the end. With `mcp-list grouped` they are grouped by source instead: terminal for local servers, plug for plugin servers, cloud for claude.ai connectors, clicking mouse cursor for built-ins (Chrome). Connectors are taken from the session's live tool list, so removed or disconnected ones drop out; connectors needing re-auth appear dimmed at the end of the cloud group and are dropped first when space is short.

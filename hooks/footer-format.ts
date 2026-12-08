@@ -1,3 +1,4 @@
+import type { FooterStyle } from './footer-style'
 import type { FooterColors } from './theme'
 
 // What the footer knows about one finished main-loop turn.
@@ -9,6 +10,7 @@ export type TurnStats = {
   outputTokens?: number
   apiMs: number
   colors: FooterColors
+  style: FooterStyle
 }
 
 // The footer's icons: the status line's Nerd Font glyphs where it has them.
@@ -69,5 +71,5 @@ export const footerParts = (durationMs: number, stats: TurnStats): FooterPart[] 
 }
 
 // Parts sit two spaces apart, as the status line's segments do:
-// "✻ <coins> 85k<up> 4.2k<down> 61/s  <watch> 1m 24s  <dollar>0.38".
+// "<coins> 85k<up> 4.2k<down> 61/s  <watch> 1m 24s  <dollar>0.38".
 export const PART_GAP = '  '

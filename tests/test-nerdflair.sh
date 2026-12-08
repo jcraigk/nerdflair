@@ -2707,6 +2707,48 @@ test_theme_bad_bar_list_falls_back() {
   _teardown
 }
 
+# /nerdflair footer-style sets how the turn footer sits on its row.
+test_configure_footer_style() {
+  _setup
+  _configure footer-style fade >/dev/null 2>&1
+  assert_equals "fade" "$(_state_field footer_style)" "fade"
+  _configure footer-style none >/dev/null 2>&1
+  assert_equals "none" "$(_state_field footer_style)" "none"
+  local rc=0
+  _configure footer-style sparkly >/dev/null 2>&1 || rc=$?
+  assert_exit_code "unknown style exits nonzero" "1" "$rc"
+  assert_equals "unknown style leaves it" "$(_state_field footer_style)" "none"
+  assert_contains "info shows it" "$(_configure info 2>&1 | _strip_ansi)" "footer-style: none"
+  _teardown
+}
+
+test_configure_footer_style_lists_styles() {
+  _setup
+  local out
+  out=$(_configure footer-style 2>&1 | _strip_ansi)
+  local s
+  for s in none stripe bar pill pills solid fade split; do
+    assert_contains "lists $s" "$out" "  $s"
+  done
+  assert_contains "marks the default" "$out" "(default)"
+  assert_contains "marks the current one" "$(grep pills <<< "$out")" "◄"
+  _teardown
+}
+
+test_footer_style_defaults_to_pills_and_survives_other_writes() {
+  _setup
+  rm -f "$FAKE_HOME/.claude/nerdflair/state.json"
+  _configure layout compact >/dev/null 2>&1
+  assert_equals "default written" "$(_state_field footer_style)" "pills"
+  _configure footer-style split >/dev/null 2>&1
+  _configure layout full >/dev/null 2>&1
+  assert_equals "kept by another write" "$(_state_field footer_style)" "split"
+  echo '{"footer_style": "bogus"}' > "$FAKE_HOME/.claude/nerdflair/state.json"
+  _configure layout full >/dev/null 2>&1
+  assert_equals "a bad value is reset" "$(_state_field footer_style)" "pills"
+  _teardown
+}
+
 # ════════════════════════════════════════════════════════════════
 # RUN ALL TESTS
 # ════════════════════════════════════════════════════════════════

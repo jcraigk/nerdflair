@@ -80,37 +80,6 @@ const line = (shape: string) =>
       '$',
   )
 
-// Plays a turn and returns the footer line the plugin draws for it.
-const footerFor = async ($: Engine, on: On, turn: { durationMs: number; outputTokens: number; before: number; after: number }) => {
-  const clock = mock.clock(on)
-  const cost = mockCost(on)
-  answerSteps(on, clock)
-  await playTurn($, { turnId: 't', ...turn }, cost)
-  const ui = await $.ui.mount({ ...FOOTER, requestId: 'm', props: { word: 'Worked', durationMs: turn.durationMs } })
-  const found = await ui.find({ type: 'Text', text: /^✻ / })
-  await ui.unmount()
-  return found?.text
-}
-
-test("the footer shows the turn's cost, tokens in and out, and speed", async ($, on) => {
-  // 4,200 tokens over 3s of API time
-  expect(await footerFor($, on, { durationMs: 65_000, outputTokens: 4_200, before: 1.1, after: 1.48 })).toMatch(
-    line('✻ {coins} 85k{up} 4.2k{down} 1400/s  {watch} 1m 5s  {dollar}0.38'),
-  )
-})
-
-test('a free turn leaves the cost out', async ($, on) => {
-  expect(await footerFor($, on, { durationMs: 8_000, outputTokens: 900, before: 2, after: 2 })).toMatch(
-    line('✻ {coins} 85k{up} 900{down} 300/s  {watch} 8s'),
-  )
-})
-
-test('a short reply leaves the speed out, since first-token wait swamps it', async ($, on) => {
-  expect(await footerFor($, on, { durationMs: 6_000, outputTokens: 5, before: 1, after: 1.2 })).toMatch(
-    line('✻ {coins} 85k{up} 5{down}  {watch} 6s  {dollar}0.20'),
-  )
-})
-
 // Stands in for nerdflair's files: `files` maps a path ending to its text;
 // any other read fails, as a missing file does.
 const mockFiles = (on: On, files: Record<string, string>) => {
@@ -124,7 +93,45 @@ const mockFiles = (on: On, files: Record<string, string>) => {
   })
 }
 
-const THEME_T = JSON.stringify({ name: 'T', background: 'dark', colors: { time: '#111111', cost: '#222222', tokens: '#333333' } })
+// Plays a turn and returns the footer line the plugin draws for it, in the
+// plain style unless the test has mocked nerdflair's files itself.
+const footerFor = async ($: Engine, on: On, turn: { durationMs: number; outputTokens: number; before: number; after: number }, files = true) => {
+  if (files) mockFiles(on, { '/home/test/.claude/nerdflair/state.json': '{"footer_style": "none"}' })
+  const clock = mock.clock(on)
+  const cost = mockCost(on)
+  answerSteps(on, clock)
+  await playTurn($, { turnId: 't', ...turn }, cost)
+  const ui = await $.ui.mount({ ...FOOTER, requestId: 'm', props: { word: 'Worked', durationMs: turn.durationMs } })
+  const found = await ui.find({ key: 'footer' })
+  await ui.unmount()
+  return found?.text
+}
+
+test("the footer shows the turn's cost, tokens in and out, and speed", async ($, on) => {
+  // 4,200 tokens over 3s of API time
+  expect(await footerFor($, on, { durationMs: 65_000, outputTokens: 4_200, before: 1.1, after: 1.48 })).toMatch(
+    line('{coins} 85k{up} 4.2k{down} 1400/s  {watch} 1m 5s  {dollar}0.38'),
+  )
+})
+
+test('a free turn leaves the cost out', async ($, on) => {
+  expect(await footerFor($, on, { durationMs: 8_000, outputTokens: 900, before: 2, after: 2 })).toMatch(
+    line('{coins} 85k{up} 900{down} 300/s  {watch} 8s'),
+  )
+})
+
+test('a short reply leaves the speed out, since first-token wait swamps it', async ($, on) => {
+  expect(await footerFor($, on, { durationMs: 6_000, outputTokens: 5, before: 1, after: 1.2 })).toMatch(
+    line('{coins} 85k{up} 5{down}  {watch} 6s  {dollar}0.20'),
+  )
+})
+
+const THEME_T = JSON.stringify({
+  name: 'T',
+  background: 'light',
+  colors: { time: '#111111', cost: '#222222', tokens: '#333333', bar_track: '#444444', bar_beyond: '#555555', pill_text: '#666666' },
+})
+const T_COLORS = { time: '#111111', cost: '#222222', tokens: '#333333', track: '#444444', beyond: '#555555', ink: '#666666', fadeTo: '#ffffff' }
 
 // Plays a turn and returns the set of colors its footer draws in.
 const footerColors = async ($: Engine, on: On) => {
@@ -141,7 +148,7 @@ const footerColors = async ($: Engine, on: On) => {
 test("the footer takes the session theme's colors", async ($, on) => {
   mockFiles(on, {
     '/home/test/.claude/nerdflair/sessions/s1': '{"chime": "X", "theme": "t"}',
-    '/home/test/.claude/nerdflair/state.json': '{"theme": "mono"}',
+    '/home/test/.claude/nerdflair/state.json': '{"theme": "mono", "footer_style": "none"}',
     '/assets/themes/t.json': THEME_T,
   })
   expect(await footerColors($, on)).toEqual(new Set(['#111111', '#222222', '#333333']))
@@ -149,14 +156,14 @@ test("the footer takes the session theme's colors", async ($, on) => {
 
 test("without a session theme, the footer takes the state's theme", async ($, on) => {
   mockFiles(on, {
-    '/home/test/.claude/nerdflair/state.json': '{"theme": "t"}',
+    '/home/test/.claude/nerdflair/state.json': '{"theme": "t", "footer_style": "none"}',
     '/assets/themes/t.json': THEME_T,
   })
   expect(await footerColors($, on)).toEqual(new Set(['#111111', '#222222', '#333333']))
 })
 
 test("an unreadable theme falls back to the default theme's colors", async ($, on) => {
-  mockFiles(on, { '/home/test/.claude/nerdflair/state.json': '{"theme": "t"}' })
+  mockFiles(on, { '/home/test/.claude/nerdflair/state.json': '{"theme": "t", "footer_style": "none"}' })
   expect(await footerColors($, on)).toEqual(new Set(['#91829b', '#5a7852', '#5f8c96']))
 })
 
@@ -171,14 +178,15 @@ test('themeIdFrom prefers the session, skips random, and rejects unsafe ids', ()
 })
 
 test('footerColorsFrom checks every color', () => {
-  expect(footerColorsFrom(JSON.parse(THEME_T))).toEqual({ time: '#111111', cost: '#222222', tokens: '#333333' })
+  expect(footerColorsFrom(JSON.parse(THEME_T))).toEqual(T_COLORS)
+  expect(footerColorsFrom({ colors: { ...JSON.parse(THEME_T).colors, bar_track: undefined } })).toEqual(DEFAULT_FOOTER)
   expect(footerColorsFrom({ colors: { time: '#111111', cost: 'red', tokens: '#333333' } })).toEqual(DEFAULT_FOOTER)
 })
 
 test("a footer with no matching turn is Claude Code's own", async ($, on) => {
   const words = recordHandedDown(on)
   const ui = await $.ui.mount({ ...FOOTER, requestId: 'm5', props: { word: 'Worked', durationMs: 65_000 } })
-  expect(await ui.find({ type: 'Text', text: /^✻ / })).toBeUndefined()
+  expect(await ui.find({ key: 'footer' })).toBeUndefined()
   await ui.unmount()
   expect(words).toEqual(['Worked'])
 })
@@ -193,4 +201,53 @@ test('a waiting footer is left alone', async ($, on) => {
 
 test('durations read as Claude Code writes them', () => {
   expect([9_400, 65_000, 3_725_000].map(formatDuration)).toEqual(['9s', '1m 5s', '1h 2m 5s'])
+})
+
+// Sets up once, then each call plays a turn with footer_style set and returns
+// the mounted footer's tree and text.
+const styleDrawer = (on: On) => {
+  const files: Record<string, string> = {}
+  mockFiles(on, files)
+  const clock = mock.clock(on)
+  const cost = mockCost(on)
+  answerSteps(on, clock)
+  let n = 0
+  return async ($: Engine, style: string, columns = 60) => {
+    files['/home/test/.claude/nerdflair/state.json'] = JSON.stringify({ footer_style: style })
+    n += 1
+    await playTurn($, { turnId: `t${n}`, durationMs: 8_000, outputTokens: 900, before: 1, after: 1.5 }, cost)
+    const ui = await $.ui.mount({ ...FOOTER, requestId: `m${n}`, props: { word: 'Worked', durationMs: 8_000 }, viewport: { columns, rows: 30 } } as never)
+    const tree = JSON.stringify(await ui.drawn())
+    const text = (await ui.find({ key: 'footer' }))?.text
+    await ui.unmount()
+    return { tree, text }
+  }
+}
+
+test('the footer draws without the star in every style', async ($, on) => {
+  const draw = styleDrawer(on)
+  for (const style of ['none', 'fade']) {
+    const { text } = await draw($, style)
+    expect(text).toContain('85k')
+    expect(text).not.toContain('✻')
+  }
+})
+
+test('by default each part sits in its own tinted pill', async ($, on) => {
+  const { tree, text } = await styleDrawer(on)($, 'unset-style')
+  expect(text).toMatch(new RegExp(`^\uE0B6 ${ICONS.coins} 85k`))
+  // the default theme's track tinted toward the tokens color
+  expect(tree).toContain('"backgroundColor":"#324047"')
+})
+
+test('a full-width style fills the rest of the row with the track', async ($, on) => {
+  const { tree } = await styleDrawer(on)($, 'stripe')
+  expect(tree).toMatch(/"flexGrow":1[^}]*"backgroundColor":"#23262d"|"backgroundColor":"#23262d"[^}]*"flexGrow":1/)
+})
+
+test('fade draws one cell per remaining column, measured from the viewport', async ($, on) => {
+  const draw = styleDrawer(on)
+  const narrow = (await draw($, 'fade', 40)).tree.match(/"width":1\b/g)?.length ?? 0
+  const wide = (await draw($, 'fade', 60)).tree.match(/"width":1\b/g)?.length ?? 0
+  expect(wide - narrow).toBe(20)
 })
