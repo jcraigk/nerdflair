@@ -224,11 +224,11 @@ if [[ "${1:-}" == "main" ]]; then
   cols=${COLUMNS:-$(tput cols 2>/dev/null || echo 98)}
   rule=$(printf '%*s' "$cols" '' | sed 's/ /─/g')
   ORANGE='\033[38;2;215;119;87m'; GRAY='\033[38;2;100;100;100m'; RST='\033[0m'
-  # The spinner and the turn footer never show at once; both appear so the
-  # preview shows the spinner verbs and the turn stats together.
-  printf '\n%b✢ 🎯 Bullseyeing womp rats…%b\n\n' "$ORANGE" "$RST"
+  # A finished turn's reply and its footer, then the next turn's spinner, so
+  # the preview shows the turn stats and the spinner verbs together.
+  printf '\n● Added due-date reminders to the todo list, with a test for each repeat interval.\n\n'
   render_footer default bar "$cols"
-  printf '\n'
+  printf '\n%b✢ 🎯 Bullseyeing womp rats…%b\n\n' "$ORANGE" "$RST"
   printf '%b%s%b\n' "$GRAY" "$rule" "$RST"
   printf '%b❯%b \033[7m \033[0m\n' "$GRAY" "$RST"
   printf '%b%s%b\n' "$GRAY" "$rule" "$RST"
