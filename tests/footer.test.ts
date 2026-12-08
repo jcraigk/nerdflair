@@ -233,11 +233,11 @@ test('the footer draws without the star in every style', async ($, on) => {
   }
 })
 
-test('by default each part sits in its own tinted pill', async ($, on) => {
+test('by default the stats sit centered on a rounded bar', async ($, on) => {
   const { tree, text } = await styleDrawer(on)($, 'unset-style')
-  expect(text).toMatch(new RegExp(`^\uE0B6 ${ICONS.coins} 85k`))
-  // the prompt row's background tinted toward the tokens color
-  expect(tree).toContain('"backgroundColor":"#414c4f"')
+  expect(text).toMatch(new RegExp(`^\uE0B6 ${ICONS.coins} 85k.* \uE0B4$`))
+  // a stretch of the prompt row's background on each side of the stats
+  expect(tree.match(/"flexGrow":1[^}]*"backgroundColor":"#373737"/g)?.length).toBe(2)
 })
 
 test('a full-width style fills the rest of the row with the prompt row\'s background', async ($, on) => {
@@ -252,9 +252,9 @@ test('fade draws one cell per remaining column, measured from the viewport', asy
   expect(wide - narrow).toBe(20)
 })
 
-test('the alignment setting centers the stats with a stretch on each side', async ($, on) => {
-  const { tree } = await styleDrawer(on)($, 'stripe', 60, 'center')
-  expect(tree.match(/"flexGrow":1\b/g)?.length).toBe(2)
+test('the alignment setting can set the stats left, with a single stretch after them', async ($, on) => {
+  const { tree } = await styleDrawer(on)($, 'stripe', 60, 'left')
+  expect(tree.match(/"flexGrow":1\b/g)?.length).toBe(1)
 })
 
 test("the footer is drawn on Claude Code's prompt background: dark for dark themes, light for light", () => {

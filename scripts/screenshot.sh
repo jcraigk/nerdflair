@@ -178,8 +178,8 @@ JSONEOF
 
 # The turn footer as hooks/footer-style.ts draws it, on Claude Code's prompt
 # background (dark or light, as theme $1 is). Style $2: pills (the default),
-# each part in a rounded pill tinted a quarter of the way to its color; or bar,
-# the parts on one rounded bar $3 columns wide.
+# each part in a rounded pill tinted a quarter of the way to its color; or bar
+# (the default), the parts centered on one rounded bar $3 columns wide.
 render_footer() {
   local rgb t c k track
   rgb=$(jq -r '[.colors.time, .colors.cost, .colors.tokens, (if .background == "light" then "#f0f0f0" else "#373737" end)]
@@ -198,10 +198,12 @@ render_footer() {
   }
   if [[ "${2:-pills}" == "bar" ]]; then
     local plain="$coins 85k$up 4.2k$down 61/s  $watch 1m 24s  ${dollar}0.38"
-    local fill=$(( $3 - 3 - ${#plain} ))
+    # Two caps and a space inside each; the rest is shared either side.
+    local fill=$(( $3 - 4 - ${#plain} ))
     (( fill < 0 )) && fill=0
-    printf '\033[38;2;%sm%s\033[48;2;%sm \033[38;2;%sm%s  \033[38;2;%sm%s  \033[38;2;%sm%s%*s\033[0m\033[38;2;%sm%s\033[0m\n' \
-      "$track" "$cap_l" "$track" "$k" "$coins 85k$up 4.2k$down 61/s" "$t" "$watch 1m 24s" "$c" "${dollar}0.38" "$fill" '' "$track" "$cap_r"
+    local left=$(( fill / 2 )) right=$(( fill - fill / 2 ))
+    printf '\033[38;2;%sm%s\033[48;2;%sm %*s\033[38;2;%sm%s  \033[38;2;%sm%s  \033[38;2;%sm%s%*s \033[0m\033[38;2;%sm%s\033[0m\n' \
+      "$track" "$cap_l" "$track" "$left" '' "$k" "$coins 85k$up 4.2k$down 61/s" "$t" "$watch 1m 24s" "$c" "${dollar}0.38" "$right" '' "$track" "$cap_r"
     return
   fi
   _footer_pill "$k" "$coins 85k$up 4.2k$down 61/s"; printf ' '

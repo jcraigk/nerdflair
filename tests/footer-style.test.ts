@@ -16,7 +16,7 @@ const shown = (pieces: Piece[]) =>
   pieces.map((p) => (p.kind === 'text' ? p.text : p.kind === 'fill' ? `[${p.grow}]` : `{${p.bgs.length}}`)).join('')
 
 test('none draws the parts two spaces apart, without the star or a background', () => {
-  const pieces = layoutFooter('none', PARTS, C, 100)
+  const pieces = layoutFooter('none', PARTS, C, 100, 'left')
   expect(shown(pieces)).toBe('T 85k  W 8s  $0.38')
   expect(pieces.every((p) => p.kind === 'text' && p.bg === undefined)).toBe(true)
   expect(pieces.filter((p) => p.kind === 'text' && p.text.trim()).map((p) => (p as { color?: string }).color)).toEqual([
@@ -27,24 +27,24 @@ test('none draws the parts two spaces apart, without the star or a background', 
 })
 
 test('stripe sets the parts on the background and fills the rest of the row', () => {
-  const pieces = layoutFooter('stripe', PARTS, C, 100)
+  const pieces = layoutFooter('stripe', PARTS, C, 100, 'left')
   expect(shown(pieces)).toBe('T 85k  W 8s  $0.38[1]')
   expect(pieces.every((p) => (p.kind === 'text' ? p.bg : p.kind === 'fill' ? p.bg : '') === C.bg)).toBe(true)
 })
 
 test('bar rounds both ends of a full-width stripe', () => {
-  const pieces = layoutFooter('bar', PARTS, C, 100)
+  const pieces = layoutFooter('bar', PARTS, C, 100, 'left')
   expect(shown(pieces)).toBe(`${CAP_LEFT} T 85k  W 8s  $0.38[1]${CAP_RIGHT}`)
   expect(pieces[0]).toEqual({ kind: 'text', text: CAP_LEFT, color: C.bg })
   expect(pieces[pieces.length - 1]).toEqual({ kind: 'text', text: CAP_RIGHT, color: C.bg })
 })
 
 test('pill rounds a background-colored pill around the parts alone', () => {
-  expect(shown(layoutFooter('pill', PARTS, C, 100))).toBe(`${CAP_LEFT} T 85k  W 8s  $0.38 ${CAP_RIGHT}`)
+  expect(shown(layoutFooter('pill', PARTS, C, 100, 'left'))).toBe(`${CAP_LEFT} T 85k  W 8s  $0.38 ${CAP_RIGHT}`)
 })
 
 test("pills gives each part its own pill, tinted a quarter of the way to the part's color", () => {
-  const pieces = layoutFooter('pills', PARTS, C, 100)
+  const pieces = layoutFooter('pills', PARTS, C, 100, 'left')
   expect(shown(pieces)).toBe(`${CAP_LEFT} T 85k ${CAP_RIGHT} ${CAP_LEFT} W 8s ${CAP_RIGHT} ${CAP_LEFT} $0.38 ${CAP_RIGHT}`)
   // bg #373737 (the prompt row) toward tokens #5f8c96 by 25%: 50;64;71
   expect(pieces[0]).toEqual({ kind: 'text', text: CAP_LEFT, color: '#414c4f' })
@@ -52,7 +52,7 @@ test("pills gives each part its own pill, tinted a quarter of the way to the par
 })
 
 test("solid fills each pill with the part's color and writes on it in the theme's label color", () => {
-  const pieces = layoutFooter('solid', PARTS, C, 100)
+  const pieces = layoutFooter('solid', PARTS, C, 100, 'left')
   expect(pieces[0]).toEqual({ kind: 'text', text: CAP_LEFT, color: C.tokens })
   expect(pieces[1]).toEqual({ kind: 'text', text: ' T 85k ', color: C.ink, bg: C.tokens })
 })
@@ -71,13 +71,13 @@ test('fade on a narrow row leaves the fade out', () => {
   expect(layoutFooter('fade', PARTS, C, 10).some((p) => p.kind === 'cells')).toBe(false)
 })
 
-test('footerStyleFrom reads footer_style, defaulting to pills', () => {
+test('footerStyleFrom reads footer_style, defaulting to bar', () => {
   expect(footerStyleFrom({ footer_style: 'fade' })).toBe('fade')
-  expect(footerStyleFrom({ footer_style: 'nope' })).toBe('pills')
+  expect(footerStyleFrom({ footer_style: 'nope' })).toBe('bar')
   // split was dropped before release; a saved one falls back
-  expect(footerStyleFrom({ footer_style: 'split' })).toBe('pills')
-  expect(footerStyleFrom({})).toBe('pills')
-  expect(footerStyleFrom(undefined)).toBe('pills')
+  expect(footerStyleFrom({ footer_style: 'split' })).toBe('bar')
+  expect(footerStyleFrom({})).toBe('bar')
+  expect(footerStyleFrom(undefined)).toBe('bar')
 })
 
 const fills = (pieces: Piece[]) => pieces.filter((p) => p.kind === 'fill').map((p) => (p as { bg?: string }).bg)
@@ -110,8 +110,9 @@ test('fade keeps the stats at the left, where its fade starts', () => {
   expect(layoutFooter('fade', PARTS, C, 40, 'center')).toEqual(layoutFooter('fade', PARTS, C, 40))
 })
 
-test('footerAlignFrom reads footer_align, defaulting to left', () => {
+test('footerAlignFrom reads footer_align, defaulting to center', () => {
   expect(footerAlignFrom({ footer_align: 'center' })).toBe('center')
-  expect(footerAlignFrom({ footer_align: 'middle' })).toBe('left')
-  expect(footerAlignFrom(undefined)).toBe('left')
+  expect(footerAlignFrom({ footer_align: 'left' })).toBe('left')
+  expect(footerAlignFrom({ footer_align: 'middle' })).toBe('center')
+  expect(footerAlignFrom(undefined)).toBe('center')
 })
