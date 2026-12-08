@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.10.0 — 2026-12-07
 
 ### Added
 - `/nerdflair footer-style` sets the turn stats line on Claude Code's own prompt background, so it matches the row your prompt sits on: a rounded full-width bar like the context bar (the new default), a tinted pill per stat, one pill around them all, a full-width stripe, a stripe that fades out, solid pills, or none
