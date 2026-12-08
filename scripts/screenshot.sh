@@ -252,7 +252,7 @@ if [[ "${1:-}" == "themes" ]]; then
   for _shot_id in ${_shot_ids:-$(_nf_theme_ids "$_shot_bg")}; do
     render_variation "full" "$_shot_id" "" "$(_nf_theme_name "$_shot_id")"
     printf '\n'  # the status line ends without a newline
-    render_footer "$_shot_id"
+    render_footer "$_shot_id" bar "${COLUMNS:-$(tput cols 2>/dev/null || echo 98)}"
   done
   printf '\n\n'
   exit 0
