@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <strong>A configurable bash statusline and audio/spinner pack for Claude Code</strong>
+  <strong>Give Claude Code a themed status line, turn stats, sounds and spinners</strong>
 </p>
 
 ![nerdflair preview](assets/images/preview-main.png)

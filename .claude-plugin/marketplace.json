@@ -7,7 +7,7 @@
     {
       "name": "nerdflair",
       "source": "./",
-      "description": "Nerd Font statusline with configurable layouts, color themes, spinner verbs, and audio chimes."
+      "description": "Give Claude Code a themed status line, turn stats, sounds and spinners."
     }
   ]
 }
