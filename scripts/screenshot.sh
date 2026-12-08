@@ -177,11 +177,12 @@ JSONEOF
 }
 
 # The turn footer as hooks/footer-style.ts draws it in its default style:
-# each part in a rounded pill, tinted a quarter of the way from theme $1's bar
-# track to the part's color.
+# each part in a rounded pill, tinted a quarter of the way from Claude Code's
+# prompt background (dark or light, as theme $1 is) to the part's color.
 render_footer() {
   local rgb t c k track
-  rgb=$(jq -r '.colors | [.time, .cost, .tokens, .bar_track] | map(.[1:] | ascii_downcase | explode
+  rgb=$(jq -r '[.colors.time, .colors.cost, .colors.tokens, (if .background == "light" then "#f0f0f0" else "#373737" end)]
+    | map(.[1:] | ascii_downcase | explode
     | map(if . >= 97 then . - 87 else . - 48 end) | "\(.[0]*16+.[1]);\(.[2]*16+.[3]);\(.[4]*16+.[5])") | join(" ")' \
     "$SCRIPT_DIR/../assets/themes/$1.json")
   read -r t c k track <<< "$rgb"

@@ -80,32 +80,32 @@ export const layoutFooter = (
   columns: number,
   align: FooterAlign = DEFAULT_ALIGN,
 ): Piece[] => {
-  const { track } = colors
+  const { bg } = colors
   // The pill styles take the width they need; aligning them puts empty
   // stretches beside them, none at all when left.
   const compact = (pieces: Piece[]) => (align === 'left' ? pieces : aligned(align, pieces))
-  const onTrack = partsOn(parts, colors, track)
-  const space = (bg: string) => text(' ', undefined, bg)
+  const onBg = partsOn(parts, colors, bg)
+  const space = text(' ', undefined, bg)
   switch (style) {
     case 'none':
       return compact(partsOn(parts, colors))
     case 'stripe':
-      return aligned(align, onTrack, track)
+      return aligned(align, onBg, bg)
     case 'bar':
-      if (align === 'left') return [text(CAP_LEFT, track), space(track), ...onTrack, fill(1, track), text(CAP_RIGHT, track)]
-      return [text(CAP_LEFT, track), space(track), ...aligned(align, onTrack, track), space(track), text(CAP_RIGHT, track)]
+      if (align === 'left') return [text(CAP_LEFT, bg), space, ...onBg, fill(1, bg), text(CAP_RIGHT, bg)]
+      return [text(CAP_LEFT, bg), space, ...aligned(align, onBg, bg), space, text(CAP_RIGHT, bg)]
     case 'pill':
-      return compact([text(CAP_LEFT, track), space(track), ...onTrack, space(track), text(CAP_RIGHT, track)])
+      return compact([text(CAP_LEFT, bg), space, ...onBg, space, text(CAP_RIGHT, bg)])
     case 'pills':
-      return compact(pillPerPart(parts, (p) => mix(track, colors[p.tone], 0.25), (p) => colors[p.tone]))
+      return compact(pillPerPart(parts, (p) => mix(bg, colors[p.tone], 0.25), (p) => colors[p.tone]))
     case 'solid':
       return compact(pillPerPart(parts, (p) => colors[p.tone], () => colors.ink))
     case 'fade': {
-      const head = [text(CAP_LEFT, track), text(' ', undefined, track), ...partsOn(parts, colors, track)]
+      const head = [text(CAP_LEFT, bg), space, ...onBg]
       const used = 2 + parts.reduce((n, part, i) => n + cells(part.text) + (i > 0 ? PART_GAP.length : 0), 0)
       const n = columns - used
-      if (n < 1) return [...head, text(' ', undefined, track), text(CAP_RIGHT, track)]
-      return [...head, { kind: 'cells', bgs: Array.from({ length: n }, (_, i) => mix(track, colors.fadeTo, i / n)) }]
+      if (n < 1) return [...head, space, text(CAP_RIGHT, bg)]
+      return [...head, { kind: 'cells', bgs: Array.from({ length: n }, (_, i) => mix(bg, colors.fadeTo, i / n)) }]
     }
   }
 }

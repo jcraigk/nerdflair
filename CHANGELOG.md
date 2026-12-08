@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Added
-- `/nerdflair footer-style` sets the turn stats line on a background in the theme's colors: a tinted pill per stat (the new default), one pill around them all, a full-width stripe, a rounded full-width bar like the context bar, a stripe that fades out, solid pills, or none
+- `/nerdflair footer-style` sets the turn stats line on Claude Code's own prompt background, so it matches the row your prompt sits on: a tinted pill per stat (the new default), one pill around them all, a full-width stripe, a rounded full-width bar like the context bar, a stripe that fades out, solid pills, or none
 - `/nerdflair footer-align` sets the turn stats left (the default), centered or right on the row, staying put as the terminal is resized
 
 ### Changed

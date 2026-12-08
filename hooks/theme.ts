@@ -1,24 +1,29 @@
 // The footer's colors, from nerdflair's theme files (assets/themes/<id>.json),
 // the same files the status line draws from.
 
-// The parts' colors, and for the footer's backgrounds: the context bar's
-// track and the zone past compaction, the label color written on a filled
-// bar, and the terminal-like color a fade ends in.
+// The parts' colors, and for the footer's backgrounds: the background it is
+// drawn on, the label color written on a filled bar, and the terminal-like
+// color a fade ends in.
 export type FooterColors = {
   time: string
   cost: string
   tokens: string
-  track: string
+  bg: string
   ink: string
   fadeTo: string
 }
+
+// Claude Code's own background behind the person's prompt, which the footer
+// is drawn on so the two rows match. Plugins cannot name that color, so these
+// are Claude Code's values for its dark and light themes.
+export const PROMPT_BG = { dark: '#373737', light: '#f0f0f0' }
 
 // The default theme's colors, for when no theme file can be read.
 export const DEFAULT_FOOTER: FooterColors = {
   time: '#91829b',
   cost: '#5a7852',
   tokens: '#5f8c96',
-  track: '#23262d',
+  bg: PROMPT_BG.dark,
   ink: '#121419',
   fadeTo: '#000000',
 }
@@ -50,10 +55,9 @@ const hex = (value: unknown): value is string => typeof value === 'string' && HE
 // The theme's footer colors, or the default's when any is missing.
 export const footerColorsFrom = (theme: unknown): FooterColors => {
   const colors = field(theme, 'colors')
-  const [time, cost, tokens, track, ink] = ['time', 'cost', 'tokens', 'bar_track', 'pill_text'].map((k) =>
-    field(colors, k),
-  )
-  if (![time, cost, tokens, track, ink].every(hex)) return DEFAULT_FOOTER
-  const fadeTo = field(theme, 'background') === 'light' ? '#ffffff' : '#000000'
-  return { time, cost, tokens, track, ink, fadeTo } as FooterColors
+  const [time, cost, tokens, ink] = ['time', 'cost', 'tokens', 'pill_text'].map((k) => field(colors, k))
+  if (![time, cost, tokens, ink].every(hex)) return DEFAULT_FOOTER
+  const light = field(theme, 'background') === 'light'
+  const [bg, fadeTo] = light ? [PROMPT_BG.light, '#ffffff'] : [PROMPT_BG.dark, '#000000']
+  return { time, cost, tokens, bg, ink, fadeTo } as FooterColors
 }

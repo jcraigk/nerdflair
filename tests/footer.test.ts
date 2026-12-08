@@ -131,7 +131,7 @@ const THEME_T = JSON.stringify({
   background: 'light',
   colors: { time: '#111111', cost: '#222222', tokens: '#333333', bar_track: '#444444', pill_text: '#666666' },
 })
-const T_COLORS = { time: '#111111', cost: '#222222', tokens: '#333333', track: '#444444', ink: '#666666', fadeTo: '#ffffff' }
+const T_COLORS = { time: '#111111', cost: '#222222', tokens: '#333333', bg: '#f0f0f0', ink: '#666666', fadeTo: '#ffffff' }
 
 // Plays a turn and returns the set of colors its footer draws in.
 const footerColors = async ($: Engine, on: On) => {
@@ -179,7 +179,7 @@ test('themeIdFrom prefers the session, skips random, and rejects unsafe ids', ()
 
 test('footerColorsFrom checks every color', () => {
   expect(footerColorsFrom(JSON.parse(THEME_T))).toEqual(T_COLORS)
-  expect(footerColorsFrom({ colors: { ...JSON.parse(THEME_T).colors, bar_track: undefined } })).toEqual(DEFAULT_FOOTER)
+  expect(footerColorsFrom({ colors: { ...JSON.parse(THEME_T).colors, pill_text: undefined } })).toEqual(DEFAULT_FOOTER)
   expect(footerColorsFrom({ colors: { time: '#111111', cost: 'red', tokens: '#333333' } })).toEqual(DEFAULT_FOOTER)
 })
 
@@ -236,13 +236,13 @@ test('the footer draws without the star in every style', async ($, on) => {
 test('by default each part sits in its own tinted pill', async ($, on) => {
   const { tree, text } = await styleDrawer(on)($, 'unset-style')
   expect(text).toMatch(new RegExp(`^\uE0B6 ${ICONS.coins} 85k`))
-  // the default theme's track tinted toward the tokens color
-  expect(tree).toContain('"backgroundColor":"#324047"')
+  // the prompt row's background tinted toward the tokens color
+  expect(tree).toContain('"backgroundColor":"#414c4f"')
 })
 
-test('a full-width style fills the rest of the row with the track', async ($, on) => {
+test('a full-width style fills the rest of the row with the prompt row\'s background', async ($, on) => {
   const { tree } = await styleDrawer(on)($, 'stripe')
-  expect(tree).toMatch(/"flexGrow":1[^}]*"backgroundColor":"#23262d"|"backgroundColor":"#23262d"[^}]*"flexGrow":1/)
+  expect(tree).toMatch(/"flexGrow":1[^}]*"backgroundColor":"#373737"|"backgroundColor":"#373737"[^}]*"flexGrow":1/)
 })
 
 test('fade draws one cell per remaining column, measured from the viewport', async ($, on) => {
@@ -255,4 +255,10 @@ test('fade draws one cell per remaining column, measured from the viewport', asy
 test('the alignment setting centers the stats with a stretch on each side', async ($, on) => {
   const { tree } = await styleDrawer(on)($, 'stripe', 60, 'center')
   expect(tree.match(/"flexGrow":1\b/g)?.length).toBe(2)
+})
+
+test("the footer is drawn on Claude Code's prompt background: dark for dark themes, light for light", () => {
+  const dark = { ...JSON.parse(THEME_T), background: 'dark' }
+  expect(footerColorsFrom(dark).bg).toBe('#373737')
+  expect(footerColorsFrom(JSON.parse(THEME_T)).bg).toBe('#f0f0f0')
 })
