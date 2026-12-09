@@ -2726,13 +2726,19 @@ test_configure_footer_style() {
   _setup
   _configure footer-style fade >/dev/null 2>&1
   assert_equals "fade" "$(_state_field footer_style)" "fade"
+  _configure footer-style default >/dev/null 2>&1
+  assert_equals "default" "$(_state_field footer_style)" "default"
+  _configure footer-style fade >/dev/null 2>&1
   _configure footer-style none >/dev/null 2>&1
-  assert_equals "none" "$(_state_field footer_style)" "none"
+  assert_equals "none, the old name, sets default" "$(_state_field footer_style)" "default"
+  _configure footer-style disabled >/dev/null 2>&1
+  assert_equals "disabled" "$(_state_field footer_style)" "disabled"
+  _configure footer-style default >/dev/null 2>&1
   local rc=0
   _configure footer-style sparkly >/dev/null 2>&1 || rc=$?
   assert_exit_code "unknown style exits nonzero" "1" "$rc"
-  assert_equals "unknown style leaves it" "$(_state_field footer_style)" "none"
-  assert_contains "info shows it" "$(_configure info 2>&1 | _strip_ansi)" "footer-style: none"
+  assert_equals "unknown style leaves it" "$(_state_field footer_style)" "default"
+  assert_contains "info shows it" "$(_configure info 2>&1 | _strip_ansi)" "footer-style: default"
   _teardown
 }
 
@@ -2741,19 +2747,20 @@ test_configure_footer_style_lists_styles() {
   local out
   out=$(_configure footer-style 2>&1 | _strip_ansi)
   local s
-  for s in none stripe bar pill pills solid fade; do
+  for s in default stripe bar pill pills solid fade disabled; do
     assert_contains "lists $s" "$out" "  $s"
   done
-  assert_contains "marks the default" "$out" "(default)"
-  assert_contains "marks the current one" "$(grep -E '^  none ' <<< "$out")" "◄"
+  assert_equals "default comes first" "$(sed -n 2p <<< "$out" | awk '{print $1}')" "default"
+  assert_not_contains "none is no longer listed" "$out" "  none"
+  assert_contains "marks the current one" "$(grep -E '^  default ' <<< "$out")" "◄"
   _teardown
 }
 
-test_footer_style_defaults_to_none_and_survives_other_writes() {
+test_footer_style_defaults_to_default_and_survives_other_writes() {
   _setup
   rm -f "$FAKE_HOME/.claude/nerdflair/state.json"
   _configure layout compact >/dev/null 2>&1
-  assert_equals "default written" "$(_state_field footer_style)" "none"
+  assert_equals "default written" "$(_state_field footer_style)" "default"
   _configure footer-style stripe >/dev/null 2>&1
   _configure layout full >/dev/null 2>&1
   assert_equals "kept by another write" "$(_state_field footer_style)" "stripe"
@@ -2762,7 +2769,10 @@ test_footer_style_defaults_to_none_and_survives_other_writes() {
   assert_exit_code "split is no longer a style" "1" "$rc"
   echo '{"footer_style": "bogus"}' > "$FAKE_HOME/.claude/nerdflair/state.json"
   _configure layout full >/dev/null 2>&1
-  assert_equals "a bad value is reset" "$(_state_field footer_style)" "none"
+  assert_equals "a bad value is reset" "$(_state_field footer_style)" "default"
+  echo '{"footer_style": "none"}' > "$FAKE_HOME/.claude/nerdflair/state.json"
+  _configure layout full >/dev/null 2>&1
+  assert_equals "a saved none becomes default" "$(_state_field footer_style)" "default"
   _teardown
 }
 

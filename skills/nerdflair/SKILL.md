@@ -28,7 +28,7 @@ nerdflair
 
 Current settings:
   layout: full   width: auto
-  terminal-bell: on   chimes: on (BalladPiano)   theme: default   background: auto (dark)   footer-style: none   footer-align: left
+  terminal-bell: on   chimes: on (BalladPiano)   theme: default   background: auto (dark)   footer-style: default   footer-align: left
   mcp-list: compact
 
 Commands:
@@ -40,7 +40,7 @@ Commands:
   /nerdflair chime-style [style]   Set or cycle global chime style (random, BalladPiano, ...)
   /nerdflair chime-volume [0-100]  Set chime volume (0 = muted)
   /nerdflair footer-align [left|center|right]  Where the turn footer's stats sit (default left)
-  /nerdflair footer-style [style]  List the turn footer's styles, or set one (default none)
+  /nerdflair footer-style [style]  List the turn footer's styles, or set one (default, ..., disabled)
   /nerdflair info                Show current settings without changing anything
   /nerdflair install             Install or upgrade (font check, settings.json; preserves settings)
   /nerdflair layout [mode]      Set or cycle layout (full, compact, minimal)
@@ -347,7 +347,7 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" spinner-verbs disable
 - `color-palette` and `color` are older names for `theme`.
 
 ### Footer Styles
-- How the turn stats line sits on its row: the stats in the theme's colors, on Claude Code's own prompt background (`#373737` on dark themes, `#f0f0f0` on light) so it matches the prompt row. The styles: `none` (the default: no background), `stripe` (a full-width stripe), `bar` (a full-width bar with rounded ends, like the context bar), `pill` (one rounded pill around the stats), `pills` (a pill per stat, tinted toward its color), `solid` (a solid pill per stat with dark text), `fade` (a stripe that fades out to the right).
+- How the turn stats line sits on its row: the stats in the theme's colors, on Claude Code's own prompt background (`#373737` on dark themes, `#f0f0f0` on light) so it matches the prompt row. The styles: `default` (the stats with no background), `stripe` (a full-width stripe), `bar` (a full-width bar with rounded ends, like the context bar), `pill` (one rounded pill around the stats), `pills` (a pill per stat, tinted toward its color), `solid` (a solid pill per stat with dark text), `fade` (a stripe that fades out to the right), `disabled` (no NerdFlair footer; Claude Code draws its own turn line). `none`, the default style's old name, still sets `default`.
 - **footer-align**: where the stats sit on the row, `left` (the default), `center` or `right`, and they stay there as the terminal is resized. In the full-width styles they move within the background; the pill styles move across the row. `fade` always draws left, as its fade starts behind the stats.
 - A new style or alignment shows from the next turn.
 

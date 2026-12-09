@@ -62,21 +62,21 @@ _nf_spinners_are_ours() {
 }
 _nf_mark_spinners() { NF_CUR_SPINNER_VERBS="$1"; _nf_update_field spinner_verbs "$1"; }
 
-# Lists the turn footer's styles, marking the default and the current one.
+# Lists the turn footer's styles, marking the current one.
 _list_footer_styles() {
   local style desc mark
   printf '%bFooter styles:%b\n' "$NF_CYAN" "$NF_RST"
   for style in $NF_FOOTER_STYLES; do
     case "$style" in
-      none)   desc="no background" ;;
-      stripe) desc="a full-width stripe" ;;
-      bar)    desc="a full-width bar with rounded ends, like the context bar" ;;
-      pill)   desc="one rounded pill around the stats" ;;
-      pills)  desc="a tinted pill for each stat" ;;
-      solid)  desc="a solid pill for each stat, dark text" ;;
-      fade)   desc="a stripe that fades out to the right" ;;
+      default)  desc="the stats with no background" ;;
+      stripe)   desc="a full-width stripe" ;;
+      bar)      desc="a full-width bar with rounded ends, like the context bar" ;;
+      pill)     desc="one rounded pill around the stats" ;;
+      pills)    desc="a tinted pill for each stat" ;;
+      solid)    desc="a solid pill for each stat, dark text" ;;
+      fade)     desc="a stripe that fades out to the right" ;;
+      disabled) desc="no NerdFlair footer: Claude Code's own turn line" ;;
     esac
-    [[ "$style" == "$NF_DEFAULT_FOOTER_STYLE" ]] && desc+=" (default)"
     if [[ "$style" == "$NF_CUR_FOOTER_STYLE" ]]; then
       printf '  %b%-8s %s  ◄%b\n' "$NF_GREEN" "$style" "$desc" "$NF_RST"
     else
@@ -435,13 +435,15 @@ while [[ $# -gt 0 ]]; do
         _list_footer_styles
         exit 0
       fi
-      if ! _nf_valid_footer_style "$2"; then
+      _fs="$2"
+      [[ "$_fs" == "none" ]] && _fs="default"  # its name before it was called default
+      if ! _nf_valid_footer_style "$_fs"; then
         printf '%b✗ Unknown footer style "%s"%b\n\n' "$NF_RED" "$2" "$NF_RST"
         _list_footer_styles
         exit 1
       fi
-      _nf_update_field footer_style "$2"
-      printf '%b✓ Footer style: %s%b (from the next turn)\n' "$NF_GREEN" "$2" "$NF_RST"
+      _nf_update_field footer_style "$_fs"
+      printf '%b✓ Footer style: %s%b (from the next turn)\n' "$NF_GREEN" "$_fs" "$NF_RST"
       exit 0
       ;;
     chime-long-turn)

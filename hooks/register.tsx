@@ -117,11 +117,12 @@ export const register: Register = on => {
   // With the turn's figures, draw the whole footer so they follow the text:
   // Claude Code's own line fills the row, which would push anything beside it
   // to the far edge. Without them (a footer from before a reload) Claude Code
-  // draws its own, as it does the waiting-on-agents text. The blank line above
-  // matches the one Claude Code's footer keeps from the reply.
+  // draws its own, as it does the waiting-on-agents text and when the footer
+  // style is disabled. The blank line above matches the one Claude Code's
+  // footer keeps from the reply.
   on('ui.render', { component: 'TurnDuration' }, async ($, e, next) => {
     const stats = e.props.waitingFor ? undefined : statsFor(e.requestId, e.props.durationMs)
-    if (!stats) return next(e)
+    if (!stats || stats.style === 'disabled') return next(e)
 
     const { Box, Text } = $.ui.resolve(e)
     const pieces = layoutFooter(stats.style, footerParts(e.props.durationMs, stats), stats.colors, e.viewport?.columns ?? 80, stats.align)

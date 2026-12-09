@@ -15,8 +15,8 @@ const PARTS: FooterPart[] = [
 const shown = (pieces: Piece[]) =>
   pieces.map((p) => (p.kind === 'text' ? p.text : p.kind === 'fill' ? `[${p.grow}]` : `{${p.bgs.length}}`)).join('')
 
-test('none draws the parts two spaces apart, without the star or a background', () => {
-  const pieces = layoutFooter('none', PARTS, C, 100, 'left')
+test('default draws the parts two spaces apart, without the star or a background', () => {
+  const pieces = layoutFooter('default', PARTS, C, 100, 'left')
   expect(shown(pieces)).toBe('T 85k  W 8s  $0.38')
   expect(pieces.every((p) => p.kind === 'text' && p.bg === undefined)).toBe(true)
   expect(pieces.filter((p) => p.kind === 'text' && p.text.trim()).map((p) => (p as { color?: string }).color)).toEqual([
@@ -71,13 +71,21 @@ test('fade on a narrow row leaves the fade out', () => {
   expect(layoutFooter('fade', PARTS, C, 10).some((p) => p.kind === 'cells')).toBe(false)
 })
 
-test('footerStyleFrom reads footer_style, defaulting to none', () => {
+test('footerStyleFrom reads footer_style, defaulting to default', () => {
   expect(footerStyleFrom({ footer_style: 'fade' })).toBe('fade')
-  expect(footerStyleFrom({ footer_style: 'nope' })).toBe('none')
+  expect(footerStyleFrom({ footer_style: 'nope' })).toBe('default')
   // split was dropped before release; a saved one falls back
-  expect(footerStyleFrom({ footer_style: 'split' })).toBe('none')
-  expect(footerStyleFrom({})).toBe('none')
-  expect(footerStyleFrom(undefined)).toBe('none')
+  expect(footerStyleFrom({ footer_style: 'split' })).toBe('default')
+  expect(footerStyleFrom({})).toBe('default')
+  expect(footerStyleFrom(undefined)).toBe('default')
+})
+
+test('footerStyleFrom reads disabled', () => {
+  expect(footerStyleFrom({ footer_style: 'disabled' })).toBe('disabled')
+})
+
+test('a saved none, the default style\'s old name, reads as default', () => {
+  expect(footerStyleFrom({ footer_style: 'none' })).toBe('default')
 })
 
 const fills = (pieces: Piece[]) => pieces.filter((p) => p.kind === 'fill').map((p) => (p as { bg?: string }).bg)

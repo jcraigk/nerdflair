@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `/nerdflair footer-style disabled` turns off NerdFlair's turn stats line, leaving Claude Code's own
+
+### Changed
+- The footer style with no background is now called `default`, like the default color theme. A saved or typed `none`, its old name, still means it
+
 ## 1.11.0 — 2026-12-09
 
 ### Changed

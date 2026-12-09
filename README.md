@@ -40,7 +40,7 @@ Restart Claude Code after install for the changes to take effect.
 - **Context bar:** its color deepens as context fills, from green to orange in the default theme. The bar spans the auto-compact window (400K on 1M models by default, or whatever `/autocompact`, `autoCompactWindow` or `CLAUDE_CODE_AUTO_COMPACT_WINDOW` set), with a marker where compaction fires; with auto-compaction off it spans the full context and the marker hides
 - **24 color themes:** 16 for dark terminals and 8 for light ones, each coloring the whole status line and the turn stats, or `random` for a new one each session (see [Color Themes](#color-themes))
 - **Custom spinner verbs:** 150 themed thinking/working phrases
-- **Turn stats:** the line that closes each turn shows its tokens in and out, generation speed, how long it ran and its cost, with the status line's icons, in the theme's colors, on Claude Code's own prompt background. By default the stats sit at the left with no background; seven footer styles (none, a bar, a stripe, a fade, one pill, a pill per stat, or solid pills) and left, center or right alignment change that (terminal only, on Claude Code builds that load plugin hooks modules)
+- **Turn stats:** the line that closes each turn shows its tokens in and out, generation speed, how long it ran and its cost, with the status line's icons, in the theme's colors, on Claude Code's own prompt background. By default the stats sit at the left with no background; six more footer styles (a bar, a stripe, a fade, one pill, a pill per stat, or solid pills), left, center or right alignment, and `disabled` (Claude Code's own turn line instead) change that (terminal only, on Claude Code builds that load plugin hooks modules)
 - **Terminal bell**: (tab indicator) on Notification, PermissionRequest, and Stop events
 - **Audio chimes (macOS, Linux)**: 20 styles, configurable per-event, adjustable volume. The Stop chime and bell wait for turns of 30 seconds or more, and a heads-up chime plays once as context nears auto-compact
 - **Project folder display:** always shows the launch directory, not the current subdirectory or worktree Claude may have moved to
@@ -126,7 +126,7 @@ Try `/nerdflair theme` to see the color themes, then `/nerdflair theme nord` (or
 | `/nerdflair chime-style [style]` | Set or cycle global chime style (random, BalladPiano, ...) |
 | `/nerdflair chime-volume [0-100]` | Set chime volume (0 = muted) |
 | `/nerdflair footer-align [left\|center\|right]` | Where the turn footer's stats sit on the row (default left; fade always draws left) |
-| `/nerdflair footer-style [style]` | List the turn footer's styles, or set one: none (default), stripe, bar, pill, pills, solid, fade |
+| `/nerdflair footer-style [style]` | List the turn footer's styles, or set one: default, stripe, bar, pill, pills, solid, fade, disabled |
 | `/nerdflair layout [mode]` | Set or cycle layout (full, compact, minimal) |
 | `/nerdflair mcp-alias [name display]` | List MCP display overrides, or show a server under another name |
 | `/nerdflair mcp-hide <name>` | Leave an MCP server out of the list |

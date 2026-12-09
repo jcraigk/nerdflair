@@ -2,9 +2,11 @@ import { PART_GAP, type FooterPart } from './footer-format'
 import type { FooterColors } from './theme'
 
 // How the footer sits on the row: the styles `/nerdflair footer-style` offers.
-export const FOOTER_STYLES = ['none', 'stripe', 'bar', 'pill', 'pills', 'solid', 'fade'] as const
+// disabled draws nothing, leaving the turn to Claude Code's own footer.
+export const FOOTER_STYLES = ['default', 'stripe', 'bar', 'pill', 'pills', 'solid', 'fade', 'disabled'] as const
 export type FooterStyle = (typeof FOOTER_STYLES)[number]
-export const DEFAULT_STYLE: FooterStyle = 'none'
+export type DrawnStyle = Exclude<FooterStyle, 'disabled'>
+export const DEFAULT_STYLE: FooterStyle = 'default'
 
 // Where the stats sit on the row: the choices `/nerdflair footer-align` offers.
 export const FOOTER_ALIGNS = ['left', 'center', 'right'] as const
@@ -23,9 +25,11 @@ export type Piece =
   | { kind: 'fill'; bg?: string; grow: number }
   | { kind: 'cells'; bgs: string[] }
 
-// The footer style state.json names, or the default.
+// The footer style state.json names, or the default. none, the default
+// style's old name, reads as default.
 export const footerStyleFrom = (state: unknown): FooterStyle => {
-  const style = state !== null && typeof state === 'object' ? (state as Record<string, unknown>).footer_style : undefined
+  const saved = state !== null && typeof state === 'object' ? (state as Record<string, unknown>).footer_style : undefined
+  const style = saved === 'none' ? 'default' : saved
   return (FOOTER_STYLES as readonly unknown[]).includes(style) ? (style as FooterStyle) : DEFAULT_STYLE
 }
 
@@ -74,7 +78,7 @@ const aligned = (align: FooterAlign, middle: Piece[], bg?: string): Piece[] => [
 // The footer's pieces for a style and alignment, `columns` wide where the
 // style fills the row. Fade starts behind the stats, so it keeps them left.
 export const layoutFooter = (
-  style: FooterStyle,
+  style: DrawnStyle,
   parts: FooterPart[],
   colors: FooterColors,
   columns: number,
@@ -87,7 +91,7 @@ export const layoutFooter = (
   const onBg = partsOn(parts, colors, bg)
   const space = text(' ', undefined, bg)
   switch (style) {
-    case 'none':
+    case 'default':
       return compact(partsOn(parts, colors))
     case 'stripe':
       return aligned(align, onBg, bg)

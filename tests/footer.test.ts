@@ -96,7 +96,7 @@ const mockFiles = (on: On, files: Record<string, string>) => {
 // Plays a turn and returns the footer line the plugin draws for it, in the
 // plain style unless the test has mocked nerdflair's files itself.
 const footerFor = async ($: Engine, on: On, turn: { durationMs: number; outputTokens: number; before: number; after: number }, files = true) => {
-  if (files) mockFiles(on, { '/home/test/.claude/nerdflair/state.json': '{"footer_style": "none"}' })
+  if (files) mockFiles(on, { '/home/test/.claude/nerdflair/state.json': '{"footer_style": "default"}' })
   const clock = mock.clock(on)
   const cost = mockCost(on)
   answerSteps(on, clock)
@@ -148,7 +148,7 @@ const footerColors = async ($: Engine, on: On) => {
 test("the footer takes the session theme's colors", async ($, on) => {
   mockFiles(on, {
     '/home/test/.claude/nerdflair/sessions/s1': '{"chime": "X", "theme": "t"}',
-    '/home/test/.claude/nerdflair/state.json': '{"theme": "mono", "footer_style": "none"}',
+    '/home/test/.claude/nerdflair/state.json': '{"theme": "mono", "footer_style": "default"}',
     '/assets/themes/t.json': THEME_T,
   })
   expect(await footerColors($, on)).toEqual(new Set(['#111111', '#222222', '#333333']))
@@ -156,14 +156,14 @@ test("the footer takes the session theme's colors", async ($, on) => {
 
 test("without a session theme, the footer takes the state's theme", async ($, on) => {
   mockFiles(on, {
-    '/home/test/.claude/nerdflair/state.json': '{"theme": "t", "footer_style": "none"}',
+    '/home/test/.claude/nerdflair/state.json': '{"theme": "t", "footer_style": "default"}',
     '/assets/themes/t.json': THEME_T,
   })
   expect(await footerColors($, on)).toEqual(new Set(['#111111', '#222222', '#333333']))
 })
 
 test("an unreadable theme falls back to the default theme's colors", async ($, on) => {
-  mockFiles(on, { '/home/test/.claude/nerdflair/state.json': '{"theme": "t", "footer_style": "none"}' })
+  mockFiles(on, { '/home/test/.claude/nerdflair/state.json': '{"theme": "t", "footer_style": "default"}' })
   expect(await footerColors($, on)).toEqual(new Set(['#91829b', '#5a7852', '#5f8c96']))
 })
 
@@ -226,7 +226,7 @@ const styleDrawer = (on: On) => {
 
 test('the footer draws without the star in every style', async ($, on) => {
   const draw = styleDrawer(on)
-  for (const style of ['none', 'fade']) {
+  for (const style of ['default', 'fade']) {
     const { text } = await draw($, style)
     expect(text).toContain('85k')
     expect(text).not.toContain('✻')
@@ -238,6 +238,13 @@ test('by default the stats sit at the left with no background', async ($, on) =>
   expect(text).toMatch(new RegExp(`^${ICONS.coins} 85k`))
   expect(tree).not.toContain('"backgroundColor"')
   expect(tree).not.toMatch(/"flexGrow":1\b/)
+})
+
+test("disabled leaves the turn to Claude Code's own footer", async ($, on) => {
+  const words = recordHandedDown(on)
+  const { text } = await styleDrawer(on)($, 'disabled')
+  expect(text).toBeUndefined()
+  expect(words).toEqual(['Worked'])
 })
 
 test('a full-width style fills the rest of the row with the prompt row\'s background', async ($, on) => {

@@ -13,8 +13,8 @@ NF_DEFAULT_MODE="full"
 NF_DEFAULT_WIDTH="auto"
 NF_DEFAULT_THEME="default"  # a theme id from assets/themes, or random
 NF_DEFAULT_BACKGROUND="auto"  # auto, dark or light: which themes random picks from
-NF_DEFAULT_FOOTER_STYLE="none"  # how the turn footer sits on its row; one of NF_FOOTER_STYLES
-NF_FOOTER_STYLES="none stripe bar pill pills solid fade"
+NF_DEFAULT_FOOTER_STYLE="default"  # how the turn footer sits on its row; one of NF_FOOTER_STYLES
+NF_FOOTER_STYLES="default stripe bar pill pills solid fade disabled"
 NF_DEFAULT_FOOTER_ALIGN="left"  # where the turn footer's stats sit: left, center or right
 NF_DEFAULT_TERMINAL_BELL="on"
 NF_DEFAULT_CHIME_SOUND="Glass"
@@ -119,6 +119,8 @@ _nf_read_state() {
   [[ "${NF_CUR_THEME:-}" == "vibrant" ]] && NF_CUR_THEME="default"
   NF_CUR_THEME="${NF_CUR_THEME:-$NF_DEFAULT_THEME}"
   case "${NF_CUR_BACKGROUND:-}" in auto|dark|light) ;; *) NF_CUR_BACKGROUND="$NF_DEFAULT_BACKGROUND" ;; esac
+  # none was the default footer style's name before it was called default.
+  [[ "${NF_CUR_FOOTER_STYLE:-}" == "none" ]] && NF_CUR_FOOTER_STYLE="default"
   _nf_valid_footer_style "${NF_CUR_FOOTER_STYLE:-}" || NF_CUR_FOOTER_STYLE="$NF_DEFAULT_FOOTER_STYLE"
   case "${NF_CUR_FOOTER_ALIGN:-}" in left|center|right) ;; *) NF_CUR_FOOTER_ALIGN="$NF_DEFAULT_FOOTER_ALIGN" ;; esac
   NF_CUR_TERMINAL_BELL="${NF_CUR_TERMINAL_BELL:-}"
