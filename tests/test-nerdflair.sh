@@ -2731,15 +2731,15 @@ test_configure_footer_style_lists_styles() {
     assert_contains "lists $s" "$out" "  $s"
   done
   assert_contains "marks the default" "$out" "(default)"
-  assert_contains "marks the current one" "$(grep -E '^  bar ' <<< "$out")" "◄"
+  assert_contains "marks the current one" "$(grep -E '^  none ' <<< "$out")" "◄"
   _teardown
 }
 
-test_footer_style_defaults_to_bar_and_survives_other_writes() {
+test_footer_style_defaults_to_none_and_survives_other_writes() {
   _setup
   rm -f "$FAKE_HOME/.claude/nerdflair/state.json"
   _configure layout compact >/dev/null 2>&1
-  assert_equals "default written" "$(_state_field footer_style)" "bar"
+  assert_equals "default written" "$(_state_field footer_style)" "none"
   _configure footer-style stripe >/dev/null 2>&1
   _configure layout full >/dev/null 2>&1
   assert_equals "kept by another write" "$(_state_field footer_style)" "stripe"
@@ -2748,7 +2748,7 @@ test_footer_style_defaults_to_bar_and_survives_other_writes() {
   assert_exit_code "split is no longer a style" "1" "$rc"
   echo '{"footer_style": "bogus"}' > "$FAKE_HOME/.claude/nerdflair/state.json"
   _configure layout full >/dev/null 2>&1
-  assert_equals "a bad value is reset" "$(_state_field footer_style)" "bar"
+  assert_equals "a bad value is reset" "$(_state_field footer_style)" "none"
   _teardown
 }
 
@@ -2757,7 +2757,7 @@ test_configure_footer_align() {
   _setup
   rm -f "$FAKE_HOME/.claude/nerdflair/state.json"
   _configure layout full >/dev/null 2>&1
-  assert_equals "defaults to center" "$(_state_field footer_align)" "center"
+  assert_equals "defaults to left" "$(_state_field footer_align)" "left"
   _configure footer-align right >/dev/null 2>&1
   assert_equals "right" "$(_state_field footer_align)" "right"
   _configure layout compact >/dev/null 2>&1
@@ -2770,7 +2770,7 @@ test_configure_footer_align() {
   assert_contains "no argument names the choices" "$(_configure footer-align 2>&1 | _strip_ansi)" "left, center or right"
   echo '{"footer_align": "bogus"}' > "$FAKE_HOME/.claude/nerdflair/state.json"
   _configure layout full >/dev/null 2>&1
-  assert_equals "a bad value is reset" "$(_state_field footer_align)" "center"
+  assert_equals "a bad value is reset" "$(_state_field footer_align)" "left"
   _teardown
 }
 

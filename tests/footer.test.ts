@@ -233,11 +233,11 @@ test('the footer draws without the star in every style', async ($, on) => {
   }
 })
 
-test('by default the stats sit centered on a rounded bar', async ($, on) => {
+test('by default the stats sit at the left with no background', async ($, on) => {
   const { tree, text } = await styleDrawer(on)($, 'unset-style')
-  expect(text).toMatch(new RegExp(`^\uE0B6 ${ICONS.coins} 85k.* \uE0B4$`))
-  // a stretch of the prompt row's background on each side of the stats
-  expect(tree.match(/"flexGrow":1[^}]*"backgroundColor":"#373737"/g)?.length).toBe(2)
+  expect(text).toMatch(new RegExp(`^${ICONS.coins} 85k`))
+  expect(tree).not.toContain('"backgroundColor"')
+  expect(tree).not.toMatch(/"flexGrow":1\b/)
 })
 
 test('a full-width style fills the rest of the row with the prompt row\'s background', async ($, on) => {

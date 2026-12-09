@@ -177,9 +177,10 @@ JSONEOF
 }
 
 # The turn footer as hooks/footer-style.ts draws it, on Claude Code's prompt
-# background (dark or light, as theme $1 is). Style $2: pills (the default),
-# each part in a rounded pill tinted a quarter of the way to its color; or bar
-# (the default), the parts centered on one rounded bar $3 columns wide.
+# background (dark or light, as theme $1 is). Style $2: none (the default),
+# the parts at the left with no background; pills, each part in a rounded pill
+# tinted a quarter of the way to its color; or bar, the parts centered on one
+# rounded bar $3 columns wide.
 render_footer() {
   local rgb t c k track
   rgb=$(jq -r '[.colors.time, .colors.cost, .colors.tokens, (if .background == "light" then "#f0f0f0" else "#373737" end)]
@@ -196,7 +197,12 @@ render_footer() {
     printf '\033[38;2;%sm%s\033[48;2;%sm\033[38;2;%sm %s \033[0m\033[38;2;%sm%s\033[0m' \
       "$tint" "$cap_l" "$tint" "$1" "$2" "$tint" "$cap_r"
   }
-  if [[ "${2:-pills}" == "bar" ]]; then
+  if [[ "${2:-none}" == "none" ]]; then
+    printf '\033[38;2;%sm%s  \033[38;2;%sm%s  \033[38;2;%sm%s\033[0m\n' \
+      "$k" "$coins 85k$up 4.2k$down 61/s" "$t" "$watch 1m 24s" "$c" "${dollar}0.38"
+    return
+  fi
+  if [[ "$2" == "bar" ]]; then
     local plain="$coins 85k$up 4.2k$down 61/s  $watch 1m 24s  ${dollar}0.38"
     # Two caps and a space inside each; the rest is shared either side.
     local fill=$(( $3 - 4 - ${#plain} ))
@@ -227,7 +233,7 @@ if [[ "${1:-}" == "main" ]]; then
   # A finished turn's reply and its footer, then the next turn's spinner, so
   # the preview shows the turn stats and the spinner verbs together.
   printf '\n● Added due-date reminders to the todo list, with a test for each repeat interval.\n\n'
-  render_footer default bar "$cols"
+  render_footer default none
   verb=$(grep -m1 'Bullseyeing womp rats' "$SCRIPT_DIR/../assets/text/spinners.txt")
   printf '\n%b✢ %s…%b\n\n' "$ORANGE" "$verb" "$RST"
   printf '%b%s%b\n' "$GRAY" "$rule" "$RST"
@@ -255,7 +261,7 @@ if [[ "${1:-}" == "themes" ]]; then
   for _shot_id in ${_shot_ids:-$(_nf_theme_ids "$_shot_bg")}; do
     render_variation "full" "$_shot_id" "" "$(_nf_theme_name "$_shot_id")"
     printf '\n'  # the status line ends without a newline
-    render_footer "$_shot_id" bar "${COLUMNS:-$(tput cols 2>/dev/null || echo 98)}"
+    render_footer "$_shot_id" none
   done
   printf '\n\n'
   exit 0

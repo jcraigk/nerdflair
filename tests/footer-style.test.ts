@@ -71,13 +71,13 @@ test('fade on a narrow row leaves the fade out', () => {
   expect(layoutFooter('fade', PARTS, C, 10).some((p) => p.kind === 'cells')).toBe(false)
 })
 
-test('footerStyleFrom reads footer_style, defaulting to bar', () => {
+test('footerStyleFrom reads footer_style, defaulting to none', () => {
   expect(footerStyleFrom({ footer_style: 'fade' })).toBe('fade')
-  expect(footerStyleFrom({ footer_style: 'nope' })).toBe('bar')
+  expect(footerStyleFrom({ footer_style: 'nope' })).toBe('none')
   // split was dropped before release; a saved one falls back
-  expect(footerStyleFrom({ footer_style: 'split' })).toBe('bar')
-  expect(footerStyleFrom({})).toBe('bar')
-  expect(footerStyleFrom(undefined)).toBe('bar')
+  expect(footerStyleFrom({ footer_style: 'split' })).toBe('none')
+  expect(footerStyleFrom({})).toBe('none')
+  expect(footerStyleFrom(undefined)).toBe('none')
 })
 
 const fills = (pieces: Piece[]) => pieces.filter((p) => p.kind === 'fill').map((p) => (p as { bg?: string }).bg)
@@ -110,9 +110,9 @@ test('fade keeps the stats at the left, where its fade starts', () => {
   expect(layoutFooter('fade', PARTS, C, 40, 'center')).toEqual(layoutFooter('fade', PARTS, C, 40))
 })
 
-test('footerAlignFrom reads footer_align, defaulting to center', () => {
+test('footerAlignFrom reads footer_align, defaulting to left', () => {
   expect(footerAlignFrom({ footer_align: 'center' })).toBe('center')
   expect(footerAlignFrom({ footer_align: 'left' })).toBe('left')
-  expect(footerAlignFrom({ footer_align: 'middle' })).toBe('center')
-  expect(footerAlignFrom(undefined)).toBe('center')
+  expect(footerAlignFrom({ footer_align: 'middle' })).toBe('left')
+  expect(footerAlignFrom(undefined)).toBe('left')
 })

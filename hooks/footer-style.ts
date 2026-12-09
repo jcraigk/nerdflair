@@ -4,12 +4,12 @@ import type { FooterColors } from './theme'
 // How the footer sits on the row: the styles `/nerdflair footer-style` offers.
 export const FOOTER_STYLES = ['none', 'stripe', 'bar', 'pill', 'pills', 'solid', 'fade'] as const
 export type FooterStyle = (typeof FOOTER_STYLES)[number]
-export const DEFAULT_STYLE: FooterStyle = 'bar'
+export const DEFAULT_STYLE: FooterStyle = 'none'
 
 // Where the stats sit on the row: the choices `/nerdflair footer-align` offers.
 export const FOOTER_ALIGNS = ['left', 'center', 'right'] as const
 export type FooterAlign = (typeof FOOTER_ALIGNS)[number]
-export const DEFAULT_ALIGN: FooterAlign = 'center'
+export const DEFAULT_ALIGN: FooterAlign = 'left'
 
 // The Powerline semicircles the context bar is capped with.
 export const CAP_LEFT = ''
