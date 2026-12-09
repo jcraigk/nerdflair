@@ -628,8 +628,10 @@ test_renderer_non_numeric_chime_volume_does_not_error() {
   _teardown
 }
 
-# Rows must be exactly COLUMNS wide, and the same width whether or not the
-# spawning environment has a UTF-8 locale (Claude Code passes no LANG).
+# Rows must be COLUMNS - 4 wide (Claude Code keeps two columns on each side of
+# the status line and cuts longer rows off with "…"), and the same width
+# whether or not the spawning environment has a UTF-8 locale (Claude Code
+# passes no LANG).
 _row_widths() {
   sed $'s/\033\\[[0-9;]*m//g' | awk 'NF' | while IFS= read -r line; do
     printf '%s ' "$(printf '%s' "$line" | LC_ALL=en_US.UTF-8 wc -m | tr -d ' ')"
@@ -642,8 +644,20 @@ test_renderer_rows_match_columns_in_any_locale() {
   local w_c w_utf
   w_c=$(_make_input 42 5.00 | COLUMNS=100 LC_ALL=C HOME="$FAKE_HOME" bash "$RENDERER" | _row_widths)
   w_utf=$(_make_input 42 5.00 | COLUMNS=100 LC_ALL=en_US.UTF-8 HOME="$FAKE_HOME" bash "$RENDERER" | _row_widths)
-  assert_equals "rows are 100 wide under UTF-8" "$w_utf" "100 100 100 "
-  assert_equals "rows are 100 wide under C locale" "$w_c" "100 100 100 "
+  assert_equals "rows are 96 wide under UTF-8" "$w_utf" "96 96 96 "
+  assert_equals "rows are 96 wide under C locale" "$w_c" "96 96 96 "
+  _teardown
+}
+
+# The statusLine padding setting adds that many columns on each side.
+test_renderer_rows_leave_room_for_status_line_padding() {
+  _setup
+  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
+  echo "$state" > "$FAKE_HOME/.claude/nerdflair/state.json"
+  echo '{"statusLine": {"type": "command", "command": "x", "padding": 3}}' > "$FAKE_HOME/.claude/settings.json"
+  local w
+  w=$(_make_input 42 5.00 | COLUMNS=100 HOME="$FAKE_HOME" bash "$RENDERER" | _row_widths)
+  assert_equals "rows are 90 wide with padding 3" "$w" "90 90 90 "
   _teardown
 }
 

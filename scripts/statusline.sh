@@ -1284,8 +1284,12 @@ if [[ "$_SL_WIDTH" != "auto" && "$_SL_WIDTH" =~ ^[0-9]+$ ]]; then
   (( MAX_BAR < 50 )) && MAX_BAR=50
   (( MAX_BAR > 150 )) && MAX_BAR=150
 else
-  # Rows must fit the terminal exactly; the bar is 2 narrower for its end caps.
-  MAX_BAR=$(( ${COLUMNS:-$(tput cols 2>/dev/null || echo 80)} - 2 ))
+  # Claude Code keeps 2 columns each side of the status line, plus the
+  # statusLine padding setting each side, and cuts a longer row off with "…".
+  # The bar is 2 narrower than the row for its end caps.
+  _sl_pad=$(jq -r '.statusLine.padding // 0 | if type == "number" and . >= 0 then floor else 0 end' "$NF_SETTINGS_FILE" 2>/dev/null) || _sl_pad=0
+  [[ "$_sl_pad" =~ ^[0-9]+$ ]] || _sl_pad=0
+  MAX_BAR=$(( ${COLUMNS:-$(tput cols 2>/dev/null || echo 80)} - 4 - 2 * _sl_pad - 2 ))
   (( MAX_BAR < 50 )) && MAX_BAR=50
   (( MAX_BAR > 150 )) && MAX_BAR=150
 fi

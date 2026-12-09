@@ -239,8 +239,9 @@ if [[ "${1:-}" == "main" ]]; then
   printf '%b%s%b\n' "$GRAY" "$rule" "$RST"
   printf '%b❯%b \033[7m \033[0m\n' "$GRAY" "$RST"
   printf '%b%s%b\n' "$GRAY" "$rule" "$RST"
-  # Claude Code indents the status line by two columns.
-  COLUMNS=$(( cols - 2 )) render_variation "full" "default" "15" "" | sed '1,2d; s/^/  /'
+  # Claude Code indents the status line by two columns and keeps two free on
+  # the right; the renderer leaves room for both.
+  COLUMNS=$cols render_variation "full" "default" "15" "" | sed '1,2d; s/^/  /'
   printf '\n'
   exit 0
 fi

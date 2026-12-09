@@ -5,6 +5,9 @@
 ### Changed
 - The turn stats line now defaults to no background, aligned left. A footer style or alignment already saved in your settings is kept
 
+### Fixed
+- With `width auto`, the status line's rows no longer run 4 columns too wide and get cut off with "…". They leave the 2 columns Claude Code keeps on each side, plus any `statusLine.padding`
+
 ## 1.10.0 — 2026-12-07
 
 ### Added

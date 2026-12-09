@@ -283,7 +283,7 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" info
 
 ### Width
 - **width**: sets the layout width (50-150, or "auto")
-  - **auto** (default): the detected terminal width (`$COLUMNS`), clamped to 50-150
+  - **auto** (default): the terminal width (`$COLUMNS`) less the 4 columns Claude Code keeps beside the status line (and twice any `statusLine.padding`), clamped to 50-150
   - **50-150**: fixed bar width in columns
 
 ### Terminal Bell
