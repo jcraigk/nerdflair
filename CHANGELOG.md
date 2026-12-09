@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.11.0 — 2026-12-09
 
 ### Changed
 - The turn stats line now defaults to no background, aligned left. A footer style or alignment already saved in your settings is kept
