@@ -25,15 +25,13 @@ export type Piece =
   | { kind: 'fill'; bg?: string; grow: number }
   | { kind: 'cells'; bgs: string[] }
 
-// The footer style state.json names, or the default. none, the default
-// style's old name, reads as default.
+// none, the default style's old name, reads as default.
 export const footerStyleFrom = (state: unknown): FooterStyle => {
   const saved = state !== null && typeof state === 'object' ? (state as Record<string, unknown>).footer_style : undefined
   const style = saved === 'none' ? 'default' : saved
   return (FOOTER_STYLES as readonly unknown[]).includes(style) ? (style as FooterStyle) : DEFAULT_STYLE
 }
 
-// The alignment state.json names, or the default.
 export const footerAlignFrom = (state: unknown): FooterAlign => {
   const align = state !== null && typeof state === 'object' ? (state as Record<string, unknown>).footer_align : undefined
   return (FOOTER_ALIGNS as readonly unknown[]).includes(align) ? (align as FooterAlign) : DEFAULT_ALIGN
@@ -53,11 +51,9 @@ const cells = (text: string) => [...text].length
 
 const text = (t: string, color?: string, bg?: string): Piece => ({ kind: 'text', text: t, ...(color && { color }), ...(bg && { bg }) })
 
-// The parts two spaces apart, each in its color, on bg when given.
 const partsOn = (parts: FooterPart[], colors: FooterColors, bg?: string): Piece[] =>
   parts.map((part, i) => text(`${i > 0 ? PART_GAP : ''}${part.text}`, colors[part.tone], bg))
 
-// One rounded pill per part, colored by fill(part) and written in ink(part).
 const pillPerPart = (parts: FooterPart[], fill: (p: FooterPart) => string, ink: (p: FooterPart) => string): Piece[] =>
   parts.flatMap((part, i) => [
     ...(i > 0 ? [text(' ')] : []),
@@ -68,15 +64,13 @@ const pillPerPart = (parts: FooterPart[], fill: (p: FooterPart) => string, ink: 
 
 const fill = (grow: number, bg?: string): Piece => ({ kind: 'fill', grow, ...(bg && { bg }) })
 
-// Stretches that set `middle` on the row as `align` says, in bg (empty without).
 const aligned = (align: FooterAlign, middle: Piece[], bg?: string): Piece[] => [
   ...(align === 'left' ? [] : [fill(1, bg)]),
   ...middle,
   ...(align === 'right' ? [] : [fill(1, bg)]),
 ]
 
-// The footer's pieces for a style and alignment, `columns` wide where the
-// style fills the row. Fade starts behind the stats, so it keeps them left.
+// Fade starts behind the stats, so it keeps them left.
 export const layoutFooter = (
   style: DrawnStyle,
   parts: FooterPart[],

@@ -1,7 +1,6 @@
 import type { FooterAlign, FooterStyle } from './footer-style'
 import type { FooterColors } from './theme'
 
-// What the footer knows about one finished main-loop turn.
 export type TurnStats = {
   durationMs: number
   costUsd?: number

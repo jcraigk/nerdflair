@@ -45,10 +45,9 @@ source "$SCRIPT_DIR/lib.sh"
 source "$SCRIPT_DIR/theme.sh"
 _nf_require_jq
 
-# Ensure the directory exists
 mkdir -p "$(dirname "$NF_STATE_FILE")"
 
-# Read current state (populates NF_CUR_* variables with legacy migration)
+# Populates NF_CUR_* variables, with legacy migration
 _nf_read_state
 
 # True when the spinnerVerbs in settings.json were written by nerdflair.
@@ -62,7 +61,6 @@ _nf_spinners_are_ours() {
 }
 _nf_mark_spinners() { NF_CUR_SPINNER_VERBS="$1"; _nf_update_field spinner_verbs "$1"; }
 
-# Lists the turn footer's styles, marking the current one.
 _list_footer_styles() {
   local style desc mark
   printf '%bFooter styles:%b\n' "$NF_CYAN" "$NF_RST"
@@ -86,7 +84,6 @@ _list_footer_styles() {
   printf '\n%bSet with: /nerdflair footer-style <style>%b\n' "$NF_DIM" "$NF_RST"
 }
 
-# Alias NF_CUR_* to current_* for readability in this script
 current_mode="$NF_CUR_MODE"
 current_width="$NF_CUR_WIDTH"
 current_theme="$NF_CUR_THEME"
@@ -96,7 +93,6 @@ current_chime_style="$NF_CUR_CHIME_STYLE"
 current_chime_events="$NF_CUR_CHIME_EVENTS"
 current_chime_volume="$NF_CUR_CHIME_VOLUME"
 
-# ── Parse arguments ──────────────────────────────────────────────
 next_mode=""
 next_width=""
 toggle_terminal_bell=false
@@ -148,7 +144,6 @@ while [[ $# -gt 0 ]]; do
       ;;
     chimes)
       # Legacy: treat as alias for chime-volume toggle (not documented)
-      # If chimes are muted, restore the default volume; otherwise mute
       _cur_muted=$(awk -v v="$current_chime_volume" 'BEGIN {print (v+0 <= 0) ? 1 : 0}')
       if [[ "$_cur_muted" == "1" ]]; then
         set_volume="$NF_DEFAULT_CHIME_VOLUME"
@@ -159,7 +154,6 @@ while [[ $# -gt 0 ]]; do
       ;;
     chime-session)
       # Set the chime style for the current session only (does not change global setting)
-      # Uses last_session from state to find the active session file
       _cs_session="$NF_CUR_LAST_SESSION"
       _nf_valid_session_id "$_cs_session" || _cs_session=""
       if [[ -z "$_cs_session" ]]; then
@@ -181,11 +175,9 @@ while [[ $# -gt 0 ]]; do
       fi
 
       if [[ -n "${2:-}" && "${2:-}" != -* ]]; then
-        # Set directly
         _cs_target="$2"
         shift 2
       else
-        # No argument: list available styles with numbers and current marker
         _cs_current=""
         if [[ -f "$_cs_session_file" ]]; then
           _cs_current=$(jq -r '.chime // empty' "$_cs_session_file" 2>/dev/null || true)
@@ -203,7 +195,6 @@ while [[ $# -gt 0 ]]; do
         exit 0
       fi
 
-      # If target is a number, resolve to style name
       if [[ "$_cs_target" =~ ^[0-9]+$ ]]; then
         _cs_idx=$((_cs_target - 1))
         if (( _cs_idx >= 0 && _cs_idx < ${#_cs_styles[@]} )); then
@@ -214,7 +205,6 @@ while [[ $# -gt 0 ]]; do
         fi
       fi
 
-      # Validate style name
       _cs_matched=""
       for s in "${_cs_styles[@]}"; do
         if [[ "$(_nf_lower "$s")" == "$(_nf_lower "$_cs_target")" ]]; then
@@ -228,18 +218,16 @@ while [[ $# -gt 0 ]]; do
         exit 1
       fi
 
-      # Create session file if it doesn't exist (e.g. session started before plugin was installed)
+      # Missing when the session started before the plugin was installed
       if [[ ! -f "$_cs_session_file" ]]; then
         mkdir -p "$NF_SESSION_DIR"
         jq -n --arg c "$_cs_matched" '{chime:$c}' > "$_cs_session_file"
       else
-        # Update session file: overwrite chime
         _nf_jq_write "$_cs_session_file" --arg chime "$_cs_matched" '.chime = $chime' "$_cs_session_file"
       fi
 
       printf '%b✓ Session chime: %s%b (this session only)\n' "$NF_GREEN" "$_cs_matched" "$NF_RST"
 
-      # Play the SessionStart sound for the new style
       _cs_audio="$AUDIO_DIR/$_cs_matched/$_cs_matched-SessionStart.mp3"
       _nf_play_audio "$_cs_audio" "$NF_CUR_CHIME_VOLUME"
       exit 0
@@ -293,19 +281,15 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     spinner-verbs|spinner)
-      # Toggle nerdflair spinner verbs in ~/.claude/settings.json
-      # Reads verbs from assets/text/spinners.txt (one per line)
       _verbs_file="$(cd "$SCRIPT_DIR/../assets/text" 2>/dev/null && pwd)/spinners.txt"
       _sv_action="${2:-__toggle__}"
       shift
       [[ "$_sv_action" != "__toggle__" ]] && shift
 
-      # Check if nerdflair verbs are currently enabled
       _sv_enabled=false
       _nf_spinners_are_ours && _sv_enabled=true
 
       if [[ "$_sv_action" == "__toggle__" || "$_sv_action" == "enable" || "$_sv_action" == "disable" ]]; then
-        # Determine target state
         if [[ "$_sv_action" == "enable" ]]; then
           _target="on"
         elif [[ "$_sv_action" == "disable" ]]; then
@@ -319,7 +303,6 @@ while [[ $# -gt 0 ]]; do
         _backup_file="$HOME/.claude/nerdflair/spinnerVerbs.backup.json"
 
         if [[ "$_target" == "on" ]]; then
-          # Read verbs from file
           if [[ ! -f "$_verbs_file" ]]; then
             printf '%b✗ Verbs file not found: %s%b\n' "$NF_RED" "$_verbs_file" "$NF_RST"
             exit 1
@@ -330,7 +313,6 @@ while [[ $# -gt 0 ]]; do
             printf '%b✗ No verbs found in %s%b\n' "$NF_RED" "$_verbs_file" "$NF_RST"
             exit 1
           fi
-          # Back up existing spinnerVerbs if they exist and aren't nerdflair's
           if [[ -f "$NF_SETTINGS_FILE" ]] && jq -e '.spinnerVerbs' "$NF_SETTINGS_FILE" &>/dev/null; then
             if ! _nf_spinners_are_ours; then
               mkdir -p "$(dirname "$_backup_file")"
@@ -338,7 +320,6 @@ while [[ $# -gt 0 ]]; do
               printf '%b✓ Backed up existing spinner verbs to %s%b\n' "$NF_CYAN" "$_backup_file" "$NF_RST"
             fi
           fi
-          # Write to settings.json
           if [[ ! -f "$NF_SETTINGS_FILE" ]]; then
             echo '{}' > "$NF_SETTINGS_FILE"
           fi
@@ -346,7 +327,6 @@ while [[ $# -gt 0 ]]; do
           _nf_mark_spinners on
           printf '%b✓ Spinner verbs: on%b (%s verbs loaded). Restart Claude Code to apply.\n' "$NF_GREEN" "$NF_RST" "$_count"
         else
-          # Restore backed-up spinnerVerbs, or remove entirely
           if [[ -f "$_backup_file" ]]; then
             _backup_json=$(cat "$_backup_file")
             _nf_jq_write "$NF_SETTINGS_FILE" --argjson sv "$_backup_json" '.spinnerVerbs = $sv' "$NF_SETTINGS_FILE"
@@ -391,7 +371,6 @@ while [[ $# -gt 0 ]]; do
       exit 0
       ;;
     theme-session)
-      # Set the theme for the current session only (does not change the global setting)
       _ts_session="$NF_CUR_LAST_SESSION"
       _nf_valid_session_id "$_ts_session" || _ts_session=""
       if [[ -z "$_ts_session" ]]; then
@@ -560,7 +539,6 @@ while [[ $# -gt 0 ]]; do
       _nf_jq_write "$NF_SETTINGS_FILE" --arg cmd "$_sl_cmd" '.statusLine = {"type": "command", "command": $cmd}' "$NF_SETTINGS_FILE"
       printf '%b✓ statusLine configured in settings.json%b\n' "$NF_GREEN" "$NF_RST"
 
-      # Refresh spinnerVerbs if nerdflair spinners were previously enabled
       if [[ -f "$NF_SETTINGS_FILE" ]] && jq -e '.spinnerVerbs' "$NF_SETTINGS_FILE" &>/dev/null; then
         if _nf_spinners_are_ours; then
           _verbs_file="$(cd "$SCRIPT_DIR/../assets/text" 2>/dev/null && pwd)/spinners.txt"
@@ -577,12 +555,10 @@ while [[ $# -gt 0 ]]; do
       exit 0
       ;;
     uninstall)
-      # Remove all nerdflair traces from ~/.claude
       _nerdflair_dir="$HOME/.claude/nerdflair"
 
       printf '%bUninstalling nerdflair...%b\n' "$NF_DIM" "$NF_RST"
 
-      # Restore or remove spinnerVerbs from settings.json
       _backup_file="$_nerdflair_dir/spinnerVerbs.backup.json"
       if [[ -f "$_backup_file" ]]; then
         _backup_json=$(cat "$_backup_file")
@@ -595,8 +571,7 @@ while [[ $# -gt 0 ]]; do
         printf '  %b· No spinnerVerbs in settings.json%b\n' "$NF_DIM" "$NF_RST"
       fi
 
-      # Remove statusLine from settings.json, but only nerdflair's: another
-      # tool's statusline is not ours to delete.
+      # Only nerdflair's statusLine: another tool's is not ours to delete.
       if [[ -f "$NF_SETTINGS_FILE" ]] && jq -e '.statusLine.command // "" | contains("nerdflair")' "$NF_SETTINGS_FILE" &>/dev/null; then
         _nf_jq_write "$NF_SETTINGS_FILE" 'del(.statusLine)' "$NF_SETTINGS_FILE"
         printf '  %b✓%b Removed statusLine from settings.json\n' "$NF_GREEN" "$NF_RST"
@@ -606,7 +581,6 @@ while [[ $# -gt 0 ]]; do
         printf '  %b· No statusLine in settings.json%b\n' "$NF_DIM" "$NF_RST"
       fi
 
-      # Remove nerdflair data directory
       if [[ -d "$_nerdflair_dir" ]]; then
         rm -rf "$_nerdflair_dir"
         printf '  %b✓%b Removed ~/.claude/nerdflair/\n' "$NF_GREEN" "$NF_RST"
@@ -637,7 +611,6 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-# ── Info mode: print current state and exit ─────────────────────
 if [[ "$show_info" == "true" ]]; then
   case "$current_mode" in
     full)    mode_desc="3 rows -- folder/branch, progress bar, mcp/cost" ;;
@@ -698,9 +671,6 @@ if [[ "$show_info" == "true" ]]; then
   exit 0
 fi
 
-# Handle flair toggle
-
-# Handle terminal-bell toggle: on, off, on
 next_terminal_bell="$current_terminal_bell"
 if [[ "$toggle_terminal_bell" == "true" ]]; then
   if [[ "$current_terminal_bell" == "on" ]]; then
@@ -712,7 +682,6 @@ fi
 
 next_chime_sound="$current_chime_sound"
 
-# Handle chime-style: cycle or set directly
 AUDIO_DIR="$(cd "$SCRIPT_DIR/../assets/audio" 2>/dev/null && pwd)" || AUDIO_DIR=""
 _available_styles=("random")
 if [[ -n "$AUDIO_DIR" && -d "$AUDIO_DIR" ]]; then
@@ -752,7 +721,6 @@ elif [[ "$cycle_chime_style" == "true" ]]; then
   fi
 fi
 
-# Handle chime-events: toggle individual events or show current
 next_chime_events="$current_chime_events"
 if [[ "$toggle_chime_event" == "__show__" ]]; then
   printf '%bChime events:%b\n' "$NF_CYAN" "$NF_RST"
@@ -804,12 +772,10 @@ if [[ "$cycle_layout" == "true" && -z "$next_mode" ]]; then
   esac
 fi
 
-# Apply: keep current values for anything not explicitly changed
 next_mode="${next_mode:-$current_mode}"
 next_width="${next_width:-$current_width}"
 next_chime_volume="${set_volume:-$current_chime_volume}"
 
-# Write new state using jq (preserves chime_recent_styles automatically)
 NF_CUR_MODE="$next_mode"
 NF_CUR_WIDTH="$next_width"
 NF_CUR_TERMINAL_BELL="$next_terminal_bell"
@@ -819,7 +785,6 @@ NF_CUR_CHIME_STYLE="$next_chime_style"
 NF_CUR_CHIME_EVENTS="$next_chime_events"
 _nf_write_state
 
-# ── Visual feedback ──────────────────────────────────────────────
 case "$next_mode" in
   full)    mode_desc="3 rows: folder, branch and model; context bar; MCP servers, time and cost" ;;
   compact) mode_desc="2 rows: folder, branch and model; context bar with the cost" ;;

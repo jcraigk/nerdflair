@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
-# Tests for nerdflair plugin scripts.
-#
 # Usage:
-#   ./plugins/nerdflair/tests/test-nerdflair.sh
-#   TRACE=1 ./plugins/nerdflair/tests/test-nerdflair.sh
+#   bash tests/test-nerdflair.sh
+#   TRACE=1 bash tests/test-nerdflair.sh
 #
 # Requires bash, jq, git, and python3 (used by one glyph-counting test).
 
@@ -36,7 +34,6 @@ for _player in afplay paplay; do
 done
 export PATH="$_AUDIO_STUBS:$PATH"
 
-# ── Test harness ────────────────────────────────────────────────
 _pass=0
 _fail=0
 _errors=()
@@ -139,12 +136,10 @@ assert_exit_code() {
   fi
 }
 
-# Strip ANSI escape codes for text assertions
 _strip_ansi() {
   sed $'s/\033\\[[0-9;]*m//g'
 }
 
-# Build a JSON payload for the renderer
 _make_input() {
   local pct="${1:-42}" cost="${2:-5.00}" model="${3:-us.anthropic.claude-opus-4-6-v1}" display="${4:-}"
   local tokens=$(( 200000 * pct / 100 ))
@@ -167,19 +162,16 @@ _make_input() {
 EOF
 }
 
-# Run the renderer with a given state and input
 _render() {
   local state="$1" input="$2"
   echo "$state" > "$FAKE_HOME/.claude/nerdflair/state.json"
   printf '%s' "$input" | HOME="$FAKE_HOME" bash "$RENDERER"
 }
 
-# Run the configurator
 _configure() {
   HOME="$FAKE_HOME" bash "$CONFIGURATOR" "$@"
 }
 
-# Read a field from the state file
 _state_field() {
   local field="$1"
   grep -o "\"$field\"[[:space:]]*:[[:space:]]*\"[^\"]*\"" "$FAKE_HOME/.claude/nerdflair/state.json" \
@@ -192,16 +184,11 @@ _state_field_raw() {
     | head -1 | sed 's/.*:[[:space:]]*//'
 }
 
-# ════════════════════════════════════════════════════════════════
-# RENDERER TESTS
-# ════════════════════════════════════════════════════════════════
-
 test_renderer_full_mode_has_three_rows() {
   _setup
   local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   local output
   output=$(_render "$state" "$(_make_input 42 5.00)")
-  # Full mode: row1 (folder/branch), row2 (bar on its own line), row3 (logos/cost)
   local line_count
   line_count=$(echo "$output" | wc -l | tr -d ' ')
   # The bar prints a leading \n, so full mode = row1 + \n + bar + \n + row3 = 3 content lines
@@ -274,11 +261,9 @@ test_renderer_no_workspace_dir_does_not_crash() {
   output=$(printf '%s' "$input" | HOME="$FAKE_HOME" bash "$RENDERER" 2>"$err_file")
   local status=$?
   assert_exit_code "render without workspace dir exits 0" "0" "$status"
-  # No unbound-variable (or any) diagnostics should reach stderr.
   local err
   err=$(cat "$err_file")
   assert_equals "render without workspace dir has empty stderr" "" "$err"
-  # Still renders the model + context label.
   assert_contains "renders model without workspace dir" "$(printf '%s' "$output" | _strip_ansi)" "Opus 4.8"
   _teardown
 }
@@ -323,8 +308,6 @@ test_renderer_model_state_words() {
   _teardown
 }
 
-# Row 1 separates folder, branch, model and style with spaces, not bullets,
-# in every layout; so does row 3's time and cost.
 test_renderer_row1_has_no_bullets() {
   _setup
   local mode row input
@@ -720,7 +703,6 @@ test_renderer_worktree_session_shows_launch_folder() {
   _teardown
 }
 
-# Outside a worktree the branch keeps its branch icon.
 test_renderer_plain_repo_keeps_branch_icon() {
   _setup
   local output
@@ -801,12 +783,10 @@ for line in sys.stdin.read().split("\n"):
                 n += 1
     print(n); break
 ')
-  # "500k/1" = 6 covered glyphs on the fill (was 5 before the cap fix).
   assert_equals "label covers transition cap (covered glyph count)" "$covered" "6"
   _teardown
 }
 
-# ── Context bar: auto-compact window ──
 # The bar spans the auto-compact window, not the model's full context, and
 # its marker sits where compaction fires (window minus a 33K buffer). 1M
 # models default to a 400K window; settings and env vars change it.
@@ -959,7 +939,6 @@ test_renderer_ctx_auto_compact_off() {
   _teardown
 }
 
-# The compact layout folds the cost into the bar's right label.
 test_renderer_compact_cost_in_bar() {
   _setup
   local state='{"mode": "compact", "width": "100", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
@@ -969,8 +948,6 @@ test_renderer_compact_cost_in_bar() {
   _teardown
 }
 
-# Without used_percentage the context fill comes from the transcript's last
-# usage entry.
 test_renderer_context_from_transcript_without_used_percentage() {
   _setup
   local state='{"mode": "full", "width": "100", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
@@ -987,7 +964,6 @@ test_renderer_zero_cost_not_shown() {
   local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   local output
   output=$(_render "$state" "$(_make_input 10 0)" | _strip_ansi)
-  # Row 3 should not show $0.00
   assert_not_contains "zero cost hidden" "$output" "0.00"
   _teardown
 }
@@ -1256,7 +1232,6 @@ test_renderer_connectors_follow_transcript() {
   _teardown
 }
 
-# A connector whose only tools are the authentication pair needs re-auth.
 test_renderer_connector_with_only_auth_tools_needs_auth() {
   _setup
   jq -n '{claudeAiMcpEverConnected:["claude.ai Gmail","claude.ai Google Calendar"]}' > "$FAKE_HOME/.claude.json"
@@ -1287,14 +1262,11 @@ test_renderer_mcp_compact_list() {
   assert_contains "one list behind the plug icon" "$(_strip_ansi <<< "$raw")" "$mcp_icon Chrome, Gmail, zeta, Cal"
   assert_contains "needs-auth dimmed at the end" "$raw" $'zeta, \033[38;2;118;103;107mCal'
   assert_not_contains "no per-source icons" "$(_strip_ansi <<< "$raw")" $'\xef\x92\xac'
-  # Several connectors waiting on re-auth are alphabetized among themselves.
   jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Gmail","claude.ai Linear","claude.ai Google Calendar"]}' \
     > "$FAKE_HOME/.claude.json"
   _transcript_delta "$t" mcp__claude_ai_Linear__authenticate mcp__claude_ai_Linear__complete_authentication
   raw=$(_render "$state" "$input" | _strip_ansi)
   assert_contains "needs-auth alphabetized" "$raw" "zeta, Cal, Linear"
-  # A row too narrow for the list drops needs-auth first, then folds names
-  # into a count.
   jq -n '{mcpServers:{zeta:{}, "long-server-one":{}, "long-server-two":{}, "long-server-three":{}},
           claudeAiMcpEverConnected:["claude.ai Gmail","claude.ai Google Calendar"], claudeInChromeDefaultEnabled:true}' \
     > "$FAKE_HOME/.claude.json"
@@ -1305,7 +1277,6 @@ test_renderer_mcp_compact_list() {
   _teardown
 }
 
-# When every connector needs re-auth, the whole group, icon included, is dim.
 test_renderer_connector_group_all_needs_auth_dimmed() {
   _setup
   jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Google Calendar"]}' > "$FAKE_HOME/.claude.json"
@@ -1363,7 +1334,6 @@ test_renderer_no_state_file_uses_defaults() {
   output=$(printf '%s' "$(_make_input)" | HOME="$FAKE_HOME" bash "$RENDERER")
   local stripped
   stripped=$(echo "$output" | _strip_ansi)
-  # Default is full mode — should have folder, branch, and percentage
   assert_contains "defaults: folder" "$stripped" "my-project"
   assert_contains "defaults: percentage" "$stripped" "42%"
   _teardown
@@ -1387,10 +1357,6 @@ test_renderer_width_respected() {
   _teardown
 }
 
-# ════════════════════════════════════════════════════════════════
-# CONFIGURATOR TESTS
-# ════════════════════════════════════════════════════════════════
-
 test_config_install_on_fresh_home_writes_defaults() {
   _setup
   _configure install >/dev/null 2>&1 || true
@@ -1411,7 +1377,6 @@ test_config_install_quotes_statusline_path() {
   _teardown
 }
 
-# ── Launcher ──
 # statusLine runs a launcher at a fixed path in ~/.claude/nerdflair, which
 # finds the current plugin version on every refresh, so a plugin update takes
 # effect without re-running install.
@@ -1521,14 +1486,11 @@ test_config_failed_settings_write_leaves_no_temp_file() {
 
 test_config_layout_cycle() {
   _setup
-  # Start at full, cycle to compact
   _configure layout full >/dev/null 2>&1
   _configure layout >/dev/null 2>&1
   assert_equals "full -> compact" "$(_state_field "mode")" "compact"
-  # compact -> minimal
   _configure layout >/dev/null 2>&1
   assert_equals "compact -> minimal" "$(_state_field "mode")" "minimal"
-  # minimal -> full
   _configure layout >/dev/null 2>&1
   assert_equals "minimal -> full" "$(_state_field "mode")" "full"
   _teardown
@@ -1685,12 +1647,10 @@ test_config_chime_volume_validation() {
 test_config_chime_events_toggle() {
   _setup
   _configure layout full >/dev/null 2>&1
-  # Default includes all events
   local events
   events=$(_state_field "chime_events")
   assert_contains "default has Stop" "$events" "Stop"
   assert_contains "default has SessionEnd" "$events" "SessionEnd"
-  # Toggle Stop off
   _configure chime-events Stop >/dev/null 2>&1
   events=$(_state_field "chime_events")
   if echo ",$events," | grep -q ",Stop,"; then
@@ -1699,7 +1659,6 @@ test_config_chime_events_toggle() {
   else
     (( _pass++ ))
   fi
-  # Toggle it back on
   _configure chime-events Stop >/dev/null 2>&1
   events=$(_state_field "chime_events")
   assert_contains "Stop re-added" "$events" "Stop"
@@ -1715,7 +1674,6 @@ test_config_chime_events_toggle_does_not_corrupt_substring_events() {
   events=$(_state_field "chime_events")
   assert_contains "has UserPromptSubmit" "$events" "UserPromptSubmit"
   assert_contains "has Stop" "$events" "Stop"
-  # Toggle Stop off — must not corrupt UserPromptSubmit
   _configure chime-events Stop >/dev/null 2>&1
   events=$(_state_field "chime_events")
   # Use comma-sandwich to verify bare "Stop" is gone (can't use plain assert_not_contains
@@ -1828,19 +1786,14 @@ test_config_volume_uses_dot_decimal_in_any_locale() {
 
 test_config_legacy_default_color_migrated() {
   _setup
-  # Write state with old "default" color value
   cat > "$FAKE_HOME/.claude/nerdflair/state.json" <<'EOF'
 {"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_sound": "Glass", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}
 EOF
-  # Any state-writing action should migrate "default" -> "default"
+  # Any state-writing action should migrate it.
   _configure layout >/dev/null 2>&1
   assert_equals "default migrated to default" "$(_state_field "theme")" "default"
   _teardown
 }
-
-# ════════════════════════════════════════════════════════════════
-# BELL HOOK TESTS
-# ════════════════════════════════════════════════════════════════
 
 # Uninstall removes only what nerdflair added: its statusLine and spinner
 # verbs, and its data folder. Other settings stay.
@@ -1867,8 +1820,6 @@ test_config_uninstall_keeps_foreign_statusline() {
   _teardown
 }
 
-# chime-session sets this session's style by name (any case) or list number,
-# without touching the global style.
 test_config_chime_session_sets_style() {
   _setup
   echo '{"mode": "full", "chime_volume": "0", "chime_style": "random", "last_session": "sess-1"}' > "$FAKE_HOME/.claude/nerdflair/state.json"
@@ -1885,7 +1836,6 @@ test_config_chime_session_sets_style() {
   _teardown
 }
 
-# The layout message describes what each layout shows.
 test_config_layout_descriptions() {
   _setup
   assert_contains "full" "$(_configure layout full 2>&1 | _strip_ansi)" "MCP servers, time and cost"
@@ -1909,11 +1859,9 @@ test_bell_reads_state_correctly() {
   cat > "$FAKE_HOME/.claude/nerdflair/state.json" <<'EOF'
 {"mode": "full", "width": "auto", "flair": true, "terminal_bell": "off", "chime_sound": "Glass", "chime_volume": "0", "chime_style": "BalladPiano", "chime_events": "Stop", "color": "default"}
 EOF
-  # With both off, it should exit cleanly without errors
   local output rc=0
   output=$(echo '{}' | HOME="$FAKE_HOME" bash "$BELL" Stop 2>&1) || rc=$?
   assert_exit_code "bell runs without error" "0" "$rc"
-  # Should not produce any output when disabled
   assert_equals "bell silent when disabled" "$output" ""
   _teardown
 }
@@ -1924,7 +1872,6 @@ test_bell_picks_random_style_on_session_start() {
 {"mode": "full", "width": "auto", "flair": true, "terminal_bell": "off", "chime_sound": "Glass", "chime_volume": "0", "chime_style": "random", "chime_events": "SessionStart", "color": "default"}
 EOF
   echo '{"session_id":"test-new-session"}' | HOME="$FAKE_HOME" bash "$BELL" SessionStart >/dev/null 2>&1 || true
-  # bell.sh should pick a real style on SessionStart and write it to per-session file
   local resolved=""
   local _session_file="$FAKE_HOME/.claude/nerdflair/sessions/test-new-session"
   if [[ -f "$_session_file" ]]; then
@@ -1988,7 +1935,6 @@ test_bell_suppresses_resume() {
   cat > "$FAKE_HOME/.claude/nerdflair/state.json" <<'EOF'
 {"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_sound": "Glass", "chime_volume": "1", "chime_style": "random", "chime_events": "SessionStart", "color": "default"}
 EOF
-  # source=resume should cause bell.sh to exit early without creating a per-session style file
   local rc=0
   echo '{"session_id":"old-session","source":"resume"}' | HOME="$FAKE_HOME" bash "$BELL" SessionStart >/dev/null 2>&1 || rc=$?
   local _session_file="$FAKE_HOME/.claude/nerdflair/sessions/old-session"
@@ -2018,17 +1964,14 @@ test_bell_cleans_up_session_file_on_session_end() {
   cat > "$FAKE_HOME/.claude/nerdflair/state.json" <<'EOF'
 {"mode": "full", "width": "auto", "flair": true, "terminal_bell": "off", "chime_sound": "Glass", "chime_volume": "0", "chime_style": "random", "chime_events": "SessionStart,SessionEnd", "color": "default"}
 EOF
-  # Create a session file via SessionStart
   echo '{"session_id":"cleanup-session"}' | HOME="$FAKE_HOME" bash "$BELL" SessionStart >/dev/null 2>&1 || true
   local _session_file="$FAKE_HOME/.claude/nerdflair/sessions/cleanup-session"
-  # Verify it exists
   if [[ ! -f "$_session_file" ]]; then
     (( _fail++ ))
     _errors+=("FAIL: session file should exist after SessionStart")
     _teardown
     return
   fi
-  # SessionEnd should remove it
   echo '{"session_id":"cleanup-session"}' | HOME="$FAKE_HOME" bash "$BELL" SessionEnd >/dev/null 2>&1 || true
   if [[ ! -f "$_session_file" ]]; then
     (( _pass++ ))
@@ -2039,7 +1982,6 @@ EOF
   _teardown
 }
 
-# ── Long-turn chime ──────────────────────────────────────────────
 # The afplay stub logs each sound played to PLAY_LOG. Playback runs in the
 # background, so _wait_for_plays polls until the log holds the expected count.
 _capture_plays() {
@@ -2195,7 +2137,6 @@ test_config_chime_long_turn() {
   _teardown
 }
 
-# ── Context alert ────────────────────────────────────────────────
 # A 200k window compacts at 83% (167k), so a threshold of 80 means 80% of the
 # way there: about 67% of the window. Pass "" as the threshold to leave the
 # field out of state.
@@ -2301,10 +2242,6 @@ test_config_chime_context() {
   assert_exit_code "missing value exits nonzero" "1" "$rc"
   _teardown
 }
-
-# ════════════════════════════════════════════════════════════════
-# THEME TESTS
-# ════════════════════════════════════════════════════════════════
 
 # Runs a snippet with lib.sh and theme.sh loaded. NF_THEME_DIR defaults to the
 # plugin's own themes.
@@ -2732,7 +2669,6 @@ test_theme_bad_bar_list_falls_back() {
   _teardown
 }
 
-# /nerdflair footer-style sets how the turn footer sits on its row.
 test_configure_footer_style() {
   _setup
   _configure footer-style fade >/dev/null 2>&1
@@ -2787,7 +2723,6 @@ test_footer_style_defaults_to_default_and_survives_other_writes() {
   _teardown
 }
 
-# /nerdflair footer-align sets where the turn footer's stats sit on the row.
 test_configure_footer_align() {
   _setup
   rm -f "$FAKE_HOME/.claude/nerdflair/state.json"
@@ -2809,11 +2744,6 @@ test_configure_footer_align() {
   _teardown
 }
 
-# ════════════════════════════════════════════════════════════════
-# RUN ALL TESTS
-# ════════════════════════════════════════════════════════════════
-
-# Collect all functions starting with test_
 _tests=()
 while IFS= read -r fn; do
   _tests+=("$fn")
@@ -2829,7 +2759,7 @@ echo ""
 
 for t in "${_tests[@]}"; do
   printf "  %-60s" "$t"
-  # Run each test. stderr is captured rather than discarded: with errexit
+  # stderr is captured rather than discarded: with errexit
   # suspended inside the if, a failing command would otherwise vanish silently,
   # so any stderr output counts as a failure and is shown in the summary.
   _pass=0

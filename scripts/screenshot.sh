@@ -26,7 +26,6 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 RENDERER="$SCRIPT_DIR/statusline.sh"
 
-# ── Configurable dummy values ────────────────────────────────────
 FOLDER="todos-app"
 BRANCH="feature/reminders"
 # Use a current frontier model so the previews look up to date.
@@ -38,12 +37,10 @@ COST_USD="12.83"
 API_DURATION_MS="1560000"  # 26 minutes
 CONTEXT_USED_PCT="33"  # of 1M: 330K, most of the 400K auto-compact window
 CTX_WINDOW_SIZE="1000000"
-# Edit stats: 3 dirty files, +153 / -14 lines
 DIRTY_FILE_COUNT=3
 LINES_ADDED=153
 LINES_REMOVED=14
 
-# ── Build sandboxed environment ──────────────────────────────────
 TMPDIR_ROOT=$(mktemp -d)
 trap 'rm -rf "$TMPDIR_ROOT"' EXIT
 
@@ -53,13 +50,11 @@ mkdir -p "$FAKE_HOME/.claude/nerdflair"
 FAKE_CWD="$TMPDIR_ROOT/workspace/$FOLDER"
 mkdir -p "$FAKE_CWD"
 
-# Create a git repo with the right branch and dirty state
 (
   cd "$FAKE_CWD"
   git init -q
   git checkout -q -b main
 
-  # Initial commit: put LINES_REMOVED lines in file1 only (will be erased)
   for j in $(seq 1 "$LINES_REMOVED"); do
     echo "original line $j" >> "file1.txt"
   done
@@ -68,12 +63,10 @@ mkdir -p "$FAKE_CWD"
   git add -A
   git commit -q -m "initial"
 
-  # Switch to feature branch
   git checkout -q -b "$BRANCH"
 
   # Dirty state: erase file1 so all LINES_REMOVED count as removals
   > file1.txt
-  # Spread LINES_ADDED across all 3 files
   lines_per_file=$(( LINES_ADDED / DIRTY_FILE_COUNT ))
   remainder=$(( LINES_ADDED % DIRTY_FILE_COUNT ))
   for i in $(seq 1 "$DIRTY_FILE_COUNT"); do
@@ -99,15 +92,12 @@ printf '{"version":2,"plugins":{"slack@official":[{"installPath":"%s"}]}}\n' "$_
   > "$FAKE_HOME/.claude/plugins/installed_plugins.json"
 echo '{"enabledPlugins":{"slack@official":true}}' > "$FAKE_HOME/.claude/settings.json"
 
-
-# ── Helper: write state file and render ──────────────────────────
 render_variation() {
   local mode="$1"
   local color="$2"
   local pct_override="${3:-}"
   local label="$4"
 
-  # Section header: centered label
   if [[ -n "$label" ]]; then
     local LABEL_COLOR="${SHOT_LABEL_COLOR:-\033[1;38;2;35;38;42m}"
     local HEADER_RESET='\033[0m'
@@ -123,16 +113,13 @@ render_variation() {
     printf '\n\n'
   fi
 
-  # Write state file into the sandboxed HOME
   cat > "$FAKE_HOME/.claude/nerdflair/state.json" << STATEEOF
 {"mode": "$mode", "width": "auto", "terminal_bell": "on", "chime_volume": "0.6", "chime_style": "random", "chime_events": "Stop", "chime_context": "0", "theme": "$color", "last_session": "$SESSION_ID"}
 STATEEOF
 
-  # Write session file as JSON (chime style)
   mkdir -p "$FAKE_HOME/.claude/nerdflair/sessions"
   printf '{"chime":"TestStyle"}\n' > "$FAKE_HOME/.claude/nerdflair/sessions/$SESSION_ID"
 
-  # Build JSON payload
   local json_input json_pct json_tokens json_cost json_api_ms
   json_pct="${pct_override:-$CONTEXT_USED_PCT}"
   json_tokens=$(( CTX_WINDOW_SIZE * json_pct / 100 ))
@@ -225,7 +212,6 @@ _nf_tint() {
   printf -v "$1" '%d;%d;%d' $(( fr + (tr - fr) / 4 )) $(( fg + (tg - fg) / 4 )) $(( fb + (tb - fb) / 4 ))
 }
 
-# ── Main preview: the status line under a mock Claude Code prompt ──
 if [[ "${1:-}" == "main" ]]; then
   cols=${COLUMNS:-$(tput cols 2>/dev/null || echo 98)}
   rule=$(printf '%*s' "$cols" '' | sed 's/ /─/g')
@@ -246,7 +232,6 @@ if [[ "${1:-}" == "main" ]]; then
   exit 0
 fi
 
-# ── Theme gallery: every theme of one background, full layout ─────
 # Usage: screenshot.sh themes [dark|light] [ids...]. Capture dark themes on a
 # black terminal and light themes on a white one. Each theme's status line is
 # followed by its turn footer.
@@ -268,13 +253,10 @@ if [[ "${1:-}" == "themes" ]]; then
   exit 0
 fi
 
-# ── (1) Full layout ──────────────────────────────────────────────
 render_variation "full" "default" "" "Layout: full"
 
-# ── (2) Compact layout ───────────────────────────────────────────
 render_variation "compact" "default" "" "Layout: compact"
 
-# ── (3) Minimal layout ──────────────────────────────────────────
 render_variation "minimal" "default" "" "Layout: minimal"
 
 printf '\n\n'

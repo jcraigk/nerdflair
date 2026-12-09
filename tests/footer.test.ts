@@ -94,7 +94,7 @@ const mockFiles = (on: On, files: Record<string, string>) => {
 }
 
 // Plays a turn and returns the footer line the plugin draws for it, in the
-// plain style unless the test has mocked nerdflair's files itself.
+// default style unless the test has mocked nerdflair's files itself.
 const footerFor = async ($: Engine, on: On, turn: { durationMs: number; outputTokens: number; before: number; after: number }, files = true) => {
   if (files) mockFiles(on, { '/home/test/.claude/nerdflair/state.json': '{"footer_style": "default"}' })
   const clock = mock.clock(on)
@@ -133,7 +133,6 @@ const THEME_T = JSON.stringify({
 })
 const T_COLORS = { time: '#111111', cost: '#222222', tokens: '#333333', bg: '#f0f0f0', ink: '#666666', fadeTo: '#ffffff' }
 
-// Plays a turn and returns the set of colors its footer draws in.
 const footerColors = async ($: Engine, on: On) => {
   const clock = mock.clock(on)
   const cost = mockCost(on)

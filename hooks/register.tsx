@@ -11,8 +11,8 @@ import { DEFAULT_FOOTER, footerColorsFrom, themeIdFrom, type FooterColors } from
 const MATCH_MS = 1_500
 const KEEP_TURNS = 50
 
-// The session's cost so far, or undefined where the host keeps none or the
-// read fails: the footer then leaves the cost out.
+// Undefined where the host keeps no cost or the read fails: the footer then
+// leaves the cost out.
 const sessionCost = async ($: { session: { usage: () => Promise<{ cost?: { usd: number } }> } }) => {
   try {
     return (await $.session.usage()).cost?.usd
@@ -21,7 +21,6 @@ const sessionCost = async ($: { session: { usage: () => Promise<{ cost?: { usd: 
   }
 }
 
-// Reads and parses a JSON file; undefined when it is missing or unreadable.
 const readJson = async ($: { fs: { read: (path: string) => Promise<string> } }, path: string) => {
   try {
     return JSON.parse(await $.fs.read(path)) as unknown
@@ -30,9 +29,7 @@ const readJson = async ($: { fs: { read: (path: string) => Promise<string> } }, 
   }
 }
 
-// The colors of the theme this session's status line draws in, so the footer
-// matches it (the session's own theme, then the setting), and the footer
-// style and alignment set. The defaults when the files cannot be read.
+// The theme this session's status line draws in, so the footer matches it.
 const footerLook = async ($: {
   env: { get: (name: string) => Promise<string | undefined> }
   fs: { read: (path: string) => Promise<string> }

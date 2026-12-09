@@ -29,7 +29,6 @@ _sl_abort() { rm -f "$_SL_BUF"; trap - EXIT; exit 143; }
 trap '_sl_flush' EXIT
 trap '_sl_abort' INT TERM HUP
 
-# ── Shared library ────────────────────────────────────────────────
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=lib.sh
 source "$SCRIPT_DIR/lib.sh"
@@ -37,7 +36,6 @@ source "$SCRIPT_DIR/lib.sh"
 source "$SCRIPT_DIR/theme.sh"
 _nf_require_jq
 
-# ── Layout mode & width from state file ──────────────────────────
 _nf_read_state
 _SL_MODE="$NF_CUR_MODE"
 _SL_WIDTH="$NF_CUR_WIDTH"
@@ -47,20 +45,11 @@ _SL_CHIME_STYLE="$NF_CUR_CHIME_STYLE"
 _SL_LAST_SESSION="$NF_CUR_LAST_SESSION"
 _SL_MCP_LIST="$NF_CUR_MCP_LIST"
 _SL_CHIME_CONTEXT="$NF_CUR_CHIME_CONTEXT"
-# Per-session data (chime style) is stored in ~/.claude/nerdflair/sessions/<session_id>
-# by bell.sh on SessionStart. The statusline reads it from there.
-# ── Sanitize external strings ─────────────────────────────────────
-# Strip backslashes so that printf '%b' cannot expand backslash-escape
-# sequences (e.g. \033, \e, \x1b) into terminal control characters.
-# Applied to user-controlled values: branch names, directory names, MCP
-# server names, and model IDs.
 # Strip backslashes and every control byte (ESC, BEL, CR...) so names taken from
 # the filesystem or a repo .mcp.json cannot inject terminal escape sequences.
 _sanitize() { printf '%s' "$1" | LC_ALL=C tr -d '\\\000-\037\177'; }
 
-# ── Extract fields from Claude Code JSON ──────────────────────────
-# One jq call for every scalar field (this used to be 15 separate jq forks per
-# render). Fields are joined with a unit separator: tab is IFS whitespace and
+# Fields are joined with a unit separator: tab is IFS whitespace and
 # would collapse empty values in read.
 IFS=$'\x1f' read -r cwd project_dir raw_model worktree_branch cost total_api_ms \
   output_style effort_level thinking_enabled fast_mode session_id \
@@ -99,7 +88,6 @@ _model_core="${raw_model%%(*}"
 shopt -s nocasematch
 if [[ "$_model_core" =~ (opus|sonnet|haiku|fable) ]]; then
   name="${BASH_REMATCH[1]}"
-  # Capitalize first letter
   model="$(tr '[:lower:]' '[:upper:]' <<< "${name:0:1}")${name:1}"
   # Version: "4.8" or "4-8" becomes "4.8"; else a bare major like "5". A dotted/dashed
   # pair is matched first so a date stamp (e.g. "-20251001") is not picked up.
@@ -128,7 +116,6 @@ MCP_SRC_ALL=6         # the single group of the compact list (mcp-list compact)
 mcp_enabled=0
 mcp_names=()
 _claude_json="$HOME/.claude.json"
-# Project-level disabled servers (from ~/.claude.json .projects[project_dir].disabledMcpServers)
 _proj_disabled_names=()
 if [[ -n "$project_dir" && -f "$_claude_json" ]]; then
   while IFS= read -r _dname; do
@@ -197,7 +184,6 @@ for mcp_file in "${_mcp_files[@]}"; do
     done < <(jq -r '[.mcpServers // {} | to_entries[] | select(.value.disabled != true) | .key] | sort[]' "$mcp_file" 2>/dev/null)
   fi
 done
-# Also read project-scoped MCP servers from ~/.claude.json .projects[project_dir].mcpServers
 if [[ -n "$project_dir" && -f "$_claude_json" ]]; then
   while IFS= read -r _name; do
     if [[ -n "$_name" ]] && ! _is_proj_disabled "$_name"; then
@@ -472,13 +458,11 @@ if (( ${#mcp_names[@]} > 0 )); then
   done < <(printf "%s\n" "${mcp_names[@]}" | sort -t$'\t' -k1,1n -k2,2f | awk -F'\t' '!seen[tolower($2)]++')
 fi
 mcp_enabled=${#mcp_names_sorted[@]}
-# Servers that are usable now, leaving out connectors that need re-auth.
 mcp_active=0
 for _ms in ${mcp_sources_sorted[@]+"${mcp_sources_sorted[@]}"}; do
   (( _ms != MCP_SRC_NEEDS_AUTH )) && (( mcp_active++ ))
 done
 
-# ── Per-session data: chime style and theme ────
 # bell.sh writes ~/.claude/nerdflair/sessions/<session_id> on SessionStart:
 #   {"chime":"StyleName","theme":"theme-id"}  (theme only when random)
 _SESSION_DIR="$NF_SESSION_DIR"
@@ -492,7 +476,6 @@ if [[ -n "$session_id" ]]; then
   fi
 fi
 
-# ── Colors, from the theme ────────────────────────────────────────
 # The session's own theme wins (a random pick or theme-session), then the
 # setting. A random session without a pick yet (it started before random was
 # chosen, or bell.sh did not run) gets one now, kept in its file.
@@ -502,7 +485,6 @@ elif [[ "$_SL_THEME" == "random" && -n "$session_id" ]]; then
   _SL_THEME=$(_nf_ensure_session_theme "$session_id")
 fi
 _nf_load_theme "$_SL_THEME"
-# Row 1: workspace identity
 BLUE="\033[38;2;${NF_T_FOLDER}m"
 MAGENTA="\033[38;2;${NF_T_BRANCH}m"
 CYAN="\033[38;2;${NF_T_MODEL}m"
@@ -513,7 +495,6 @@ MAUVE="\033[38;2;${NF_T_TIME}m"
 # MCP tool list; servers waiting on re-authentication keep the hue, grayed
 MCP_COLOR="\033[38;2;${NF_T_MCP}m"
 MCP_AUTH_COLOR="\033[38;2;${NF_T_MCP_AUTH}m"
-# Dirty files
 MUSTARD="\033[38;2;${NF_T_EDITS}m"
 COST_GREEN="\033[38;2;${NF_T_COST}m"
 DIFF_PLUS="\033[38;2;${NF_T_DIFF_PLUS}m"
@@ -529,7 +510,6 @@ RESET="\033[0m"
 SEG_SEP="  "
 SEG_SEP_W=${#SEG_SEP}
 
-# ── Detect effective git repo (current dir or one level deep) ────
 # Sets one of: git_dir (cwd is a repo, or wraps exactly one), or
 # _multi_git_subs (cwd wraps 2+ repos, so a multi-branch summary). When git_dir is
 # adopted from a subfolder, _adopted_repo_name holds its basename for the prefix.
@@ -557,7 +537,6 @@ if [[ -n "$cwd" ]]; then
   fi
 fi
 
-# ── Helper: format number with commas ──────────────────────────
 _fmt_num() {
   # Locale-independent thousands grouping. printf "%'d" is a no-op under the
   # C/POSIX locale that Claude Code spawns hooks with, so group by hand.
@@ -576,7 +555,6 @@ _int_or_zero() {
   if [[ "$1" =~ ^[0-9]+$ ]]; then printf "%s" "$1"; else printf "0"; fi
 }
 
-# ── Git cache (3-second TTL) ──────────────────────────────────────
 # Cache git status/diff results to avoid running git on every render.
 _GIT_CACHE_TTL=3
 # Caches live under HOME, never in world-writable /tmp where another user could
@@ -628,7 +606,6 @@ if [[ -n "$git_dir" ]]; then
   _gc_worktree=$(_int_or_zero "${_gc_worktree:-0}")
 fi
 
-# ── Uncommitted files segment ────────────────────────────────────
 dirty_segment=""
 if [[ -n "$git_dir" ]]; then
   dirty_count="${_gc_dirty:-0}"
@@ -653,7 +630,6 @@ if [[ -n "$git_dir" ]]; then
   fi
 fi
 
-# ── Multi-repo branch summary (wrapper folder with 2+ git subfolders) ──
 # Repos NOT on main/master show as "folder:branch" (joined) when they fit, else
 # collapse to "N branches" (off-default count). When all are on main/master,
 # show "N repos" (total count). Cached for the git TTL, keyed on cwd.
@@ -706,7 +682,7 @@ _MULTI_SIDE_MIN=5
 _MULTI_SEP=", "
 _MULTI_SEP_W=${#_MULTI_SEP}
 
-# ── Render one "repo:branch" entry to a target visible width ────────
+# Render one "repo:branch" entry to a target visible width.
 # Truncates repo and/or branch independently (start kept, ELLIPSIS appended),
 # each floored at _MULTI_SIDE_MIN, colon always kept. Whichever side fits whole
 # yields its surplus to the other; otherwise the budget (minus colon) splits
@@ -740,7 +716,7 @@ _render_multi_entry() {
   printf '%s:%s' "$_repo_out" "$_br_out"
 }
 
-# ── Fit the multi-repo branch list into a target visible width ──────
+# Fit the multi-repo branch list into a target visible width.
 # Returns the entries joined with _MULTI_SEP, or "" if they can't fit (caller
 # collapses to "N branches"). When the full list overflows, width is shared
 # round-robin: trim one char at a time from the longest entry, so long entries
@@ -759,7 +735,6 @@ _fit_multi_branches() {
   local _sep_cost=$(( (_n - 1) * _MULTI_SEP_W ))
   local _content_budget=$(( _target - _sep_cost ))
 
-  # Fast path: full list fits as-is.
   local _full_content=0 _i
   for (( _i=0; _i<_n; _i++ )); do (( _full_content += ${#_entries[$_i]} )); done
   if (( _full_content <= _content_budget )); then
@@ -789,7 +764,6 @@ _fit_multi_branches() {
     _alloc[$_i]=$_elen
   done
 
-  # If even all entries at their floor don't fit, collapse to a count.
   local _floor_sum=0
   for (( _i=0; _i<_n; _i++ )); do (( _floor_sum += _floor[_i] )); done
   (( _floor_sum > _content_budget )) && { printf ''; return; }
@@ -819,7 +793,6 @@ _fit_multi_branches() {
   printf '%s' "$_out"
 }
 
-# ── Folder + branch segment ──────────────────────────────────────
 # Folder always reflects cwd; branch comes from git_dir (which may differ).
 folder_name=""
 branch=""
@@ -840,7 +813,6 @@ if [[ -n "$_display_dir" ]]; then
   else
     folder_name=$(_sanitize "$(basename "$_display_dir")")
   fi
-  # Branch: prefer worktree, then cached git branch, then multi-repo summary.
   if [[ -n "$worktree_branch" ]]; then
     branch=$(_sanitize "$worktree_branch")
   elif [[ -n "${_gc_branch:-}" ]]; then
@@ -869,14 +841,14 @@ if [[ "${_gc_worktree:-0}" == "1" || -n "$worktree_branch" ]]; then
   branch_icon=$'\xef\x86\xbb'  # U+F1BB nf-fa-tree (worktree)
 fi
 
-# ── Helper: format milliseconds ──────────────────────────────────
-# Seconds/minutes: whole numbers only. Hours: up to 2 decimals, trim trailing zeros.
+# Format milliseconds.
+# Seconds/minutes: whole numbers only. Hours: rounded to tenths, a trailing .0 dropped.
 _fmt_duration() {
   local ms=$1
   local total_secs=$(( ms / 1000 ))
   local total_mins=$(( total_secs / 60 ))
   if (( total_mins >= 60 )); then
-    # Decimal hours: e.g. 1.25h, 2.5h, 3h — with commas for 1,000+
+    # Decimal hours: e.g. 1.3h, 2.5h, 3h, with commas for 1,000+
     local hundredths=$(( total_mins * 100 / 60 ))
     local whole=$(( hundredths / 100 ))
     local frac=$(( hundredths % 100 ))
@@ -900,7 +872,6 @@ _fmt_duration() {
   fi
 }
 
-# ── MCP servers segment ─────────────────────────────────────────
 # By default (mcp-list compact) every server is in one list behind the
 # plug glyph; the rest of this describes mcp-list grouped, and compact is the same
 # machinery with a single group.
@@ -1061,8 +1032,6 @@ if (( mcp_enabled > 0 )); then
   done
 fi
 
-
-# ── Context usage segment ───────────────────────────────────────
 ctx_total=200000  # default context window size
 total_used=0
 pct=0
@@ -1103,7 +1072,6 @@ if [[ -z "$total_used" ]] || ! (( total_used > 0 )) 2>/dev/null; then
   pct=0
 fi
 
-# ── Auto-compact window ──────────────────────────────────────────
 # The bar spans the auto-compact window rather than the model's full context,
 # with its marker where compaction fires. Claude Code does not report either,
 # so they are worked out from its documented settings:
@@ -1195,7 +1163,6 @@ if (( compact_window != ctx_total && compact_window > 0 )); then
   pct=$(( total_used * 100 / ctx_total ))
 fi
 
-# ── Context alert ────
 # Chime once when usage passes chime_context percent of the way to auto-compact
 # (of the window when nothing compacts). Creating <session>.context-alert with
 # noclobber claims the alert, so overlapping renders play it once; dropping back
@@ -1225,8 +1192,7 @@ _context_alert() {
 _context_alert
 
 # Persist last_session to shared state file (used by bell.sh to suppress
-# duplicate SessionStart on compaction). Uses _nf_update_field for atomic
-# jq-based update, avoiding the fragile sed-chain approach.
+# duplicate SessionStart on compaction).
 if [[ -n "$session_id" && "$session_id" != "$_SL_LAST_SESSION" ]]; then
   _nf_update_field "last_session" "$session_id"
 fi
@@ -1249,7 +1215,6 @@ fi
 # Context label for embedding in progress bar
 ctx_label="${used_fmt}/${size_fmt} ${pct}%"
 
-# ── Helper: visible width of an ANSI string ──────────────────────
 _vis_len() {
   # Strip ANSI SGR escapes with parameter expansion, then count characters.
   # No pipeline, so no sed, wc or tr process per call.
@@ -1261,7 +1226,6 @@ _vis_len() {
   out+="$s"; printf '%s' "${#out}"
 }
 
-# ── Helper: build justified row (left parts | padding | right parts)
 # Usage: _justified_row max_width left_parts_str right_parts_str
 _justified_row() {
   local max_w=$1
@@ -1277,7 +1241,6 @@ _justified_row() {
   printf '%b%s%b%b' "$left_str" "$pad" "$right_str" "${RESET}"
 }
 
-# ── Total row width = bar max + 2 caps ────────────────────────────
 # Limits: min 50; a fixed width at most 150 (enforced here regardless of state)
 if [[ "$_SL_WIDTH" != "auto" && "$_SL_WIDTH" =~ ^[0-9]+$ ]]; then
   MAX_BAR=$_SL_WIDTH
@@ -1295,7 +1258,6 @@ else
 fi
 ROW_WIDTH=$(( MAX_BAR + 2 ))
 
-# ── Row 1: proactive budget-based truncation ──────────────────────
 # Right side (dirty segment) is never truncated — measure it first.
 # In minimal mode everything goes on the left, so right side is empty.
 row1_right="\033[0m"
@@ -1310,7 +1272,6 @@ _extra_reserve=0
 if [[ "$_SL_MODE" == "minimal" ]]; then
   # separator + pill: cap(1) + space(1) + label ("NN%") + space(1) + cap(1)
   _extra_reserve=$(( SEG_SEP_W + ${#pct} + 5 ))
-  # dirty segment (if present): separator + dirty visual width
   if [[ -n "$dirty_segment" ]]; then
     _extra_reserve=$(( _extra_reserve + SEG_SEP_W + $(_vis_len "$dirty_segment") ))
   fi
@@ -1345,7 +1306,6 @@ _alpha_circle_glyph() {
 
 model_text="$model"
 
-# ── Model-state segments: modes (effort/thinking/fast) and output style ──
 # Modes describe how the model is configured, so they follow the model name
 # after a single space, in the model's color. The output style is a system
 # prompt choice independent of the model, so it is its own segment, SEG_SEP
@@ -1411,7 +1371,6 @@ fi
 chrome=$(( 4 + SEG_SEP_W ))
 [[ -n "$branch" ]] && chrome=$(( 6 + 2 * SEG_SEP_W ))
 
-# Available text budget after chrome
 text_budget=$(( left_budget - chrome ))
 (( text_budget < 10 )) && text_budget=10
 
@@ -1445,7 +1404,6 @@ min_model=10
 # fitting path and are excluded.
 effort_floor=$min_model
 if [[ -n "$branch" ]] && (( _branch_is_multi == 0 )) && (( modes_icons_w > 0 )); then
-  # Slack the branch can give up before hitting its floor.
   _branch_slack=$(( branch_len - MIN_BRANCH_FIT ))
   (( _branch_slack < 0 )) && _branch_slack=0
   if (( _branch_slack >= modes_icons_w )); then
@@ -1455,9 +1413,7 @@ fi
 model_budget=$(( text_budget - path_branch_len ))
 (( model_budget < effort_floor )) && model_budget=$effort_floor
 
-# Path+branch budget is what remains after model
 pb_budget=$(( text_budget - model_budget ))
-# But if model fits fully, give all remaining back to path+branch
 if (( model_text_len <= model_budget )); then
   model_budget=$model_text_len
   pb_budget=$(( text_budget - model_budget ))
@@ -1499,28 +1455,23 @@ if (( _branch_is_multi == 1 )) && (( path_len + branch_len > pb_budget )); then
   fi
 fi
 
-# Truncate path and branch to fit pb_budget
 if (( path_branch_len > pb_budget )); then
   if [[ -n "$branch" ]]; then
     # Split budget 50/50, but if one side fits, give surplus to the other
     half=$(( pb_budget / 2 ))
     if (( path_len <= half )); then
-      # Path fits in its half — branch gets the rest
       max_path=$path_len
       max_branch=$(( pb_budget - max_path ))
     elif (( branch_len <= half )); then
-      # Branch fits in its half — path gets the rest
       max_branch=$branch_len
       max_path=$(( pb_budget - max_branch ))
     else
-      # Both contest — split evenly
       max_path=$half
       max_branch=$(( pb_budget - max_path ))
     fi
     (( max_path < 4 )) && max_path=4
     (( max_branch < 4 )) && max_branch=4
     if (( branch_len > max_branch )); then
-      # Keep the start of the branch name, ellipsis at the end.
       branch="${branch:0:$((max_branch - 1))}${ELLIPSIS}"
     fi
     if (( ${#folder_name} > max_path )); then
@@ -1559,9 +1510,6 @@ if (( model_text_len > model_budget )); then
   fi
 fi
 
-
-
-# Assemble folder segment
 if [[ "${_is_home:-0}" == "1" ]]; then
   if [[ -n "$branch" ]]; then
     folder_segment="${BLUE} ${SEG_SEP}${MAGENTA}${branch_icon} ${branch}${RESET}"
@@ -1576,15 +1524,12 @@ elif [[ -n "$folder_name" ]]; then
   fi
 fi
 
-# Assemble model segment: icon + name + modes in the model's color, then the
-# output style behind a SEG_SEP in STATE_COLOR.
 model_segment=""
 if [[ -n "$model_text" ]]; then
   model_segment="${CYAN}${model_icon} ${model_text}${modes_text:+ ${modes_text}}${RESET}"
   [[ -n "$style_text" ]] && model_segment+="${SEG_SEP}${STATE_COLOR}${style_text}${RESET}"
 fi
 
-# Build row 1 left
 row1_left="\033[0m"
 [[ -n "$folder_segment" ]] && row1_left+="$folder_segment"
 if [[ -n "$model_segment" ]]; then
@@ -1592,13 +1537,12 @@ if [[ -n "$model_segment" ]]; then
   row1_left+="$model_segment"
 fi
 
-# Row 1: folder/branch/model + dirty (non-minimal modes render now;
-# minimal deferred until after TIER arrays are defined for the pill)
+# Non-minimal modes render now; minimal is deferred until after TIER
+# arrays are defined for the pill.
 if [[ "$_SL_MODE" != "minimal" ]]; then
   _justified_row "$ROW_WIDTH" "$row1_left" "$row1_right"
 fi
 
-# ── Build time + cost segments for row 3 ─────────────────────────
 time_segment=""
 time_icon=$'\xf3\xb0\x94\x9b'  # U+F051B nf-md-timer_outline (duration)
 cost_icon=$'\xef\x85\x95'       # U+F155 dollar
@@ -1618,14 +1562,12 @@ if [[ "$formatted_cost" != "0.00" ]]; then
   cost_segment="${COST_COLOR}${cost_icon}${formatted_cost}${RESET}"
 fi
 
-# ── Row 3 (built here, printed last): left: mcp | right: time, cost
+# Row 3 (built here, printed last): left: mcp | right: time, cost
 # Build right side first so we can measure it for MCP name fit check
 row3_right="\033[0m"
 
-# Always resolve chime style label for display
 _chime_label=""
 if awk -v v="${_SL_CHIME_VOLUME:-1}" 'BEGIN {exit (v > 0) ? 0 : 1}'; then
-  # Use cached chime value from session JSON (read earlier)
   _session_resolved="$_session_chime"
   if [[ -n "$_session_resolved" && "$_session_resolved" != "random" ]]; then
     _chime_label="$_session_resolved"
@@ -1638,7 +1580,6 @@ if awk -v v="${_SL_CHIME_VOLUME:-1}" 'BEGIN {exit (v > 0) ? 0 : 1}'; then
   fi
 fi
 
-# Build chime style segment
 # Only show the resolved style name when on "random" and before any cost is incurred
 _chime_label=$(_sanitize "$_chime_label")
 _chime_segment=""
@@ -1651,7 +1592,6 @@ if [[ -n "$_chime_label" ]]; then
   _vol_pct=$(awk -v v="${_SL_CHIME_VOLUME:-$NF_DEFAULT_CHIME_VOLUME}" 'BEGIN {printf "%g", v * 100}')
   _vol_default_pct=$(awk -v v="$NF_DEFAULT_CHIME_VOLUME" 'BEGIN {printf "%g", v * 100}')
   if [[ "$_show_label" == "true" ]]; then
-    # A percentage only when it differs from the default.
     if [[ "$_vol_pct" != "$_vol_default_pct" ]]; then
       _chime_segment="${MAUVE}${_vol_icon}  ${_chime_label} ${_vol_pct}%${RESET}"
     else
@@ -1674,8 +1614,6 @@ fi
 
 _row3_right_len=$(_vis_len "$row3_right")
 
-# Determine which MCP segment variant to use.
-# Priority: expanded names if they fit, otherwise short count.
 _mcp_to_use=""
 if (( mcp_enabled > 0 )); then
   _mcp_to_use="$mcp_segment"
@@ -1720,10 +1658,8 @@ elif [[ -n "$time_segment" || -n "$cost_segment" || -n "$_chime_segment" ]]; the
   _row3_right_len=$(_vis_len "$row3_right")
 fi
 
-# ── Row 2: progress bar with Powerline caps ─────────────────────
 bar_width=$ROW_WIDTH
 
-# ── Bar fill colors, blended from the theme's stops ──────────────
 # TIER_*: 10 tiers for the caps, label and minimal pill. GRAD_BG_*: 10
 # control points for the bar's per-cell gradient, linearly interpolated in
 # _compute_gradient_cache. Both run from bar_low to bar_mid over steps 0 to 3
@@ -1779,11 +1715,9 @@ EMPTY_FG="\033[38;2;${NF_T_BAR_TRACK}m"
 LIGHT_FG="\033[38;2;${NF_T_BAR_TEXT}m"              # dim text on the empty track
 LABEL_COVERED_FG="\033[38;2;${NF_T_BAR_TEXT_COVERED}m"  # label text on the filled bar
 
-# Powerline semicircle glyphs
 PL_RIGHT=$'\xee\x82\xb4'  # U+E0B4 right semicircle (closing cap)
 PL_LEFT=$'\xee\x82\xb6'   # U+E0B6 left semicircle (opening cap)
 
-# ── Mini context pill for minimal mode ─────────────────────────────
 # A compact Powerline-capped badge showing just the percentage, colored
 # with the same tier gradient the full progress bar would use.
 if [[ "$_SL_MODE" == "minimal" ]]; then
@@ -1798,7 +1732,6 @@ if [[ "$_SL_MODE" == "minimal" ]]; then
   _PILL_TEXT_FG="\033[38;2;${NF_T_PILL_TEXT}m"
   pill_label="${pct}%"
   pill_segment="${_PILL_FG}${PL_LEFT}${_PILL_BG}${_PILL_TEXT_FG} ${pill_label} ${RESET}${_PILL_FG}${PL_RIGHT}${RESET}"
-  # Append the pill to row 1 left
   row1_left+="${SEG_SEP}${pill_segment}"
   # Move dirty segment from right to left (if present)
   if [[ -n "$dirty_segment" ]]; then
@@ -1807,7 +1740,6 @@ if [[ "$_SL_MODE" == "minimal" ]]; then
   _justified_row "$ROW_WIDTH" "$row1_left" "\033[0m"
 fi
 
-# ── _compute_gradient_cache: pre-compute per-cell ANSI colors ────
 # Populates _cell_bg_cache and _cell_fg_cache in the
 # caller's scope. Interpolates RGB between GRAD_* control points.
 _compute_gradient_cache() {
@@ -1834,7 +1766,6 @@ _compute_gradient_cache() {
   done
 }
 
-# ── _compute_logo_gradient: pre-compute per-cell BG/FG for logo ──
 # Populates _logo_bg_cache, _logo_fg_cache in the caller's scope.
 # Creates a dark center to light edges ambient glow effect.
 _compute_logo_gradient() {
@@ -1866,8 +1797,7 @@ _compute_logo_gradient() {
   done
 }
 
-# ── _render_bar: render a progress bar given pct and label ──────
-# Usage: _render_bar <pct> <label> [suffix_colored] [compact_mark_pct] [right_label]
+# Usage: _render_bar <pct> <label> [compact_mark_pct] [right_label]
 # compact_mark_pct: if set (0–100), draws a vertical divider at that % and
 #   darkens the empty region beyond it.
 # right_label: if set, displayed right-aligned in the empty area with 2-char padding.
@@ -1877,7 +1807,7 @@ _render_bar() {
   local _compact_mark_pct="${3:-}"
   local _right_label="${4:-}"
 
-  # NerdFlair logo: shown right-aligned in empty area of bar
+  # NerdFlair logo
   local _logo_icons=()
   local _logo_start=0
   local _NF_BRAND_COLOR
@@ -1895,7 +1825,6 @@ _render_bar() {
   )
   local _logo_end=0
 
-  # Compute top tier for outer caps and label text
   local _tier_pct=$_pct
   if [[ -n "$_compact_mark_pct" ]] && (( _compact_mark_pct > 0 && _compact_mark_pct < 100 )); then
     _tier_pct=$(( _pct * 100 / _compact_mark_pct ))
@@ -1907,12 +1836,10 @@ _render_bar() {
   local _FILL_BG="${TIER_BG[$_top_tier_idx]}"
   local _FILL_FG="${TIER_FG[$_top_tier_idx]}"
 
-  # Bar area: fixed width, clamped to MAX_BAR
   local _bar_area=$(( bar_width - 2 ))
   (( _bar_area > MAX_BAR )) && _bar_area=$MAX_BAR
   (( _bar_area < 20 )) && _bar_area=20
 
-  # Position logo centered in the bar area (only when bar is empty)
   if (( ${#_logo_icons[@]} > 0 && _pct == 0 )); then
     _logo_start=$(( (_bar_area - ${#_logo_icons[@]}) / 2 ))
     (( _logo_start < 0 )) && _logo_start=0
@@ -1921,7 +1848,6 @@ _render_bar() {
     _logo_icons=()
   fi
 
-  # Pre-compute logo background gradient
   local _logo_bg_cache=()
   local _logo_fg_cache=()
   if (( ${#_logo_icons[@]} > 0 )); then
@@ -1947,7 +1873,6 @@ _render_bar() {
   local _filled=$(( _body_area * _pct / 100 ))
   (( _filled > _body_area )) && _filled=$_body_area
 
-  # Padded label centered in the full bar_area
   local _label_padded=" ${_label} "
   local _label_len=${#_label_padded}
   local _label_start=$(( (_bar_area - _label_len) / 2 ))
@@ -1958,7 +1883,6 @@ _render_bar() {
     _label_end=-1
   fi
 
-  # Right-aligned label in empty area
   local _rlabel_start=-1
   local _rlabel_end=-1
   if [[ -n "$_right_label" ]]; then
@@ -1968,11 +1892,9 @@ _render_bar() {
     _rlabel_end=$(( _rlabel_start + _rlabel_len ))
   fi
 
-  # Pre-compute per-cell gradient colors
   local _cell_bg_cache=() _cell_fg_cache=()
   _compute_gradient_cache "$_filled" "$_body_area" "$_compact_mark_pct"
 
-  # Outer cap colors — left cap uses first filled cell, right cap uses last
   local _left_cap_fg _right_cap_fg
   if (( _pct > 0 )); then
     _left_cap_fg="${TIER_FG[0]}"
@@ -2000,7 +1922,6 @@ _render_bar() {
     fi
   fi
 
-  # Build bar body cell by cell
   local _bar=""
   local _vis=0  # visual position (0..bar_area-1)
   local _body_i=0  # body cell index (0..body_area-1)
@@ -2013,7 +1934,6 @@ _render_bar() {
       if (( _compact_mark_pos >= 0 && _vis >= _compact_mark_pos )); then
         _cap_empty_bg="$_COMPACT_EMPTY_BG"
       fi
-      # Use the last filled cell's FG/BG for the transition cap
       local _last_fill_fg="$_FILL_FG"
       local _last_fill_bg="$_FILL_BG"
       if (( _filled > 0 )); then
@@ -2036,8 +1956,6 @@ _render_bar() {
       continue
     fi
 
-    # Determine the empty BG for this position (darker at and beyond compact mark,
-    # or gradient when logo is showing)
     local _cur_empty_bg="$EMPTY_BG"
     local _cur_light_fg="$LIGHT_FG"
     if (( ${#_logo_icons[@]} > 0 && ${#_logo_bg_cache[@]} > 0 )); then
@@ -2046,7 +1964,7 @@ _render_bar() {
       _cur_empty_bg="$_COMPACT_EMPTY_BG"
     fi
 
-    # Render compact mark divider (│) at the mark position in the empty zone
+    # Render compact mark divider at the mark position in the empty zone
     # Skip when logo is showing — nothing to divide at 0%
     if (( ${#_logo_icons[@]} == 0 && _compact_mark_pos >= 0 && _vis == _compact_mark_pos && _body_i >= _filled )); then
       if (( _vis >= _label_start && _vis < _label_end )); then
@@ -2061,7 +1979,6 @@ _render_bar() {
       continue
     fi
 
-    # Per-cell smooth gradient color from pre-computed cache
     local _cell_bg="$_FILL_BG"
     if (( _body_i < _filled )); then
       _cell_bg="${_cell_bg_cache[$_body_i]}"
@@ -2076,7 +1993,6 @@ _render_bar() {
         _bar+="${_cur_empty_bg}${_cur_light_fg}${_ch}"
       fi
     elif (( _rlabel_start >= 0 && _vis >= _rlabel_start && _vis < _rlabel_end && _body_i >= _filled )); then
-      # Right-aligned label in empty area
       local _ri=$(( _vis - _rlabel_start ))
       local _rch="${_right_label:$_ri:1}"
       _bar+="${_cur_empty_bg}${_cur_light_fg}${_rch}"
@@ -2097,7 +2013,6 @@ _render_bar() {
     (( _vis++ ))
   done
 
-  # Assemble and print the bar
   printf '\n%b%b%b%b' \
     "${RESET}${_left_cap_fg}${PL_LEFT}" \
     "${_bar}" \
@@ -2134,14 +2049,11 @@ if [[ "$_SL_MODE" != "minimal" ]]; then
   fi
 
   if [[ "$_SL_MODE" == "compact" ]]; then
-    # Try full: time + cost + bell
     _try="${_compact_time}${_compact_cost}${_bell_icon}"
     if (( ${#_try} > _dark_zone )); then
-      # Drop time, keep cost + bell
       _try="${_compact_cost}${_bell_icon}"
     fi
     if (( ${#_try} > _dark_zone )); then
-      # Drop cost too, keep bell only
       _try="${_bell_icon}"
     fi
     _bar_right_label="$_try"
@@ -2149,7 +2061,6 @@ if [[ "$_SL_MODE" != "minimal" ]]; then
   _render_bar "$pct" "$ctx_label" "$_compact_mark" "$_bar_right_label"
 fi
 
-# Row 3: mcp | time + cost (full mode only)
 if [[ "$_SL_MODE" == "full" ]]; then
   printf '\n'
   _justified_row "$ROW_WIDTH" "$row3_left" "$row3_right"

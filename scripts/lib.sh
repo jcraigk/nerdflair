@@ -2,13 +2,11 @@
 # lib.sh — Shared constants, helpers, and state management for nerdflair.
 # Sourced by nerdflair.sh, statusline.sh, and bell.sh.
 
-# ── Paths ────────────────────────────────────────────────────────
 NF_STATE_FILE="$HOME/.claude/nerdflair/state.json"
 NF_SESSION_DIR="$HOME/.claude/nerdflair/sessions"
 NF_CACHE_DIR="$HOME/.claude/nerdflair/cache"
 NF_SETTINGS_FILE="$HOME/.claude/settings.json"
 
-# ── Defaults ─────────────────────────────────────────────────────
 NF_DEFAULT_MODE="full"
 NF_DEFAULT_WIDTH="auto"
 NF_DEFAULT_THEME="default"  # a theme id from assets/themes, or random
@@ -41,14 +39,12 @@ _nf_lower() { printf "%s" "$1" | tr "[:upper:]" "[:lower:]"; }
 # Session ids become filenames under NF_SESSION_DIR; allow only safe characters.
 _nf_valid_session_id() { [[ "$1" =~ ^[A-Za-z0-9._-]+$ ]]; }
 
-# ── ANSI colors (shared across scripts) ──────────────────────────
 NF_CYAN='\033[38;2;86;182;194m'
 NF_GREEN='\033[38;2;152;195;121m'
 NF_DIM='\033[38;2;120;135;155m'
 NF_RED='\033[38;2;224;108;117m'
 NF_RST='\033[0m'
 
-# ── jq check ─────────────────────────────────────────────────────
 _nf_require_jq() {
   if ! command -v jq &>/dev/null; then
     printf '%b✗ jq not found — nerdflair requires jq.%b\n' "$NF_RED" "$NF_RST" >&2
@@ -58,18 +54,17 @@ _nf_require_jq() {
   fi
 }
 
-# ── Read the chime_recent_styles array as comma-separated ────────
+# Read the chime_recent_styles array as comma-separated
 _nf_read_recent_styles() {
   if [[ -f "$NF_STATE_FILE" ]]; then
     jq -r '.chime_recent_styles // [] | join(",")' "$NF_STATE_FILE" 2>/dev/null
   fi
 }
 
-# ── Read all state fields into NF_CUR_* variables ────────────────
+# Read all state fields into NF_CUR_* variables
 # Applies legacy migrations inline.
 _nf_read_state() {
   if [[ -f "$NF_STATE_FILE" ]]; then
-    # Read all fields in a single jq call
     local _json
     _json=$(jq -r '[
       .mode // "",
@@ -108,7 +103,6 @@ _nf_read_state() {
       <<< "$_json"
   fi
 
-  # Apply defaults
   NF_CUR_MODE="${NF_CUR_MODE:-$NF_DEFAULT_MODE}"
   NF_CUR_WIDTH="${NF_CUR_WIDTH:-$NF_DEFAULT_WIDTH}"
   # Legacy migration: the "color" palette becomes the theme of the same name.
@@ -164,7 +158,6 @@ _nf_read_state() {
   NF_CUR_CHIME_VOLUME="${NF_CUR_CHIME_VOLUME:-$NF_DEFAULT_CHIME_VOLUME}"
 }
 
-# ── State file lock ──────────────────────────────────────────────
 # statusline.sh, bell.sh and nerdflair.sh can all write state.json within
 # milliseconds of each other on session start. mkdir is atomic and works on
 # macOS bash 3.2, which has no flock. Best effort only: wait up to ~0.5s,
@@ -182,7 +175,6 @@ _nf_state_lock() {
 }
 _nf_state_unlock() { rmdir "$_NF_STATE_LOCK" 2>/dev/null || true; }
 
-# ── Atomic JSON write ────────────────────────────────────────────
 # Usage: _nf_jq_write <target> <jq args...>
 # Runs jq into a temp file and renames it over <target>. On jq failure the
 # target is untouched and the temp file is removed.
@@ -197,8 +189,6 @@ _nf_jq_write() {
   fi
 }
 
-# ── Write state file atomically using jq ─────────────────────────
-# Usage: _nf_write_state
 # Writes NF_CUR_* variables to state.json, preserving chime_recent_styles.
 _nf_write_state() {
   mkdir -p "$(dirname "$NF_STATE_FILE")"
@@ -266,7 +256,6 @@ _nf_valid_footer_style() {
   [[ -n "${1:-}" && " $NF_FOOTER_STYLES " == *" $1 "* ]]
 }
 
-# ── Update a single field in state.json atomically ───────────────
 # Usage: _nf_update_field <field> <value>
 # Creates the file with defaults if it doesn't exist.
 _nf_update_field() {
@@ -282,7 +271,6 @@ _nf_update_field() {
   return $_rc
 }
 
-# ── Set or clear an MCP server display override ──────────────────
 # Usage: _nf_set_mcp_override <name> alias <display>
 #        _nf_set_mcp_override <name> hide
 #        _nf_set_mcp_override <name> show   (removes the override)
@@ -307,7 +295,6 @@ _nf_set_mcp_override() {
   return $_rc
 }
 
-# ── Play audio file (cross-platform) ──────────────────────────────
 # Usage: _nf_play_audio <file> <volume>
 # volume: 0.0–1.0 float (afplay scale)
 # Supports: afplay (macOS), paplay (PulseAudio/PipeWire on Linux)
@@ -324,7 +311,6 @@ _nf_play_audio() {
   fi
 }
 
-# ── Update chime_recent_styles array ─────────────────────────────
 # Usage: _nf_update_recent_styles <comma_separated_styles>
 _nf_update_recent_styles() {
   local styles_csv="$1" _rc=0

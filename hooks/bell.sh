@@ -15,13 +15,12 @@ set -euo pipefail
 
 EVENT="${1:-}"
 
-# Read stdin payload (Claude Code passes JSON with session context)
+# Claude Code passes JSON with session context
 _stdin_data=""
 if ! [ -t 0 ]; then
   _stdin_data=$(cat)
 fi
 
-# Resolve plugin root (hooks/ is one level down from plugin root)
 PLUGIN_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 AUDIO_DIR="$PLUGIN_ROOT/assets/audio"
 
@@ -38,10 +37,10 @@ case " $NF_ALL_CHIME_EVENTS " in
   *) exit 0 ;;
 esac
 
-# Read state (populates NF_CUR_* with legacy migration)
+# Populates NF_CUR_* with legacy migration
 _nf_read_state
 
-# If no state file exists, nerdflair is not installed — exit silently
+# No state file means nerdflair is not installed
 if [[ ! -f "$NF_STATE_FILE" ]]; then
   exit 0
 fi
@@ -56,7 +55,6 @@ chime_long_turn=$((10#$NF_CUR_CHIME_LONG_TURN))  # digits only, checked by _nf_r
 # Hard-coded events that trigger the terminal bell (BEL character)
 TERMINAL_BELL_EVENTS="Notification,PermissionRequest,Stop"
 
-# Extract session_id from stdin payload
 _session_id=""
 if [[ -n "$_stdin_data" ]]; then
   _session_id=$(echo "$_stdin_data" | jq -r '.session_id // empty' 2>/dev/null || true)
@@ -82,7 +80,6 @@ if [[ "$EVENT" == "SessionStart" ]]; then
   fi
 fi
 
-# ── Resolve chime style (per-session) ──
 # Each session gets a JSON file: ~/.claude/nerdflair/sessions/<session_id>
 #   {"chime":"StyleName"}
 # The global chime_recent_styles list in the shared state file prevents
@@ -123,7 +120,6 @@ if [[ "$_resolved_style" == "random" ]]; then
         _candidates=("${_styles[@]}")
       fi
       _resolved_style="${_candidates[$((RANDOM % ${#_candidates[@]}))]}"
-      # Update global recent history (keep last 10)
       _recent+=("$_resolved_style")
       while [[ ${#_recent[@]} -gt 10 ]]; do
         _recent=("${_recent[@]:1}")
@@ -139,7 +135,7 @@ if [[ "$_resolved_style" == "random" ]]; then
     fi
   fi
 else
-  # Non-random global style: check for per-session override (set by chime-session)
+  # Per-session override set by chime-session
   if [[ "$EVENT" != "SessionStart" && -n "$_session_file" && -f "$_session_file" ]]; then
     _prev=$(jq -r '.chime // empty' "$_session_file" 2>/dev/null || true)
     if [[ -n "$_prev" && "$_prev" != "$_resolved_style" ]]; then
@@ -148,7 +144,6 @@ else
   fi
 fi
 
-# Write session file as JSON
 if [[ -n "$_session_file" ]]; then
   if [[ "$EVENT" == "SessionStart" ]]; then
     # Merge, not overwrite: the session's first render may already have
@@ -167,7 +162,6 @@ if [[ -n "$_session_file" ]]; then
   fi
 fi
 
-# ── Long-turn gate ──
 # UserPromptSubmit stamps the turn's start in the session file, so Stop can stay
 # quiet (no chime, no bell) for turns shorter than chime_long_turn seconds.
 # A turn with no recorded start chimes as before.
@@ -185,19 +179,16 @@ if [[ -n "$_session_file" ]]; then
   fi
 fi
 
-# Clean up per-session file on SessionEnd
 if [[ "$EVENT" == "SessionEnd" && -n "$_session_file" ]]; then
   rm -f "$_session_file" "$_session_file.context-alert"
 fi
 
-# On SessionStart, prune stale session files older than 7 days
 if [[ "$EVENT" == "SessionStart" ]]; then
   find "$NF_SESSION_DIR" -type f -mtime +7 -delete 2>/dev/null || true
 fi
 
 [[ "$_short_turn" == "true" ]] && exit 0
 
-# Exit early if terminal bell is off and chime volume is 0
 _chime_muted=$(awk -v v="$chime_volume" 'BEGIN {print (v+0 <= 0) ? 1 : 0}')
 if [[ "$terminal_bell" == "off" && "$_chime_muted" == "1" ]]; then
   exit 0
@@ -220,20 +211,18 @@ _find_tty() {
   return 1
 }
 
-# Send terminal bell (BEL character) — hard-coded to attention-seeking events only
+# Hard-coded to attention-seeking events only
 if [[ "$terminal_bell" == "on" ]] && echo ",$TERMINAL_BELL_EVENTS," | grep -q ",$EVENT,"; then
   if tty_path=$(_find_tty); then
     printf "\a" > "$tty_path" 2>/dev/null || true
   fi
 fi
 
-# Play chime — user-configurable events, skip if volume is 0 or no audio player
 if [[ "$_chime_muted" != "1" ]] && echo ",$chime_events," | grep -q ",$EVENT,"; then
   _audio_file="$AUDIO_DIR/$_resolved_style/$_resolved_style-$EVENT.mp3"
   if [[ -f "$_audio_file" ]]; then
     _nf_play_audio "$_audio_file" "$chime_volume"
   else
-    # Fallback to macOS system sound
     [[ "$chime_sound" =~ ^[A-Za-z0-9_-]+$ ]] || chime_sound="Glass"  # state value becomes a path segment
     _sys_sound="/System/Library/Sounds/${chime_sound}.aiff"
     if [[ -f "$_sys_sound" ]]; then

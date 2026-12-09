@@ -52,7 +52,6 @@ export const themeIdFrom = (session: unknown, state: unknown): string => {
 
 const hex = (value: unknown): value is string => typeof value === 'string' && HEX.test(value)
 
-// The theme's footer colors, or the default's when any is missing.
 export const footerColorsFrom = (theme: unknown): FooterColors => {
   const colors = field(theme, 'colors')
   const [time, cost, tokens, ink] = ['time', 'cost', 'tokens', 'pill_text'].map((k) => field(colors, k))
