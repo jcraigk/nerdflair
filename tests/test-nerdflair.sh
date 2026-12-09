@@ -649,6 +649,17 @@ test_renderer_rows_match_columns_in_any_locale() {
   _teardown
 }
 
+# Auto width follows wide terminals past the fixed width's 150 limit.
+test_renderer_auto_width_is_not_capped() {
+  _setup
+  local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
+  echo "$state" > "$FAKE_HOME/.claude/nerdflair/state.json"
+  local w
+  w=$(_make_input 42 5.00 | COLUMNS=300 HOME="$FAKE_HOME" bash "$RENDERER" | _row_widths)
+  assert_equals "rows are 296 wide on a 300-column terminal" "$w" "296 296 296 "
+  _teardown
+}
+
 # The statusLine padding setting adds that many columns on each side.
 test_renderer_rows_leave_room_for_status_line_padding() {
   _setup

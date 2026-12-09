@@ -1278,7 +1278,7 @@ _justified_row() {
 }
 
 # ── Total row width = bar max + 2 caps ────────────────────────────
-# Limits: min 50, default 80, max 150 (enforced here regardless of state)
+# Limits: min 50; a fixed width at most 150 (enforced here regardless of state)
 if [[ "$_SL_WIDTH" != "auto" && "$_SL_WIDTH" =~ ^[0-9]+$ ]]; then
   MAX_BAR=$_SL_WIDTH
   (( MAX_BAR < 50 )) && MAX_BAR=50
@@ -1289,9 +1289,9 @@ else
   # The bar is 2 narrower than the row for its end caps.
   _sl_pad=$(jq -r '.statusLine.padding // 0 | if type == "number" and . >= 0 then floor else 0 end' "$NF_SETTINGS_FILE" 2>/dev/null) || _sl_pad=0
   [[ "$_sl_pad" =~ ^[0-9]+$ ]] || _sl_pad=0
+  # No upper limit: the rows follow however wide the terminal is.
   MAX_BAR=$(( ${COLUMNS:-$(tput cols 2>/dev/null || echo 80)} - 4 - 2 * _sl_pad - 2 ))
   (( MAX_BAR < 50 )) && MAX_BAR=50
-  (( MAX_BAR > 150 )) && MAX_BAR=150
 fi
 ROW_WIDTH=$(( MAX_BAR + 2 ))
 

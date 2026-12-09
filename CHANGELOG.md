@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- `width auto` follows terminals wider than 150 columns instead of stopping there
+
 ## 1.12.0 — 2026-12-09
 
 ### Added
