@@ -1,6 +1,6 @@
 {
   "name": "nerdflair",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "description": "Give Claude Code a themed status line, turn stats, sounds and spinners. The Nerd Font status line shows context usage, model, git branch, cost, and MCP servers.",
   "author": {
     "name": "Justin Craig-Kuhn"

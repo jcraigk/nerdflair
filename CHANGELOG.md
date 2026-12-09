@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.12.0 — 2026-12-09
 
 ### Added
 - `/nerdflair footer-style disabled` turns off NerdFlair's turn stats line, leaving Claude Code's own
