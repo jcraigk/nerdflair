@@ -43,7 +43,7 @@ const toHex = (channels: number[]) => `#${channels.map((c) => Math.round(c).toSt
 // The color t of the way from a to b.
 const mix = (a: string, b: string, t: number) => {
   const [from, to] = [rgb(a), rgb(b)]
-  return toHex(from.map((c, i) => c + (to[i] - c) * t))
+  return toHex(from.map((c, i) => c + ((to[i] ?? c) - c) * t))
 }
 
 // Cells a string takes: the footer's icons and text are one cell each.

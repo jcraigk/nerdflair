@@ -1,5 +1,6 @@
 {
   "name": "nerdflair",
+  "description": "NerdFlair for Claude Code: a themed status line, turn stats, sounds and spinners.",
   "owner": {
     "name": "Justin Craig-Kuhn"
   },
