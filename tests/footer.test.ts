@@ -163,7 +163,7 @@ test("without a session theme, the footer takes the state's theme", async ($, on
 
 test("an unreadable theme falls back to the default theme's colors", async ($, on) => {
   mockFiles(on, { '/home/test/.claude/nerdflair/state.json': '{"theme": "t", "footer_style": "default"}' })
-  expect(await footerColors($, on)).toEqual(new Set(['#91829b', '#5a7852', '#5f8c96']))
+  expect(await footerColors($, on)).toEqual(new Set(['#91829b', '#5f8c96']))
 })
 
 test('themeIdFrom prefers the session, skips random, and rejects unsafe ids', () => {

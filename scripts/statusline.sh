@@ -496,7 +496,7 @@ MAUVE="\033[38;2;${NF_T_TIME}m"
 MCP_COLOR="\033[38;2;${NF_T_MCP}m"
 MCP_AUTH_COLOR="\033[38;2;${NF_T_MCP_AUTH}m"
 MUSTARD="\033[38;2;${NF_T_EDITS}m"
-COST_GREEN="\033[38;2;${NF_T_COST}m"
+COST_COLOR="\033[38;2;${NF_T_COST}m"
 DIFF_PLUS="\033[38;2;${NF_T_DIFF_PLUS}m"
 DIFF_MINUS="\033[38;2;${NF_T_DIFF_MINUS}m"
 DIFF_BRACKET="\033[1;38;2;${NF_T_DIFF_BRACKET}m"
@@ -1556,7 +1556,6 @@ if [[ -n "$total_api_ms" && "$total_api_ms" -gt 999 ]] 2>/dev/null; then
   time_segment="${TIME_COLOR}${time_icon} ${api_fmt}${RESET}"
 fi
 
-COST_COLOR="${COST_GREEN}"
 formatted_cost=$(printf '%.2f' "${cost:-0}")
 formatted_cost="$(_fmt_num "${formatted_cost%.*}").${formatted_cost#*.}"
 cost_segment=""

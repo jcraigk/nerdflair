@@ -4,7 +4,7 @@ import type { FooterPart } from '../hooks/footer-format'
 import { CAP_LEFT, CAP_RIGHT, footerAlignFrom, footerStyleFrom, layoutFooter, type Piece } from '../hooks/footer-style'
 import { DEFAULT_FOOTER } from '../hooks/theme'
 
-const C = DEFAULT_FOOTER // tokens #5f8c96, time #91829b, cost #5a7852, bg #373737 (the prompt row)
+const C = DEFAULT_FOOTER // tokens #5f8c96, time #91829b, cost #91829b, bg #373737 (the prompt row)
 const PARTS: FooterPart[] = [
   { tone: 'tokens', text: 'T 85k' },
   { tone: 'time', text: 'W 8s' },

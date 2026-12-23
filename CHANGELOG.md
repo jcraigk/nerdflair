@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed
+- The cost is drawn in the same color as the time in every theme, instead of a green close to the added lines above it
+- The output style no longer shares the added lines' green in Catppuccin Mocha and Latte, Solarized Dark and Light, Gruvbox Light and Synthwave
+- Faint text is darker in Catppuccin Latte, Rosé Pine Dawn and Solarized Light
+
 ### Fixed
 - Starting two sessions at the same moment no longer fails with "SessionStart:startup hook failed"
 - The README gives the update command that works, `/plugin marketplace update nerdflair`

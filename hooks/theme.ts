@@ -21,7 +21,7 @@ export const PROMPT_BG = { dark: '#373737', light: '#f0f0f0' }
 // The default theme's colors, for when no theme file can be read.
 export const DEFAULT_FOOTER: FooterColors = {
   time: '#91829b',
-  cost: '#5a7852',
+  cost: '#91829b',
   tokens: '#5f8c96',
   bg: PROMPT_BG.dark,
   ink: '#121419',

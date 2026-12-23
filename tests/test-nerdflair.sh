@@ -2584,8 +2584,9 @@ test_theme_set_is_complete() {
   _teardown
 }
 
-# Text on a light terminal must be dark enough to read: relative luminance of
-# each text role at most 0.45.
+# Text on a light terminal must be dark enough to read: relative luminance at
+# most 0.30 for each text role (3:1 contrast on white), and at most 0.37
+# (2.5:1) for the two quiet ones, dim and servers waiting on sign-in.
 test_light_themes_have_readable_text() {
   _setup
   local id f bright
@@ -2597,10 +2598,29 @@ test_light_themes_have_readable_text() {
         | map(if . >= 97 then . - 87 else . - 48 end)
         | [(.[0]*16+.[1]), (.[2]*16+.[3]), (.[4]*16+.[5])] | map(ch)
         | 0.2126 * .[0] + 0.7152 * .[1] + 0.0722 * .[2];
-      [ "folder", "branch", "model", "style", "edits", "mcp", "time", "cost", "dim" ] as $roles
-      | [ $roles[] as $r | select((.colors[$r] | lum) > 0.45) | $r ] | join(" ")' "$f")
+      [ "folder", "branch", "model", "style", "edits", "mcp", "time", "cost", "tokens", "dim", "mcp_auth" ] as $roles
+      | [ $roles[] as $r | select((.colors[$r] | lum) > (if $r == "dim" or $r == "mcp_auth" then 0.37 else 0.30 end)) | $r ] | join(" ")' "$f")
     assert_equals "$id text is dark enough" "$bright" ""
   done
+  _teardown
+}
+
+# The output style must not look like the added lines at the end of its row.
+test_themes_keep_style_apart_from_added_lines() {
+  _setup
+  local same
+  same=$(jq -r 'select(.colors.style == .colors.diff_plus) | .name' "$PLUGIN_ROOT"/assets/themes/*.json)
+  assert_equals "style differs from added lines in every theme" "$same" ""
+  _teardown
+}
+
+# Time and cost read as one quiet pair, and cost never competes with the green
+# of the added lines above it.
+test_themes_draw_cost_in_the_time_color() {
+  _setup
+  local differ
+  differ=$(jq -r 'select(.colors.cost != .colors.time) | .name' "$PLUGIN_ROOT"/assets/themes/*.json)
+  assert_equals "cost matches time in every theme" "$differ" ""
   _teardown
 }
 
