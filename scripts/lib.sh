@@ -164,11 +164,15 @@ _nf_read_state() {
 # break a lock older than 5s, and never block a render indefinitely.
 _NF_STATE_LOCK="${NF_STATE_FILE}.lock"
 _nf_state_lock() {
-  local _i _age
+  local _i _made
   for (( _i=0; _i<50; _i++ )); do
     mkdir "$_NF_STATE_LOCK" 2>/dev/null && return 0
-    _age=$(( $(date +%s) - $(stat -c %Y "$_NF_STATE_LOCK" 2>/dev/null || stat -f %m "$_NF_STATE_LOCK" 2>/dev/null || echo 0) ))
-    (( _age > 5 )) && rmdir "$_NF_STATE_LOCK" 2>/dev/null
+    # Its holder can release the lock at any point here. An unreadable age means
+    # it is gone, not old: a lock there now belongs to someone else.
+    _made=$(stat -c %Y "$_NF_STATE_LOCK" 2>/dev/null || stat -f %m "$_NF_STATE_LOCK" 2>/dev/null || true)
+    if [[ "$_made" =~ ^[0-9]+$ ]] && (( $(date +%s) - _made > 5 )); then
+      rmdir "$_NF_STATE_LOCK" 2>/dev/null || true
+    fi
     sleep 0.01
   done
   return 0

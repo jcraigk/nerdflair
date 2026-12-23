@@ -79,6 +79,41 @@ test_config_state_lock_is_never_fatal() {
   _teardown
 }
 
+# Another session can release the lock between our failed mkdir and the look at
+# its age. The stub stands in for that moment: it releases the lock, then does
+# what the real stat does (no such file) or reports the old lock it just saw.
+_stat_that_loses_the_lock() {
+  mkdir -p "$TMPDIR_ROOT/bin" "$FAKE_HOME/.claude/nerdflair/state.json.lock"
+  printf '#!/bin/bash\nrmdir "%s" 2>/dev/null\n%s\n' "$FAKE_HOME/.claude/nerdflair/state.json.lock" "$1" > "$TMPDIR_ROOT/bin/stat"
+  chmod +x "$TMPDIR_ROOT/bin/stat"
+}
+
+test_bell_survives_lock_released_by_another_session() {
+  _setup
+  local rc
+  # Only a random chime makes a starting session write state.json.
+  echo '{"terminal_bell": "off", "chime_volume": "0", "chime_style": "random", "chime_events": "Stop"}' > "$FAKE_HOME/.claude/nerdflair/state.json"
+  _stat_that_loses_the_lock 'exit 1'
+  rc=0; PATH="$TMPDIR_ROOT/bin:$PATH" _bell SessionStart lock-gone || rc=$?
+  assert_exit_code "lock released before its age is read" "0" "$rc"
+  _stat_that_loses_the_lock 'echo 1'
+  rc=0; PATH="$TMPDIR_ROOT/bin:$PATH" _bell SessionStart lock-stale || rc=$?
+  assert_exit_code "stale lock already cleared by another session" "0" "$rc"
+  _teardown
+}
+
+test_state_lock_of_unknown_age_is_left_alone() {
+  _setup
+  local log="$TMPDIR_ROOT/rmdir.log"
+  mkdir -p "$TMPDIR_ROOT/bin" "$FAKE_HOME/.claude/nerdflair/state.json.lock"
+  printf '#!/bin/bash\nexit 1\n' > "$TMPDIR_ROOT/bin/stat"
+  printf '#!/bin/bash\necho "$@" >> "%s"\n' "$log" > "$TMPDIR_ROOT/bin/rmdir"
+  chmod +x "$TMPDIR_ROOT/bin/stat" "$TMPDIR_ROOT/bin/rmdir"
+  HOME="$FAKE_HOME" PATH="$TMPDIR_ROOT/bin:$PATH" bash -c '. "$1"; _nf_state_lock' _ "$PLUGIN_ROOT/scripts/lib.sh"
+  assert_equals "another session's lock is not removed" "$(cat "$log" 2>/dev/null)" ""
+  _teardown
+}
+
 # Exercise the empty-bar (logo) and full-bar paths, which most tests skip.
 test_renderer_bar_at_zero_and_full() {
   _setup

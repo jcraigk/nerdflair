@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Starting two sessions at the same moment no longer fails with "SessionStart:startup hook failed"
+
 ## 1.13.1 — 2026-12-22
 
 ### Changed
