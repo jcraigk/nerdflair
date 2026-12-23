@@ -995,17 +995,6 @@ test_renderer_compact_cost_in_bar() {
   _teardown
 }
 
-test_renderer_context_from_transcript_without_used_percentage() {
-  _setup
-  local state='{"mode": "full", "width": "100", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
-  local t="$TMPDIR_ROOT/session.jsonl" input output
-  echo '{"type":"assistant","message":{"id":"m1","usage":{"input_tokens":2,"cache_read_input_tokens":99998,"output_tokens":0}}}' > "$t"
-  input=$(jq --arg t "$t" '.transcript_path = $t | del(.context_window.used_percentage)' <<< "$(_make_input 42 5.00)")
-  output=$(_render "$state" "$input" | _strip_ansi)
-  assert_contains "fill from transcript" "$output" "100k/200k"
-  _teardown
-}
-
 test_renderer_zero_cost_not_shown() {
   _setup
   local state='{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
@@ -1227,21 +1216,12 @@ test_renderer_mcp_override_matches_configured_name() {
   _teardown
 }
 
-# Claude Code logs tool-list changes to the session transcript as
-# deferred_tools_delta attachments. Appends one with the given tool names;
-# a name starting with "-" is logged as removed.
-_transcript_delta() {
-  local file="$1" added=() removed=() n
-  shift
-  for n in "$@"; do
-    if [[ "$n" == -* ]]; then removed+=("${n#-}"); else added+=("$n"); fi
-  done
-  # "--" stops jq reading the "-"-prefixed names as options.
-  jq -cn '$ARGS.positional as $all
-    | {type: "attachment", attachment: {type: "deferred_tools_delta",
-        addedNames: [$all[] | select(startswith("+")) | .[1:]],
-        removedNames: [$all[] | select(startswith("-")) | .[1:]]}}' \
-    --args -- ${added[@]+"${added[@]/#/+}"} ${removed[@]+"${removed[@]/#/-}"} >> "$file"
+# hooks/register.tsx saves the tool names of the session's claude.ai connectors,
+# one per line. Stands in for it; no names means no connector is live.
+_live_connector_tools() {
+  local dir="$FAKE_HOME/.claude/nerdflair/sessions"
+  mkdir -p "$dir"
+  printf '%s' "${@/%/$'\n'}" > "$dir/test-session-001.connectors"
 }
 
 # The speedometer was removed: a session-wide average of output tokens over
@@ -1259,34 +1239,29 @@ test_renderer_has_no_speedometer() {
 
 _connector_state='{"mode": "full", "width": "200", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default", "mcp_list": "grouped"}'
 
-# ~/.claude.json lists every connector ever connected; the transcript says
+# ~/.claude.json lists every connector ever connected; the saved tool names say
 # which ones this session actually has, so removed connectors drop out.
-test_renderer_connectors_follow_transcript() {
+test_renderer_connectors_follow_live_tools() {
   _setup
-  jq -n '{claudeAiMcpEverConnected:["claude.ai Gmail","claude.ai Claude Docs","claude.ai Gusto DEMO","claude.ai Expedia"]}' \
-    > "$FAKE_HOME/.claude.json"
-  local t="$TMPDIR_ROOT/session.jsonl"
-  echo '{"type":"user","message":"hi"}' > "$t"
-  _transcript_delta "$t" mcp__claude_ai_Gmail__search_threads mcp__claude_ai_Gmail__send_message \
-    mcp__claude_ai_Claude_Docs__create mcp__claude_ai_Expedia__search_flights mcp__other__tool
-  _transcript_delta "$t" -mcp__claude_ai_Expedia__search_flights
-  local input output
-  input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
-  output=$(_render "$_connector_state" "$input" | _strip_ansi)
+  jq -n '{claudeAiMcpEverConnected:["claude.ai Gmail","claude.ai Claude Docs","claude.ai Gusto DEMO"]}' > "$FAKE_HOME/.claude.json"
+  _live_connector_tools mcp__claude_ai_Gmail__search_threads mcp__claude_ai_Claude_Docs__create
+  local output
+  output=$(_render "$_connector_state" "$(_make_input 42 5.00)" | _strip_ansi)
   assert_contains "live connectors shown" "$output" "Docs, Gmail"
-  assert_not_contains "never-live connector hidden" "$output" "Gusto"
-  assert_not_contains "disconnected connector hidden" "$output" "Expedia"
+  assert_not_contains "connector that isn't live hidden" "$output" "Gusto"
+  _live_connector_tools
+  output=$(_render "$_connector_state" "$(_make_input 42 5.00)" | _strip_ansi)
+  assert_not_contains "none live, none shown" "$output" "Gmail"
   _teardown
 }
 
 test_renderer_connector_with_only_auth_tools_needs_auth() {
   _setup
   jq -n '{claudeAiMcpEverConnected:["claude.ai Gmail","claude.ai Google Calendar"]}' > "$FAKE_HOME/.claude.json"
-  local t="$TMPDIR_ROOT/session.jsonl"
-  _transcript_delta "$t" mcp__claude_ai_Gmail__search_threads \
+  _live_connector_tools mcp__claude_ai_Gmail__search_threads \
     mcp__claude_ai_Google_Calendar__authenticate mcp__claude_ai_Google_Calendar__complete_authentication
   local input raw
-  input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
+  input=$(_make_input 42 5.00)
   raw=$(_render "$_connector_state" "$input")
   assert_contains "needs-auth connector dimmed at the end of its group" "$raw" $'Gmail, \033[38;2;118;103;107mCal'
   _teardown
@@ -1299,11 +1274,10 @@ test_renderer_mcp_compact_list() {
   _setup
   jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Gmail","claude.ai Google Calendar"], claudeInChromeDefaultEnabled:true}' \
     > "$FAKE_HOME/.claude.json"
-  local t="$TMPDIR_ROOT/session.jsonl"
-  _transcript_delta "$t" mcp__claude_ai_Gmail__search_threads \
+  _live_connector_tools mcp__claude_ai_Gmail__search_threads \
     mcp__claude_ai_Google_Calendar__authenticate mcp__claude_ai_Google_Calendar__complete_authentication
   local input raw state mcp_icon=$'\xef\x87\xa6'
-  input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
+  input=$(_make_input 42 5.00)
   state=$(jq -c 'del(.mcp_list)' <<< "$_connector_state")
   raw=$(_render "$state" "$input")
   assert_contains "one list behind the plug icon" "$(_strip_ansi <<< "$raw")" "$mcp_icon Chrome, Gmail, zeta, Cal"
@@ -1311,7 +1285,8 @@ test_renderer_mcp_compact_list() {
   assert_not_contains "no per-source icons" "$(_strip_ansi <<< "$raw")" $'\xef\x92\xac'
   jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Gmail","claude.ai Linear","claude.ai Google Calendar"]}' \
     > "$FAKE_HOME/.claude.json"
-  _transcript_delta "$t" mcp__claude_ai_Linear__authenticate mcp__claude_ai_Linear__complete_authentication
+  _live_connector_tools mcp__claude_ai_Gmail__search_threads \
+    mcp__claude_ai_Google_Calendar__authenticate mcp__claude_ai_Linear__authenticate mcp__claude_ai_Linear__complete_authentication
   raw=$(_render "$state" "$input" | _strip_ansi)
   assert_contains "needs-auth alphabetized" "$raw" "zeta, Cal, Linear"
   jq -n '{mcpServers:{zeta:{}, "long-server-one":{}, "long-server-two":{}, "long-server-three":{}},
@@ -1327,50 +1302,37 @@ test_renderer_mcp_compact_list() {
 test_renderer_connector_group_all_needs_auth_dimmed() {
   _setup
   jq -n '{mcpServers:{zeta:{}}, claudeAiMcpEverConnected:["claude.ai Google Calendar"]}' > "$FAKE_HOME/.claude.json"
-  local t="$TMPDIR_ROOT/session.jsonl"
-  _transcript_delta "$t" mcp__claude_ai_Google_Calendar__authenticate mcp__claude_ai_Google_Calendar__complete_authentication
+  _live_connector_tools mcp__claude_ai_Google_Calendar__authenticate mcp__claude_ai_Google_Calendar__complete_authentication
   local input raw
-  input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
+  input=$(_make_input 42 5.00)
   raw=$(_render "$_connector_state" "$input")
   assert_contains "icon and name dimmed" "$raw" $'\033[38;2;118;103;107m\xef\x92\xac Cal'
   _teardown
 }
 
-# Without any tool-list deltas (tool search off, or an older transcript) the
-# ever-connected list is used as before.
-test_renderer_connectors_without_transcript_deltas() {
+# Before the first request, or on a Claude Code build without hooks modules, the
+# ever-connected list is used.
+test_renderer_connectors_without_saved_tools() {
   _setup
   jq -n '{claudeAiMcpEverConnected:["claude.ai Gmail","claude.ai Gusto DEMO"]}' > "$FAKE_HOME/.claude.json"
-  local t="$TMPDIR_ROOT/session.jsonl"
-  echo '{"type":"user","message":"hi"}' > "$t"
-  local input output
-  input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
-  output=$(_render "$_connector_state" "$input" | _strip_ansi)
+  local output
+  output=$(_render "$_connector_state" "$(_make_input 42 5.00)" | _strip_ansi)
   assert_contains "falls back to ever-connected" "$output" "Gmail, Gusto DEMO"
   _teardown
 }
 
-# Later renders read only what was appended since the last one, and a
-# half-written last line is left for the next render.
-test_renderer_connectors_read_incrementally() {
+# The transcript holds the conversation, so nothing may open it.
+test_renderer_never_reads_the_transcript() {
   _setup
-  jq -n '{claudeAiMcpEverConnected:["claude.ai Gmail","claude.ai Expedia"]}' > "$FAKE_HOME/.claude.json"
-  local t="$TMPDIR_ROOT/session.jsonl"
-  _transcript_delta "$t" mcp__claude_ai_Gmail__search_threads
-  local input output err="$TMPDIR_ROOT/err"
-  input=$(jq --arg t "$t" '.transcript_path = $t' <<< "$(_make_input 42 5.00)")
+  local input output t="$TMPDIR_ROOT/session.jsonl"
+  jq -n '{claudeAiMcpEverConnected:["claude.ai Gmail"]}' > "$FAKE_HOME/.claude.json"
+  echo '{"type":"assistant","message":{"usage":{"input_tokens":100000}}}' > "$t"
+  echo '{"type":"attachment","attachment":{"type":"deferred_tools_delta","addedNames":["mcp__claude_ai_Other__x"],"removedNames":[]}}' >> "$t"
+  input=$(jq --arg t "$t" '.transcript_path = $t | del(.context_window.used_percentage)' <<< "$(_make_input 42 5.00)")
   output=$(_render "$_connector_state" "$input" | _strip_ansi)
-  assert_not_contains "Expedia not yet live" "$output" "Expedia"
-  printf '{"type":"attachment","attachment":{"type":"deferred_tools_delta","addedNames":["mcp__claude_ai_Exp' >> "$t"
-  output=$(_render "$_connector_state" "$input" 2>"$err" | _strip_ansi)
-  assert_equals "partial line causes no error" "" "$(cat "$err")"
-  assert_not_contains "partial line not applied" "$output" "Expedia"
-  printf 'edia__search_flights"],"removedNames":[]}}\n' >> "$t"
-  output=$(_render "$_connector_state" "$input" | _strip_ansi)
-  assert_contains "completed line applied" "$output" "Expedia, Gmail"
-  _transcript_delta "$t" -mcp__claude_ai_Gmail__search_threads
-  output=$(_render "$_connector_state" "$input" | _strip_ansi)
-  assert_not_contains "later removal applied" "$output" "Gmail"
+  assert_contains "connectors don't come from it" "$output" "Gmail"
+  assert_not_contains "context use doesn't come from it" "$output" "100k"
+  assert_equals "no script names it" "$(grep -l transcript "$PLUGIN_ROOT"/scripts/*.sh "$PLUGIN_ROOT"/hooks/*.sh "$PLUGIN_ROOT"/hooks/*.ts*)" ""
   _teardown
 }
 

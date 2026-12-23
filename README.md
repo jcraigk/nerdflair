@@ -175,9 +175,9 @@ Four bash scripts, two shared libraries (`scripts/lib.sh` for settings, `scripts
 - **Launcher** (`scripts/launcher.sh`, installed as `~/.claude/nerdflair/statusline.sh`) — What `statusLine` runs. Finds the current plugin version in `~/.claude/plugins/installed_plugins.json` and hands over to its renderer, so plugin updates apply without re-running install.
 - **Configurator** (`scripts/nerdflair.sh`) — Handles `/nerdflair` commands. Reads and writes the state file.
 - **Hook Handler** (`hooks/bell.sh`) — Fired on Claude Code events. Sends terminal bell and plays audio chimes (macOS, Linux) based on user-defined config.
-- **Hooks Module** (`hooks/register.tsx`) — Loaded by Claude Code builds that support plugin hooks modules. Times each turn and its requests, and draws the turn stats on the line that closes the turn.
+- **Hooks Module** (`hooks/register.tsx`) — Loaded by Claude Code builds that support plugin hooks modules. Times each turn and its requests, and draws the turn stats on the line that closes the turn. Also saves which claude.ai connectors the session has, for the status line.
 
-All settings persist in `~/.claude/nerdflair/state.json`. Each color theme is a JSON file in `assets/themes/`, read by both the renderer and the hooks module. Per-session data (chime style, and the theme when it is random) is stored as JSON in `~/.claude/nerdflair/sessions/` and cleaned up automatically. Git status is cached for a few seconds in `~/.claude/nerdflair/cache/`.
+All settings persist in `~/.claude/nerdflair/state.json`. Each color theme is a JSON file in `assets/themes/`, read by both the renderer and the hooks module. Per-session data (chime style, the theme when it is random, and the names of the connector tools) is stored in `~/.claude/nerdflair/sessions/` and cleaned up automatically. Git status is cached for a few seconds in `~/.claude/nerdflair/cache/`.
 
 
 ## Privacy and Permissions
@@ -185,9 +185,9 @@ All settings persist in `~/.claude/nerdflair/state.json`. Each color theme is a 
 NerdFlair collects no data and makes no network requests. Everything it does stays on your machine:
 
 - **Runs:** its status line on each refresh, and a hook script on session start and end, prompt submit, stop, notifications, permission requests and compaction. The hook records timing, rings the terminal bell and plays the bundled chimes.
-- **Reads:** the session details Claude Code passes it (model, context, cost and folder), git status in your project, and Claude Code's own settings and MCP configuration, to name your servers and find the auto-compact point. It also scans the session transcript on disk, only for the entries that list which claude.ai connectors are active. It keeps their tool names, never your messages.
+- **Reads:** the session details Claude Code passes it (model, context, cost and folder), git status in your project, and Claude Code's own settings and MCP configuration, to name your servers and find the auto-compact point. It also asks Claude Code which tools the session has, to tell which claude.ai connectors are active. It never reads your conversation or the session transcript.
 - **Changes:** the `statusLine` and `spinnerVerbs` entries in `~/.claude/settings.json`, only when you run a `/nerdflair` command. A custom set of spinner verbs is backed up first.
-- **Stores:** your settings, per-session chime and theme, and a short-lived cache in `~/.claude/nerdflair/`.
+- **Stores:** your settings, each session's chime, theme and connector tool names, and a cache of git status, all in `~/.claude/nerdflair/`.
 
 `/nerdflair uninstall` removes both entries, restores backed-up spinner verbs and deletes that folder. Questions or security concerns: [open an issue](https://github.com/jcraigk/nerdflair/issues).
 

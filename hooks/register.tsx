@@ -51,7 +51,39 @@ const footerLook = async ($: {
   }
 }
 
+// Saves the tool names of the claude.ai connectors the session has now, one per
+// line, for the status line's MCP list. Answers what the file now holds, or
+// `saved` where nothing was written. No state file means nerdflair is not
+// installed, so there is nothing to save for.
+const saveConnectors = async (
+  $: {
+    env: { get: (name: string) => Promise<string | undefined> }
+    fs: { read: (path: string) => Promise<string>; write: (path: string, data: string) => Promise<unknown> }
+    session: { id: () => Promise<string> }
+    tool: { list: () => Promise<readonly { name: string }[]> }
+  },
+  saved: string | undefined,
+) => {
+  try {
+    const names = (await $.tool.list()).map((t) => t.name).filter((name) => name.startsWith('mcp__claude_ai_'))
+    const text = names.map((name) => `${name}\n`).join('')
+    if (text === saved) return saved
+    const home = await $.env.get('HOME')
+    const sessionId = await $.session.id()
+    if (!home || !/^[A-Za-z0-9._-]+$/.test(sessionId)) return saved
+    const dir = `${home}/.claude/nerdflair`
+    if ((await readJson($, `${dir}/state.json`)) === undefined) return saved
+    await $.fs.write(`${dir}/sessions/${sessionId}.connectors`, text)
+    return text
+  } catch {
+    return saved
+  }
+}
+
 export const register: Register = on => {
+  // What the connectors file holds, so it is written only on a change.
+  let savedConnectors: string | undefined
+
   // Per main-loop turn: the session's cost when it started and the time its
   // API requests took. Module state, so a reload forgets it and older footers
   // fall back to Claude Code's own line.
@@ -70,6 +102,7 @@ export const register: Register = on => {
     const startedAt = await $.clock.now()
     const result = yield* next(e)
     apiMs.set(e.turnId, (apiMs.get(e.turnId) ?? 0) + (await $.clock.now()) - startedAt)
+    savedConnectors = await saveConnectors($, savedConnectors)
     return result
   })
 

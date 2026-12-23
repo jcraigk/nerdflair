@@ -53,7 +53,7 @@ _sanitize() { printf '%s' "$1" | LC_ALL=C tr -d '\\\000-\037\177'; }
 # would collapse empty values in read.
 IFS=$'\x1f' read -r cwd project_dir raw_model worktree_branch cost total_api_ms \
   output_style effort_level thinking_enabled fast_mode session_id \
-  used_pct ctx_size transcript model_id ctx_used_tokens worktree_origin < <(printf '%s' "$input" | jq -r '[
+  used_pct ctx_size model_id ctx_used_tokens worktree_origin < <(printf '%s' "$input" | jq -r '[
     .workspace.current_dir // "",
     .workspace.project_dir // "",
     (if (.model | type) == "object" then (.model.display_name // .model.id // "") else (.model // "") end),
@@ -67,7 +67,6 @@ IFS=$'\x1f' read -r cwd project_dir raw_model worktree_branch cost total_api_ms 
     .session_id // "",
     .context_window.used_percentage // "",
     .context_window.context_window_size // "",
-    .transcript_path // "",
     (if (.model | type) == "object" then (.model.id // "") else "" end),
     (.context_window.current_usage
       | if type == "object" then ((.input_tokens // 0) + (.cache_creation_input_tokens // 0) + (.cache_read_input_tokens // 0)) else "" end),
@@ -262,67 +261,18 @@ _connector_display_name() {
   printf '%s' "$_n"
 }
 # Live claude.ai connectors. claudeAiMcpEverConnected never forgets a
-# connector, so a removed one would stay listed. Claude Code logs every change
-# to the session's tool list in the transcript (an undocumented
-# "deferred_tools_delta" attachment), naming connector tools
-# "mcp__claude_ai_<Name>__<tool>". The live tool set is kept in a per-session
-# cache with the byte offset read so far, so each render reads only new lines.
-# If the transcript has no such entries (tool search off, or the format
-# changed), _live_known stays false and the ever-connected list is used as is.
+# connector, so a removed one would stay listed. hooks/register.tsx saves the
+# session's connector tool names, "mcp__claude_ai_<Name>__<tool>", one per line.
+# Without that file (no request made yet, or a Claude Code build without hooks
+# modules) the ever-connected list is used as is.
 _live_known=false
 _live_tools=()
-if [[ -n "$transcript" && -f "$transcript" && -n "$session_id" ]]; then
-  mkdir -p "$NF_CACHE_DIR" 2>/dev/null
-  _lc_file="$NF_CACHE_DIR/connectors-${session_id}"
-  _lc_offset=0
-  _lc_seen=0
-  _lc_prev=()
-  if [[ -f "$_lc_file" ]]; then
-    {
-      IFS= read -r _lc_offset
-      IFS= read -r _lc_seen
-      while IFS= read -r _lc_line; do
-        [[ "$_lc_line" =~ ^mcp__claude_ai_[A-Za-z0-9_-]+$ ]] && _lc_prev+=("$_lc_line")
-      done
-    } < "$_lc_file"
-    [[ "$_lc_offset" =~ ^[0-9]+$ ]] || _lc_offset=0
-    [[ "$_lc_seen" == "1" ]] || _lc_seen=0
-  fi
-  _lc_size=$(wc -c < "$transcript" 2>/dev/null | tr -d ' ')
-  [[ "$_lc_size" =~ ^[0-9]+$ ]] || _lc_size=0
-  # A shorter file is a new transcript: start over.
-  if (( _lc_size < _lc_offset )); then
-    _lc_offset=0; _lc_seen=0; _lc_prev=()
-  fi
-  # Stop at the last complete line; a half-written one is read next time.
-  _lc_end=$_lc_size
-  if (( _lc_size > _lc_offset )) && [[ -n "$(tail -c 1 "$transcript")" ]]; then
-    _lc_end=$(( _lc_size - $(tail -n 1 "$transcript" | wc -c | tr -d ' ') ))
-  fi
-  if (( _lc_end > _lc_offset )); then
-    _lc_changes=$(tail -c +$(( _lc_offset + 1 )) "$transcript" | head -c $(( _lc_end - _lc_offset )) \
-      | grep -F '"deferred_tools_delta"' \
-      | jq -r 'select(.type == "attachment" and .attachment.type == "deferred_tools_delta")
-               | "seen",
-                 ((.attachment.addedNames // [])[] | strings | select(startswith("mcp__claude_ai_")) | "+" + .),
-                 ((.attachment.removedNames // [])[] | strings | select(startswith("mcp__claude_ai_")) | "-" + .)' 2>/dev/null)
-    [[ "$_lc_changes" == *seen* ]] && _lc_seen=1
-    _lc_new=()
-    while IFS= read -r _lc_line; do
-      [[ -n "$_lc_line" ]] && _lc_new+=("$_lc_line")
-    done < <({ for _lc_t in ${_lc_prev[@]+"${_lc_prev[@]}"}; do printf '+%s\n' "$_lc_t"; done
-               printf '%s\n' "$_lc_changes"; } \
-             | awk '/^\+/ { s[substr($0, 2)] = 1 } /^-/ { delete s[substr($0, 2)] } END { for (k in s) print k }')
-    _lc_prev=(${_lc_new[@]+"${_lc_new[@]}"})
-    _lc_tmp="${_lc_file}.tmp.$$"
-    { printf '%s\n%s\n' "$_lc_end" "$_lc_seen"
-      for _lc_t in ${_lc_prev[@]+"${_lc_prev[@]}"}; do printf '%s\n' "$_lc_t"; done
-    } > "$_lc_tmp" 2>/dev/null && mv "$_lc_tmp" "$_lc_file" 2>/dev/null
-  fi
-  if [[ "$_lc_seen" == "1" ]]; then
-    _live_known=true
-    _live_tools=(${_lc_prev[@]+"${_lc_prev[@]}"})
-  fi
+_live_file="$NF_SESSION_DIR/${session_id}.connectors"
+if _nf_valid_session_id "$session_id" && [[ -f "$_live_file" ]]; then
+  _live_known=true
+  while IFS= read -r _name; do
+    [[ -n "$_name" ]] && _live_tools+=("$_name")
+  done < "$_live_file"
 fi
 # Connector state from the live tool set: "live", "auth" (only the
 # authenticate tools, so it is waiting on re-authentication) or "gone".
@@ -1049,20 +999,6 @@ if [[ -n "$used_pct" && -n "$ctx_size" ]]; then
     total_used=$ctx_used_tokens
   else
     total_used=$(( ctx_total * pct / 100 ))
-  fi
-else
-  # Fall back: parse last usage entry from transcript JSONL
-  if [[ -n "$transcript" && -f "$transcript" ]]; then
-    last_usage=$(grep '"usage"' "$transcript" 2>/dev/null | tail -1 | jq -r '.message.usage // empty' 2>/dev/null)
-    if [[ -n "$last_usage" && "$last_usage" != "null" ]]; then
-      u_input=$(echo "$last_usage" | jq -r '.input_tokens // 0')
-      u_cache_create=$(echo "$last_usage" | jq -r '.cache_creation_input_tokens // 0')
-      u_cache_read=$(echo "$last_usage" | jq -r '.cache_read_input_tokens // 0')
-      u_output=$(echo "$last_usage" | jq -r '.output_tokens // 0')
-      total_used=$(( u_input + u_cache_create + u_cache_read + u_output ))
-      pct=$(( total_used * 100 / ctx_total ))
-      (( pct > 100 )) && pct=99
-    fi
   fi
 fi
 

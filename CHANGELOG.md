@@ -8,6 +8,7 @@
 
 ### Changed
 - `/nerdflair install` no longer runs Homebrew or apt for you. If `jq` or a Nerd Font is missing, it points you to the install commands in the README
+- NerdFlair no longer reads the session transcript. The list of active claude.ai connectors now comes from Claude Code itself
 
 ## 1.13.2 — 2026-12-22
 

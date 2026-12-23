@@ -44,11 +44,11 @@
 <path d="M1160 396v93a95 11 0 0 0 190 0v-93" fill="#ffd9a3" stroke="#3b4a9a" stroke-width="2"/>
 <ellipse cx="1255" cy="396" rx="95" ry="11" fill="#ffd9a3" stroke="#3b4a9a" stroke-width="2"/>
 <text x="1255" y="452.5" font-size="16" font-weight="600" fill="#1f2a5c" text-anchor="middle">sessions/</text>
-<text x="1255" y="471.5" font-size="13" font-weight="400" fill="#5b6170" text-anchor="middle">chime, theme, turn start</text>
+<text x="1255" y="471.5" font-size="13" font-weight="400" fill="#5b6170" text-anchor="middle">chime, theme, connectors</text>
 <path d="M1160 551v93a95 11 0 0 0 190 0v-93" fill="#e4e6ee" stroke="#3b4a9a" stroke-width="2"/>
 <ellipse cx="1255" cy="551" rx="95" ry="11" fill="#e4e6ee" stroke="#3b4a9a" stroke-width="2"/>
 <text x="1255" y="607.5" font-size="16" font-weight="600" fill="#1f2a5c" text-anchor="middle">cache/</text>
-<text x="1255" y="626.5" font-size="13" font-weight="400" fill="#5b6170" text-anchor="middle">git, MCP connectors</text>
+<text x="1255" y="626.5" font-size="13" font-weight="400" fill="#5b6170" text-anchor="middle">git status</text>
 <path d="M168 130H686" fill="none" stroke="#3b4a9a" stroke-width="2" marker-end="url(#a)"/>
 <text x="420" y="120" font-size="14" font-weight="400" fill="#5b6170" text-anchor="middle">/nerdflair commands</text>
 <path d="M200 262H376" fill="none" stroke="#3b4a9a" stroke-width="2" marker-end="url(#a)"/>
@@ -72,8 +72,8 @@
 <text x="1075" y="205" font-size="14" font-weight="400" fill="#5b6170" text-anchor="middle">read/write</text>
 <path d="M934 280H1126" fill="none" stroke="#3b4a9a" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
 <text x="1045" y="270" font-size="14" font-weight="400" fill="#5b6170" text-anchor="middle">read/write</text>
-<path d="M1130 525H934" fill="none" stroke="#3b4a9a" stroke-width="2" marker-end="url(#a)"/>
-<text x="1045" y="515" font-size="14" font-weight="400" fill="#5b6170" text-anchor="middle">read</text>
+<path d="M934 525H1126" fill="none" stroke="#3b4a9a" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="1045" y="515" font-size="14" font-weight="400" fill="#5b6170" text-anchor="middle">read/write</text>
 <path d="M934 635H1126" fill="none" stroke="#3b4a9a" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
 <text x="1045" y="625" font-size="14" font-weight="400" fill="#5b6170" text-anchor="middle">read/write</text>
 </svg>
