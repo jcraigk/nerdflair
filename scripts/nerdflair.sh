@@ -32,6 +32,7 @@ set -euo pipefail
 #   nerdflair mcp-alias Expedia Trips # show the "Expedia" MCP server as "Trips"
 #   nerdflair mcp-hide "Gusto DEMO"   # leave a server out of the MCP list
 #   nerdflair mcp-show Expedia     # remove an alias or hide, restoring the default
+#   nerdflair check                # report whether jq, a Nerd Font and a statusLine are in place, changing nothing
 #   nerdflair info                 # show current settings without changing anything
 #
 # State is persisted in ~/.claude/nerdflair/state.json
@@ -43,6 +44,28 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 source "$SCRIPT_DIR/lib.sh"
 # shellcheck source=theme.sh
 source "$SCRIPT_DIR/theme.sh"
+
+# What the install skill needs to know first. Runs before jq is required and
+# before anything is written.
+_check_requirements() {
+  local fonts cmd
+  if command -v jq >/dev/null 2>&1; then echo "jq: found"; else echo "jq: missing"; fi
+  fonts=$(find "$HOME/Library/Fonts" /Library/Fonts "$HOME/.local/share/fonts" "$HOME/.fonts" /usr/share/fonts \
+    -maxdepth 2 -iname '*nerd*' 2>/dev/null | head -1 || true)
+  if [[ -n "$fonts" ]]; then echo "Nerd Font: found"; else echo "Nerd Font: missing"; fi
+  command -v jq >/dev/null 2>&1 || return 0
+  cmd=$(jq -r '.statusLine.command // ""' "$NF_SETTINGS_FILE" 2>/dev/null || true)
+  case "$cmd" in
+    "")          echo "statusLine: none" ;;
+    *nerdflair*) echo "statusLine: nerdflair" ;;
+    *)           printf 'statusLine: other (%s)\n' "$cmd" ;;
+  esac
+}
+if [[ "${1:-}" == "check" ]]; then
+  _check_requirements
+  exit 0
+fi
+
 _nf_require_jq
 
 mkdir -p "$(dirname "$NF_STATE_FILE")"

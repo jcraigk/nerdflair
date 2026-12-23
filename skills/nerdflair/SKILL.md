@@ -2,17 +2,16 @@
 name: nerdflair
 description: Configure or install the nerdflair statusline. Use when user asks to set up, setup, install, configure, toggle, or change the statusline layout, mode, terminal-bell, chimes, color theme, color-palette, spinner-verbs, width, or MCP server names shown.
 allowed-tools:
-  - Bash
-  - Read
-  - Write
-  - Edit
-  - AskUserQuestion
+  - Bash(bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" *)
+  - Bash(bash ${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh *)
 disable-model-invocation: true
 ---
 
 Configure the nerdflair statusline. This skill handles both first-time install and ongoing configuration.
 
-Base directory for this skill: $CLAUDE_PLUGIN_ROOT
+Base directory for this skill: ${CLAUDE_PLUGIN_ROOT}
+
+Run the commands below exactly as written, one script call at a time where you can. They are pre-approved in that form; anything else asks the user first.
 
 ## First: check what the user asked for
 
@@ -60,29 +59,27 @@ Stop after displaying the help. Do NOT prompt the user or use AskUserQuestion �
 
 ## Install
 
-### Step 0: Check jq
+### Step 0: Check requirements
+
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" check
+```
+
+This prints whether `jq` and a Nerd Font are found, and which `statusLine` is configured. It changes nothing. Use its output for the steps below instead of checking yourself.
 
 `jq` is **required** -- the statusline and configurator parse JSON with it, and the install script exits immediately if it's missing.
 
-```bash
-command -v jq >/dev/null 2>&1 && echo "jq found" || echo "jq MISSING"
-```
+**If jq is found:** Continue to Step 1.
 
-**If found:** Continue to Step 1.
-
-**If missing:** Do not install it yourself. Tell the user that nerdflair needs jq, that the Prerequisites section of the README has the install command for their system, and that they should run `/nerdflair install` again once it is installed. Then stop (do not run the install script -- it will fail).
+**If jq is missing:** Do not install it yourself. Tell the user that nerdflair needs jq, that the Prerequisites section of the README has the install command for their system, and that they should run `/nerdflair install` again once it is installed. Then stop (do not run the install script -- it will fail).
 
 ### Step 1: Check Nerd Font
 
 A Nerd Font is **required** -- the progress bar, icons, and Powerline caps all use Nerd Font glyphs. Without one, the statusline renders as broken boxes.
 
-```bash
-find ~/Library/Fonts /Library/Fonts ~/.local/share/fonts ~/.fonts /usr/share/fonts -maxdepth 2 -iname '*nerd*' 2>/dev/null | head -5
-```
+**If `check` found one:** Tell the user and continue to Step 2.
 
-**If fonts are found:** Tell the user and continue to Step 2.
-
-**If no fonts found:** Use AskUserQuestion with header "Nerd Font":
+**If it is missing:** Use AskUserQuestion with header "Nerd Font":
 
 **Question:** "nerdflair needs a Nerd Font for icons and the progress bar, and none was found. The README's Prerequisites section shows how to install one. Do you have one set up?"
 
@@ -126,20 +123,20 @@ After giving instructions, tell the user they can verify with `echo ""` -- if
 ### Step 2: Initialize state and configure statusLine
 
 ```bash
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" install
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" install
 ```
 
 This is idempotent: on first install it creates state with defaults; on upgrade it preserves existing settings. It also copies `scripts/launcher.sh` to `~/.claude/nerdflair/statusline.sh` and points the `statusLine` entry in `~/.claude/settings.json` at that copy (absolute, quoted path). The launcher finds the current plugin version on every refresh, so later plugin updates apply without re-running install.
 
-Before running, check if a **non-nerdflair** statusLine is already configured:
+Before running, look at the `statusLine` that `check` printed:
 
-- If `statusLine` is **absent or already points to nerdflair** (command contains `nerdflair`): proceed.
-- If `statusLine` **exists and points to something else**: warn the user that a different statusline is configured and use AskUserQuestion to ask whether to replace it. Show the current command. If they decline, skip this step.
+- If it is **none** or **nerdflair**: proceed.
+- If it is **other**: warn the user that a different statusline is configured and use AskUserQuestion to ask whether to replace it. Show the current command. If they decline, skip this step.
 
 ### Step 3: Enable spinner verbs
 
 ```bash
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" spinner-verbs enable
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" spinner-verbs enable
 ```
 
 This loads the custom thinking/spinner phrases from `assets/text/spinners.txt` into `~/.claude/settings.json`. If existing non-nerdflair spinner verbs are present, they are backed up first. If nerdflair verbs are already installed, they are refreshed in place (no backup needed).
@@ -147,8 +144,8 @@ This loads the custom thinking/spinner phrases from `assets/text/spinners.txt` i
 ### Step 4: Verify and summarize
 
 ```bash
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" info
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" chime-events
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" info
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" chime-events
 ```
 
 Display a summary table of settings from the `info` output. Format the table as follows:
@@ -169,27 +166,27 @@ Run the appropriate command based on what the user asked for. After running it, 
 
 Cycle to the next layout:
 ```bash
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" layout
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" layout
 ```
 
 Set layout directly:
 ```bash
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" layout full
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" layout full
 ```
 
 Cycle chime style (random, then BalladPiano, DelicateBells, and so on):
 ```bash
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" chime-style
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" chime-style
 ```
 
 Set chime for this session only (plays SessionStart sound):
 ```bash
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" chime-session Vibraphone
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" chime-session Vibraphone
 ```
 
 List available session chime styles (no argument):
 ```bash
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" chime-session
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" chime-session
 ```
 When the user runs `/nerdflair chime-session` with no argument, run the command above to get the numbered list,
 then use AskUserQuestion to let them pick a style (use the numbered style names as options).
@@ -197,69 +194,69 @@ After they choose, run `chime-session <name>` or `chime-session <number>` to app
 
 Set chime volume (0 = muted, 100 = full):
 ```bash
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" chime-volume 50
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" chime-volume 50
 ```
 
 Chime and ring on Stop only after turns of 60 seconds or more (`off` = every turn):
 ```bash
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" chime-long-turn 60
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" chime-long-turn 60
 ```
 
 Chime once when context is 90% of the way to auto-compact (`off` = never):
 ```bash
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" chime-context 90
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" chime-context 90
 ```
 
 List the color themes, dark and light, marking the current one:
 ```bash
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" theme
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" theme
 ```
 
 Set a theme, or `random` for a different one each new session:
 ```bash
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" theme nord
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" theme random
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" theme nord
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" theme random
 ```
 
 Set the theme for the current session only:
 ```bash
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" theme-session dracula
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" theme-session dracula
 ```
 
 Tell random which background to pick themes for (auto works it out):
 ```bash
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" background light
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" background light
 ```
 
 List the turn footer's styles, or set one:
 ```bash
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" footer-style
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" footer-style fade
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" footer-style
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" footer-style fade
 ```
 
 Set where the turn footer's stats sit on the row:
 ```bash
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" footer-align center
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" footer-align center
 ```
 
 Toggle terminal bell on/off (tab indicator on Notification, PermissionRequest, Stop):
 ```bash
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" terminal-bell
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" terminal-bell
 ```
 
 Set width:
 ```bash
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" width 60
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" width 60
 ```
 
 Reset width to auto:
 ```bash
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" width auto
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" width auto
 ```
 
 Show current settings without changing anything:
 ```bash
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" info
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" info
 ```
 
 ### Layout
@@ -285,7 +282,7 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" info
   - **0** = muted (no audio plays)
   - Affects all sessions (plugin-wide setting)
   - Shown in the statusline next to chime style when not the default 60%
-- **chime-style**: cycles through audio styles (run `ls "$CLAUDE_PLUGIN_ROOT/assets/audio/"` to discover available styles; "random" is always an option)
+- **chime-style**: cycles through audio styles (run `chime-session` with no argument to list the available styles; "random" is always an option)
   - "random" picks a style per session (locked to session_id, persists across context clears)
   - Each style has per-event sounds (Notification, PermissionRequest, Stop, etc.)
 - **chime-session**: set the chime style for the current session only (does not change global setting)
@@ -311,7 +308,7 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" info
 ### Spinner Verbs
 - **spinner-verbs**: toggle nerdflair's custom spinner/thinking text on or off
 - The shimmering text shown while Claude is working (e.g. "Thinking...", "Reasoning...")
-- When enabled, loads verbs from `$CLAUDE_PLUGIN_ROOT/assets/text/spinners.txt` (one per line) into `~/.claude/settings.json`
+- When enabled, loads verbs from `${CLAUDE_PLUGIN_ROOT}/assets/text/spinners.txt` (one per line) into `~/.claude/settings.json`
 - When disabled, removes the `spinnerVerbs` field from settings (restores Claude Code defaults)
 - Users can also edit `assets/text/spinners.txt` directly to customize the verb list
 - Changes require a Claude Code restart to take effect
@@ -321,9 +318,9 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" info
 
 Examples:
 ```bash
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" spinner-verbs
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" spinner-verbs enable
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" spinner-verbs disable
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" spinner-verbs
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" spinner-verbs enable
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" spinner-verbs disable
 ```
 
 ### Color Themes
@@ -350,10 +347,10 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" spinner-verbs disable
 - Well-known servers declared in lowercase show their brand spelling by default (`slack` as Slack, `github` as GitHub), Google Calendar shows as Cal; an alias overrides that.
 
 ```bash
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" mcp-list grouped
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" mcp-alias Expedia Trips
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" mcp-hide "Gusto DEMO"
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" mcp-show Expedia
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" mcp-list grouped
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" mcp-alias Expedia Trips
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" mcp-hide "Gusto DEMO"
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" mcp-show Expedia
 ```
 
 ### Uninstall
@@ -364,7 +361,7 @@ bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" mcp-show Expedia
   - The plugin files themselves remain in place — disable or remove the plugin from Claude Code settings to fully remove
 
 ```bash
-bash "$CLAUDE_PLUGIN_ROOT/scripts/nerdflair.sh" uninstall
+bash "${CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh" uninstall
 ```
 
 ### Legacy command aliases

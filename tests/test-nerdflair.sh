@@ -1336,6 +1336,49 @@ test_renderer_never_reads_the_transcript() {
   _teardown
 }
 
+# `check` tells the install skill what is missing. It has to work without jq and
+# change nothing.
+test_config_check_reports_requirements() {
+  _setup
+  rm -rf "$FAKE_HOME/.claude/nerdflair"
+  local bin="$TMPDIR_ROOT/checkbin" out
+  mkdir -p "$bin"
+  printf '#!/bin/bash\nexit 0\n' > "$bin/find"; chmod +x "$bin/find"
+  out=$(PATH="$bin:$PATH" _configure check)
+  assert_contains "jq found" "$out" "jq: found"
+  assert_contains "font missing" "$out" "Nerd Font: missing"
+  assert_contains "no statusLine" "$out" "statusLine: none"
+  assert_equals "check writes nothing" "$([[ -e "$FAKE_HOME/.claude/nerdflair" ]] && echo yes || echo no)" "no"
+  mkdir -p "$FAKE_HOME/.local/share/fonts/x"
+  touch "$FAKE_HOME/.local/share/fonts/x/FooNerdFont.ttf"
+  echo '{"statusLine":{"type":"command","command":"bash ~/mine.sh"}}' > "$FAKE_HOME/.claude/settings.json"
+  out=$(_configure check)
+  assert_contains "font found" "$out" "Nerd Font: found"
+  assert_contains "another tool's statusLine named" "$out" "statusLine: other (bash ~/mine.sh)"
+  echo '{"statusLine":{"type":"command","command":"\"/h/.claude/nerdflair/statusline.sh\""}}' > "$FAKE_HOME/.claude/settings.json"
+  assert_contains "own statusLine recognized" "$(_configure check)" "statusLine: nerdflair"
+  _teardown
+}
+
+test_config_check_works_without_jq() {
+  _setup
+  local bin="$TMPDIR_ROOT/nojq" t out rc=0
+  mkdir -p "$bin"
+  for t in dirname find head mkdir cat; do ln -s "$(command -v "$t")" "$bin/$t"; done
+  out=$(PATH="$bin" HOME="$FAKE_HOME" /bin/bash "$CONFIGURATOR" check 2>&1) || rc=$?
+  assert_equals "exits cleanly" "$rc" "0"
+  assert_contains "jq missing" "$out" "jq: missing"
+  _teardown
+}
+
+# The skill pre-approves nerdflair's own script and nothing else.
+test_skill_allows_only_its_own_script() {
+  local tools
+  tools=$(sed -n '/^allowed-tools:/,/^[a-z-]*: /p' "$PLUGIN_ROOT/skills/nerdflair/SKILL.md" | grep '^  - ')
+  assert_equals "only nerdflair.sh is pre-approved" "$(grep -v 'Bash(bash .*/scripts/nerdflair\.sh"\{0,1\} \*)' <<< "$tools")" ""
+  assert_contains "nerdflair.sh is pre-approved" "$tools" 'CLAUDE_PLUGIN_ROOT}/scripts/nerdflair.sh'
+}
+
 test_renderer_no_state_file_uses_defaults() {
   _setup
   rm -f "$FAKE_HOME/.claude/nerdflair/state.json"
