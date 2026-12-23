@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Added
-- A plugin icon
+- A plugin icon, with a matching logo in the README
 - A Privacy and Permissions section in the README: what NerdFlair runs, reads, changes and stores
 
 ### Changed
