@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.13.1 — 2026-12-22
+
+### Changed
+- Seven spinner verbs have funnier lines, including the eyedropper, drum and scales
+
+### Fixed
+- `think` is left out on Opus 5.6 and Sonnet 5.6, which always think, as it already was on Opus 5.5
+- The compact layout no longer cuts the `$` off the cost on some terminal widths, 80 columns among them
+- A fixed `width` is now the width of the whole row. Rows used to come out 2 columns wider than the number you set
+
 ## 1.13.0 — 2026-12-09
 
 ### Changed
