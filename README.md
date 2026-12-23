@@ -1,4 +1,8 @@
 <p align="center">
+  <img src="assets/images/nerdflair-icon.png" alt="NerdFlair icon" width="96" />
+</p>
+
+<p align="center">
   <img src="assets/images/nerdflair-logo.png" alt="NerdFlair logo" width="450" />
 </p>
 
