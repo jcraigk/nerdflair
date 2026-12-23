@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.14.0 — 2026-12-23
 
 ### Added
 - A plugin icon, with a matching logo in the README
