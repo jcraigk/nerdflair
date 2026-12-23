@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.13.2 — 2026-12-22
 
 ### Changed
 - The cost is drawn in the same color as the time in every theme, instead of a green close to the added lines above it
