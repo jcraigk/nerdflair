@@ -70,19 +70,7 @@ command -v jq >/dev/null 2>&1 && echo "jq found" || echo "jq MISSING"
 
 **If found:** Continue to Step 1.
 
-**If missing:** Use AskUserQuestion with header "jq":
-
-**Question:** "nerdflair requires jq to run. How would you like to install it?"
-
-**Options:**
-1. **Homebrew (recommended)** - "Install jq via brew (macOS)"
-2. **apt** - "Install jq via apt (Debian/Ubuntu)"
-3. **Skip for now** - "I'll install jq later (the statusline won't run without it)"
-
-Handle each response:
-- **Homebrew:** Run `brew install jq`, then continue to Step 1.
-- **apt:** Run `sudo apt install jq`, then continue to Step 1.
-- **Skip for now:** Warn that the statusline will not render until jq is installed, then stop (do not run the install script -- it will fail).
+**If missing:** Do not install it yourself. Tell the user that nerdflair needs jq, that the Prerequisites section of the README has the install command for their system, and that they should run `/nerdflair install` again once it is installed. Then stop (do not run the install script -- it will fail).
 
 ### Step 1: Check Nerd Font
 
@@ -96,16 +84,16 @@ find ~/Library/Fonts /Library/Fonts ~/.local/share/fonts ~/.fonts /usr/share/fon
 
 **If no fonts found:** Use AskUserQuestion with header "Nerd Font":
 
-**Question:** "nerdflair requires a Nerd Font for icons and the progress bar. How would you like to install one?"
+**Question:** "nerdflair needs a Nerd Font for icons and the progress bar, and none was found. The README's Prerequisites section shows how to install one. Do you have one set up?"
 
 **Options:**
-1. **Homebrew (recommended)** - "Install JetBrains Mono Nerd Font via brew"
+1. **I just installed one** - "Show me how to select it in my terminal"
 2. **I already have one** - "My terminal is already configured with a Nerd Font"
 3. **Skip for now** - "I'll install a font later (statusline will look broken)"
 
-Handle each response:
-- **Homebrew:** Run `brew install --cask font-jetbrains-mono-nerd-font`, then continue to Step 1b.
-- **I already have one:** Continue to Step 1b.
+Do not install a font yourself. Handle each response:
+- **I just installed one:** Continue to Step 1b.
+- **I already have one:** Skip to Step 2.
 - **Skip for now:** Warn that icons will render as boxes, then skip to Step 2.
 
 ### Step 1b: Configure the terminal font
@@ -131,7 +119,7 @@ Give terminal-specific instructions based on their selection:
 - **VS Code integrated terminal:** Open Settings (Cmd+,), search "terminal font", and set **Terminal: Integrated: Font Family** to `JetBrainsMono Nerd Font`. Alternatively, add `"terminal.integrated.fontFamily": "JetBrainsMono Nerd Font"` to your `settings.json`.
 - **Other:** Tell the user to find their terminal's font settings and select "JetBrainsMono Nerd Font" (or whichever Nerd Font they installed).
 
-If the user prefers smaller icons in any terminal, suggest the Mono variant `JetBrainsMono Nerd Font Mono` (installed by the same cask), which fits every icon in one cell.
+If the user prefers smaller icons in any terminal, suggest the Mono variant `JetBrainsMono Nerd Font Mono` (it comes with the same font), which fits every icon in one cell.
 
 After giving instructions, tell the user they can verify with `echo ""` -- if they see a box or question mark instead of an icon, the font isn't active yet.
 
