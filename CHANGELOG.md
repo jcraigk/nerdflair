@@ -9,6 +9,8 @@
 
 ### Fixed
 - Starting two sessions at the same moment no longer fails with "SessionStart:startup hook failed"
+- The compact layout shows the cost when auto-compact is off
+- Rows line up when `LANG` names a locale that isn't installed, as is common over SSH and in containers
 - The README gives the update command that works, `/plugin marketplace update nerdflair`
 
 ## 1.13.1 — 2026-12-22

@@ -2,17 +2,17 @@
 set -uo pipefail
 
 # Width math (wc -m, ${#var}, ${var:i:1}) needs a UTF-8 locale, but Claude Code
-# spawns the statusline without LANG. _fmt_num stays locale-free on purpose.
-case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in
-  *[Uu][Tt][Ff]-8*|*[Uu][Tt][Ff]8*) ;;
-  *)
-    if locale -a 2>/dev/null | grep -qiE '^C\.UTF-?8$'; then
-      export LC_ALL=C.UTF-8
-    else
-      export LC_ALL=en_US.UTF-8
-    fi
-    ;;
-esac
+# spawns the statusline without LANG, and SSH can pass one that isn't installed.
+# So measure a 3-byte character. _fmt_num stays locale-free on purpose.
+_utf8_probe=$'\xe2\x82\xac'
+if (( ${#_utf8_probe} != 1 )); then
+  # No grep -q: it can quit early, and pipefail would report that as no match.
+  if locale -a 2>/dev/null | grep -iE '^C\.UTF-?8$' >/dev/null; then
+    export LC_ALL=C.UTF-8
+  else
+    export LC_ALL=en_US.UTF-8
+  fi
+fi
 # Note: -e is intentionally omitted because arithmetic expressions like
 # (( x == 0 )) return exit code 1, which would cause spurious termination.
 
@@ -2033,11 +2033,21 @@ if [[ "$_SL_MODE" != "minimal" ]]; then
 
   _bar_right_label=""
   # Calculate available space in the dark zone for right-aligned content
-  # Dark zone = bar_area past the compact mark, minus the cell the mark is drawn in
+  # Dark zone = bar_area past the compact mark, minus the cell the mark is drawn in.
+  # With no mark, it is what's past the fill and the centered label, less a gap.
   _bar_area_est=$(( bar_width - 2 ))
   (( _bar_area_est > MAX_BAR )) && _bar_area_est=$MAX_BAR
   (( _bar_area_est < 20 )) && _bar_area_est=20
-  _dark_zone=$(( _bar_area_est - _bar_area_est * ${compact_mark:-100} / 100 - 1 ))
+  if [[ -n "$compact_mark" ]] && (( compact_mark > 0 && compact_mark < 100 )); then
+    _dark_zone=$(( _bar_area_est - _bar_area_est * compact_mark / 100 - 1 ))
+  else
+    _center_w=$(( ${#ctx_label} + 2 ))
+    (( pct == 0 )) && _center_w=17  # the logo takes the label's place
+    _used_end=$(( (_bar_area_est - _center_w) / 2 + _center_w ))
+    _fill_end=$(( _bar_area_est * pct / 100 + 1 ))
+    (( _fill_end > _used_end )) && _used_end=$_fill_end
+    _dark_zone=$(( _bar_area_est - _used_end - 1 ))
+  fi
 
   # Build compact mode right label: time  cost + bell, dropping time then cost if too wide
   _compact_time=""

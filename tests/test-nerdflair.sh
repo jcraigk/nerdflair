@@ -669,6 +669,16 @@ test_renderer_rows_match_columns_in_any_locale() {
   _teardown
 }
 
+# SSH and containers often pass on a LANG the machine has no locale for.
+test_renderer_rows_match_columns_when_lang_is_not_installed() {
+  _setup
+  echo '{"mode": "full", "width": "auto"}' > "$FAKE_HOME/.claude/nerdflair/state.json"
+  local widths
+  widths=$(_make_input 42 5.00 | env -u LC_ALL -u LC_CTYPE COLUMNS=100 LANG=xx_XX.UTF-8 HOME="$FAKE_HOME" bash "$RENDERER" | _row_widths)
+  assert_equals "rows are 96 wide" "$widths" "96 96 96 "
+  _teardown
+}
+
 # Auto width follows wide terminals past the fixed width's 150 limit.
 test_renderer_auto_width_is_not_capped() {
   _setup
@@ -2818,6 +2828,28 @@ test_renderer_compact_cost_keeps_dollar_sign() {
   echo '{"mode": "compact", "width": "auto", "chime_volume": "0.6"}' > "$FAKE_HOME/.claude/nerdflair/state.json"
   bar=$(COLUMNS=80 HOME="$FAKE_HOME" bash "$RENDERER" <<< "$input" | _strip_ansi | tail -1)
   assert_contains "cost shown on an 80-column terminal" "$bar" '$12.83'
+  _teardown
+}
+
+# With auto-compact off the bar has no marker, so the cost goes after whichever
+# reaches further right: the fill, the context label, or the logo at 0%.
+test_renderer_compact_cost_without_auto_compact() {
+  _setup
+  local pct columns bar rest
+  echo '{"mode": "compact", "width": "auto", "chime_volume": "0.6"}' > "$FAKE_HOME/.claude/nerdflair/state.json"
+  echo '{"autoCompactEnabled": false}' > "$FAKE_HOME/.claude/settings.json"
+  for pct in 0 20 50 70; do
+    bar=$(_make_input "$pct" 12.83 | COLUMNS=100 HOME="$FAKE_HOME" bash "$RENDERER" | _strip_ansi | tail -1)
+    assert_contains "cost shown at $pct%" "$bar" ' $12.83'
+  done
+  for columns in 40 60 100; do
+    for pct in 0 1 45 60 75 80 83 85 88 90 92 95 99 100; do
+      bar=$(_make_input "$pct" 12.83 | COLUMNS=$columns HOME="$FAKE_HOME" bash "$RENDERER" | _strip_ansi | tail -1)
+      rest="${bar//\$12.83/}"
+      assert_not_contains "no clipped cost at $pct%, $columns columns" "$rest" "83 "
+      (( pct == 0 )) || assert_contains "context label whole at $pct%, $columns columns" "$bar" " ${pct}% "
+    done
+  done
   _teardown
 }
 
