@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Usage:
-#   bash tests/test-nerdflair.sh
+#   bash tests/test-nerdflair.sh              # every test, several at a time
+#   bash tests/test-nerdflair.sh bell theme   # tests whose name contains either word
+#   JOBS=1 bash tests/test-nerdflair.sh       # one at a time (default: CPU count, at most 8)
 #   TRACE=1 bash tests/test-nerdflair.sh
 #
 # Requires bash, jq, git, and python3 (used by one glyph-counting test).
@@ -64,15 +66,15 @@ _setup() {
 # a stale lock is broken, and a held lock is waited on briefly then bypassed.
 test_config_state_lock_is_never_fatal() {
   _setup
-  _configure layout full >/dev/null 2>&1
+  _configure layout full >/dev/null
   mkdir -p "$FAKE_HOME/.claude/nerdflair/state.json.lock"
   touch -t 202001010000 "$FAKE_HOME/.claude/nerdflair/state.json.lock"
-  _configure layout compact >/dev/null 2>&1
+  _configure layout compact >/dev/null
   assert_equals "stale lock is broken" "$(_state_field mode)" "compact"
   local gone="yes"; [[ -d "$FAKE_HOME/.claude/nerdflair/state.json.lock" ]] && gone="no"
   assert_equals "lock released after write" "$gone" "yes"
   mkdir -p "$FAKE_HOME/.claude/nerdflair/state.json.lock"
-  _configure layout minimal >/dev/null 2>&1
+  _configure layout minimal >/dev/null
   assert_equals "fresh held lock is bypassed after a short wait" "$(_state_field mode)" "minimal"
   _teardown
 }
@@ -346,13 +348,13 @@ test_renderer_multi_repo_list_uses_commas() {
   _teardown
 }
 
-# Opus 5.5, Fable and Mythos models always think, so "think" says nothing
-# there and is left out; effort and fast still show.
+# Opus 5.5, Opus 5.6, Sonnet 5.6, Fable and Mythos models always think, so
+# "think" says nothing there and is left out; effort and fast still show.
 test_renderer_think_hidden_when_always_on() {
   _setup
   local state='{"mode": "full", "width": "auto", "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   local id output
-  for id in claude-opus-5-5 us.anthropic.claude-opus-5-5-v1 claude-fable-5-2 claude-mythos-5-2; do
+  for id in claude-opus-5-5 us.anthropic.claude-opus-5-5-v1 claude-opus-5-6 claude-sonnet-5-6 claude-fable-5-2 claude-mythos-5-2; do
     output=$(_render "$state" "$(jq '.effort.level = "high" | .thinking.enabled = true | .fast_mode = true' <<< "$(_make_input 42 5.00 "$id")")" | _strip_ansi | head -1)
     assert_contains "effort and fast kept for $id" "$output" "high~fast"
     assert_not_contains "think hidden for $id" "$output" "think"
@@ -594,9 +596,9 @@ test_renderer_chime_volume_shown_only_when_not_default() {
 
 test_config_chimes_toggle_unmutes_to_default() {
   _setup
-  _configure layout full >/dev/null 2>&1
-  _configure chime-volume 0 >/dev/null 2>&1
-  _configure chimes >/dev/null 2>&1
+  _configure layout full >/dev/null
+  _configure chime-volume 0 >/dev/null
+  _configure chimes >/dev/null
   assert_equals "unmute restores the default volume" "$(_state_field "chime_volume")" "0.6"
   _teardown
 }
@@ -738,14 +740,14 @@ test_renderer_removes_buffer_when_killed() {
 # last filled body cell; the fill normally draws a rounded glyph there, so a
 # light digit in that cell reads as "light where the fill still is".
 #
-# Reproduces the exact screenshot geometry: width 94, a 1M context window at
+# Reproduces the exact screenshot geometry: a 94-column bar (width 96 less its caps), a 1M context window at
 # 50%, giving the label "500k/1M 50%". The boundary falls on the "1", so the
 # covered (near-black on fill) run must be "500k/1" = 6 glyphs. Before the fix
 # the cap "1" was light-on-empty and only "500k/" = 5 glyphs were covered.
 test_renderer_label_covers_transition_cap() {
   _setup
   echo '{"autoCompactWindow": 1000000}' > "$FAKE_HOME/.claude/settings.json"
-  local state='{"mode": "full", "width": "94", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
+  local state='{"mode": "full", "width": "96", "flair": true, "terminal_bell": "on", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}'
   local input
   input=$(cat <<EOF
 {
@@ -1359,7 +1361,7 @@ test_renderer_width_respected() {
 
 test_config_install_on_fresh_home_writes_defaults() {
   _setup
-  _configure install >/dev/null 2>&1 || true
+  _configure install >/dev/null
   assert_equals "install default mode" "$(_state_field "mode")" "full"
   assert_equals "install default chime events" "$(_state_field "chime_events")" "Notification,PermissionRequest,PreCompact,SessionEnd,SessionStart,Stop"
   assert_equals "install default chime volume is 60%" "$(_state_field "chime_volume")" "0.6"
@@ -1369,7 +1371,7 @@ test_config_install_on_fresh_home_writes_defaults() {
 
 test_config_install_quotes_statusline_path() {
   _setup
-  _configure install >/dev/null 2>&1 || true
+  _configure install >/dev/null
   local cmd
   cmd=$(jq -r '.statusLine.command' "$FAKE_HOME/.claude/settings.json")
   assert_contains "statusline path is quoted" "$cmd" 'bash "'
@@ -1393,7 +1395,7 @@ _launch() {
 
 test_config_install_points_statusline_at_launcher() {
   _setup
-  _configure install >/dev/null 2>&1 || true
+  _configure install >/dev/null
   local launcher="$FAKE_HOME/.claude/nerdflair/statusline.sh"
   assert_equals "statusLine runs the launcher" "$(jq -r '.statusLine.command' "$FAKE_HOME/.claude/settings.json")" "bash \"$launcher\""
   assert_equals "launcher installed" "$(cmp -s "$LAUNCHER" "$launcher" && echo same)" "same"
@@ -1451,14 +1453,14 @@ test_launcher_without_plugin_says_how_to_fix() {
 test_config_spinner_verbs_ownership_survives_verb_edits() {
   _setup
   echo '{}' > "$FAKE_HOME/.claude/settings.json"
-  _configure spinner-verbs enable >/dev/null 2>&1
+  _configure spinner-verbs enable >/dev/null
   assert_equals "state marks verbs as ours" "$(_state_field spinner_verbs)" "on"
   jq '.spinnerVerbs.verbs |= map(select(contains("estus") | not))' "$FAKE_HOME/.claude/settings.json" > "$TMPDIR_ROOT/s.json" && mv "$TMPDIR_ROOT/s.json" "$FAKE_HOME/.claude/settings.json"
-  _configure spinner-verbs enable >/dev/null 2>&1
+  _configure spinner-verbs enable >/dev/null
   local backups
   backups=$(ls "$FAKE_HOME/.claude/nerdflair/" | grep -c backup || true)
   assert_equals "re-enable does not back up our own verbs" "$backups" "0"
-  _configure spinner-verbs disable >/dev/null 2>&1
+  _configure spinner-verbs disable >/dev/null
   assert_equals "disable removes our verbs" "$(jq 'has("spinnerVerbs")' "$FAKE_HOME/.claude/settings.json")" "false"
   assert_equals "state marks verbs off" "$(_state_field spinner_verbs)" "off"
   _teardown
@@ -1467,8 +1469,8 @@ test_config_spinner_verbs_ownership_survives_verb_edits() {
 test_config_spinner_verbs_disable_keeps_user_verbs() {
   _setup
   echo '{"spinnerVerbs":{"mode":"replace","verbs":["Mine"]}}' > "$FAKE_HOME/.claude/settings.json"
-  _configure layout full >/dev/null 2>&1
-  _configure spinner-verbs disable >/dev/null 2>&1 || true
+  _configure layout full >/dev/null
+  _configure spinner-verbs disable >/dev/null
   assert_equals "user verbs untouched by disable" "$(jq -r '.spinnerVerbs.verbs[0]' "$FAKE_HOME/.claude/settings.json")" "Mine"
   _teardown
 }
@@ -1486,21 +1488,21 @@ test_config_failed_settings_write_leaves_no_temp_file() {
 
 test_config_layout_cycle() {
   _setup
-  _configure layout full >/dev/null 2>&1
-  _configure layout >/dev/null 2>&1
+  _configure layout full >/dev/null
+  _configure layout >/dev/null
   assert_equals "full -> compact" "$(_state_field "mode")" "compact"
-  _configure layout >/dev/null 2>&1
+  _configure layout >/dev/null
   assert_equals "compact -> minimal" "$(_state_field "mode")" "minimal"
-  _configure layout >/dev/null 2>&1
+  _configure layout >/dev/null
   assert_equals "minimal -> full" "$(_state_field "mode")" "full"
   _teardown
 }
 
 test_config_layout_direct_set() {
   _setup
-  _configure layout compact >/dev/null 2>&1
+  _configure layout compact >/dev/null
   assert_equals "set compact" "$(_state_field "mode")" "compact"
-  _configure layout minimal >/dev/null 2>&1
+  _configure layout minimal >/dev/null
   assert_equals "set minimal" "$(_state_field "mode")" "minimal"
   _teardown
 }
@@ -1512,28 +1514,28 @@ _mcp_override() {
 
 test_config_mcp_alias_hide_show() {
   _setup
-  _configure layout full >/dev/null 2>&1
-  _configure mcp-alias Calendar Cal >/dev/null 2>&1
+  _configure layout full >/dev/null
+  _configure mcp-alias Calendar Cal >/dev/null
   assert_equals "alias stored" "$(_mcp_override Calendar)" '"Cal"'
-  _configure mcp-hide "Gusto DEMO" >/dev/null 2>&1
+  _configure mcp-hide "Gusto DEMO" >/dev/null
   assert_equals "hide stored as null" "$(_mcp_override "Gusto DEMO")" "null"
-  _configure mcp-show Calendar >/dev/null 2>&1
+  _configure mcp-show Calendar >/dev/null
   assert_equals "show removes the override" "$(_mcp_override Calendar)" '"<unset>"'
   _teardown
 }
 
 test_config_mcp_overrides_survive_other_settings() {
   _setup
-  _configure layout full >/dev/null 2>&1
-  _configure mcp-hide Gusto >/dev/null 2>&1
-  _configure layout compact >/dev/null 2>&1
+  _configure layout full >/dev/null
+  _configure mcp-hide Gusto >/dev/null
+  _configure layout compact >/dev/null
   assert_equals "override kept after a full state write" "$(_mcp_override Gusto)" "null"
   _teardown
 }
 
 test_config_mcp_alias_requires_name_and_display() {
   _setup
-  _configure layout full >/dev/null 2>&1
+  _configure layout full >/dev/null
   local rc=0
   _configure mcp-alias Calendar >/dev/null 2>&1 || rc=$?
   assert_exit_code "alias without display name exits nonzero" "1" "$rc"
@@ -1545,9 +1547,9 @@ test_config_mcp_alias_requires_name_and_display() {
 
 test_config_mcp_alias_lists_overrides() {
   _setup
-  _configure layout full >/dev/null 2>&1
-  _configure mcp-alias Calendar Cal >/dev/null 2>&1
-  _configure mcp-hide Gusto >/dev/null 2>&1
+  _configure layout full >/dev/null
+  _configure mcp-alias Calendar Cal >/dev/null
+  _configure mcp-hide Gusto >/dev/null
   local output
   output=$(_configure mcp-alias 2>&1 | _strip_ansi)
   assert_contains "alias listed" "$output" "Calendar: Cal"
@@ -1557,7 +1559,7 @@ test_config_mcp_alias_lists_overrides() {
 
 test_config_invalid_layout_fails() {
   _setup
-  _configure layout full >/dev/null 2>&1
+  _configure layout full >/dev/null
   local rc=0
   _configure layout bogus >/dev/null 2>&1 || rc=$?
   assert_exit_code "invalid layout exits nonzero" "1" "$rc"
@@ -1566,17 +1568,17 @@ test_config_invalid_layout_fails() {
 
 test_config_width_set() {
   _setup
-  _configure layout full >/dev/null 2>&1
-  _configure width 60 >/dev/null 2>&1
+  _configure layout full >/dev/null
+  _configure width 60 >/dev/null
   assert_equals "width 60" "$(_state_field "width")" "60"
-  _configure width auto >/dev/null 2>&1
+  _configure width auto >/dev/null
   assert_equals "width auto" "$(_state_field "width")" "auto"
   _teardown
 }
 
 test_config_width_validation() {
   _setup
-  _configure layout full >/dev/null 2>&1
+  _configure layout full >/dev/null
   local rc=0
   _configure width 999 >/dev/null 2>&1 || rc=$?
   assert_exit_code "width > 150 rejected" "1" "$rc"
@@ -1588,26 +1590,26 @@ test_config_width_validation() {
 
 test_config_terminal_bell_toggle() {
   _setup
-  _configure layout full >/dev/null 2>&1
+  _configure layout full >/dev/null
   assert_equals "bell default on" "$(_state_field "terminal_bell")" "on"
-  _configure terminal-bell >/dev/null 2>&1
+  _configure terminal-bell >/dev/null
   assert_equals "bell toggled off" "$(_state_field "terminal_bell")" "off"
-  _configure terminal-bell >/dev/null 2>&1
+  _configure terminal-bell >/dev/null
   assert_equals "bell toggled on" "$(_state_field "terminal_bell")" "on"
   _teardown
 }
 
 test_config_mcp_list() {
   _setup
-  _configure layout full >/dev/null 2>&1
+  _configure layout full >/dev/null
   assert_equals "compact by default" "$(_state_field mcp_list)" "compact"
-  _configure mcp-list >/dev/null 2>&1
+  _configure mcp-list >/dev/null
   assert_equals "toggle to grouped" "$(_state_field mcp_list)" "grouped"
-  _configure layout compact >/dev/null 2>&1
+  _configure layout compact >/dev/null
   assert_equals "kept through other settings" "$(_state_field mcp_list)" "grouped"
-  _configure mcp-list >/dev/null 2>&1
+  _configure mcp-list >/dev/null
   assert_equals "toggle back to compact" "$(_state_field mcp_list)" "compact"
-  _configure mcp-list grouped >/dev/null 2>&1
+  _configure mcp-list grouped >/dev/null
   assert_equals "set directly" "$(_state_field mcp_list)" "grouped"
   local rc=0
   _configure mcp-list sideways >/dev/null 2>&1 || rc=$?
@@ -1618,7 +1620,7 @@ test_config_mcp_list() {
 
 test_config_invalid_color_fails() {
   _setup
-  _configure layout full >/dev/null 2>&1
+  _configure layout full >/dev/null
   local rc=0
   _configure color-palette neon >/dev/null 2>&1 || rc=$?
   assert_exit_code "invalid color exits nonzero" "1" "$rc"
@@ -1627,17 +1629,17 @@ test_config_invalid_color_fails() {
 
 test_config_chime_volume() {
   _setup
-  _configure layout full >/dev/null 2>&1
-  _configure chime-volume 50 >/dev/null 2>&1
+  _configure layout full >/dev/null
+  _configure chime-volume 50 >/dev/null
   assert_equals "volume 50%" "$(_state_field "chime_volume")" "0.50"
-  _configure chime-volume 0 >/dev/null 2>&1
+  _configure chime-volume 0 >/dev/null
   assert_equals "volume muted" "$(_state_field "chime_volume")" "0.00"
   _teardown
 }
 
 test_config_chime_volume_validation() {
   _setup
-  _configure layout full >/dev/null 2>&1
+  _configure layout full >/dev/null
   local rc=0
   _configure chime-volume 200 >/dev/null 2>&1 || rc=$?
   assert_exit_code "volume > 100 rejected" "1" "$rc"
@@ -1646,12 +1648,12 @@ test_config_chime_volume_validation() {
 
 test_config_chime_events_toggle() {
   _setup
-  _configure layout full >/dev/null 2>&1
+  _configure layout full >/dev/null
   local events
   events=$(_state_field "chime_events")
   assert_contains "default has Stop" "$events" "Stop"
   assert_contains "default has SessionEnd" "$events" "SessionEnd"
-  _configure chime-events Stop >/dev/null 2>&1
+  _configure chime-events Stop >/dev/null
   events=$(_state_field "chime_events")
   if echo ",$events," | grep -q ",Stop,"; then
     (( _fail++ ))
@@ -1659,7 +1661,7 @@ test_config_chime_events_toggle() {
   else
     (( _pass++ ))
   fi
-  _configure chime-events Stop >/dev/null 2>&1
+  _configure chime-events Stop >/dev/null
   events=$(_state_field "chime_events")
   assert_contains "Stop re-added" "$events" "Stop"
   _teardown
@@ -1667,14 +1669,14 @@ test_config_chime_events_toggle() {
 
 test_config_chime_events_toggle_does_not_corrupt_substring_events() {
   _setup
-  _configure layout full >/dev/null 2>&1
+  _configure layout full >/dev/null
   # Enable UserPromptSubmit (not in default) to test substring safety
-  _configure chime-events UserPromptSubmit >/dev/null 2>&1
+  _configure chime-events UserPromptSubmit >/dev/null
   local events
   events=$(_state_field "chime_events")
   assert_contains "has UserPromptSubmit" "$events" "UserPromptSubmit"
   assert_contains "has Stop" "$events" "Stop"
-  _configure chime-events Stop >/dev/null 2>&1
+  _configure chime-events Stop >/dev/null
   events=$(_state_field "chime_events")
   # Use comma-sandwich to verify bare "Stop" is gone (can't use plain assert_not_contains
   # because "UserPromptSubmit" contains the substring "Stop")
@@ -1690,7 +1692,7 @@ test_config_chime_events_toggle_does_not_corrupt_substring_events() {
 
 test_config_invalid_chime_event_fails() {
   _setup
-  _configure layout full >/dev/null 2>&1
+  _configure layout full >/dev/null
   local rc=0
   _configure chime-events BogusEvent >/dev/null 2>&1 || rc=$?
   assert_exit_code "invalid event exits nonzero" "1" "$rc"
@@ -1699,7 +1701,7 @@ test_config_invalid_chime_event_fails() {
 
 test_config_info_mode() {
   _setup
-  _configure layout full >/dev/null 2>&1
+  _configure layout full >/dev/null
   local output
   output=$(_configure info 2>&1 | _strip_ansi)
   assert_contains "info shows mode" "$output" "full"
@@ -1709,8 +1711,8 @@ test_config_info_mode() {
 
 test_config_no_args_cycles_layout() {
   _setup
-  _configure layout full >/dev/null 2>&1
-  _configure >/dev/null 2>&1
+  _configure layout full >/dev/null
+  _configure >/dev/null
   assert_equals "no args cycles to compact" "$(_state_field "mode")" "compact"
   _teardown
 }
@@ -1726,7 +1728,7 @@ test_config_invalid_command_fails() {
 # ${var,,} is bash 4 only; the plugin must run on macOS /bin/bash 3.2.
 test_config_chime_style_matches_case_insensitively() {
   _setup
-  _configure layout full >/dev/null 2>&1
+  _configure layout full >/dev/null
   local err_file="$TMPDIR_ROOT/err"
   HOME="$FAKE_HOME" /bin/bash "$CONFIGURATOR" chime-style balladpiano >/dev/null 2>"$err_file" || true
   assert_equals "chime-style has no stderr on bash 3.2" "" "$(cat "$err_file")"
@@ -1736,7 +1738,7 @@ test_config_chime_style_matches_case_insensitively() {
 
 test_config_layout_rejects_regex_like_argument() {
   _setup
-  _configure layout full >/dev/null 2>&1
+  _configure layout full >/dev/null
   local rc=0
   _configure layout f.ll >/dev/null 2>&1 || rc=$?
   assert_exit_code "regex-like layout rejected" "1" "$rc"
@@ -1768,7 +1770,7 @@ test_config_reads_state_correctly_with_empty_fields() {
 
 test_config_volume_leading_zero_is_decimal() {
   _setup
-  _configure layout full >/dev/null 2>&1
+  _configure layout full >/dev/null
   local err_file="$TMPDIR_ROOT/err"
   _configure chime-volume 08 >/dev/null 2>"$err_file" || true
   assert_equals "no octal error" "" "$(cat "$err_file")"
@@ -1778,20 +1780,9 @@ test_config_volume_leading_zero_is_decimal() {
 
 test_config_volume_uses_dot_decimal_in_any_locale() {
   _setup
-  _configure layout full >/dev/null 2>&1
+  _configure layout full >/dev/null
   LC_ALL=de_DE.UTF-8 _configure chime-volume 50 >/dev/null 2>&1 || true
   assert_equals "volume written with a dot" "$(_state_field "chime_volume")" "0.50"
-  _teardown
-}
-
-test_config_legacy_default_color_migrated() {
-  _setup
-  cat > "$FAKE_HOME/.claude/nerdflair/state.json" <<'EOF'
-{"mode": "full", "width": "auto", "flair": true, "terminal_bell": "on", "chime_sound": "Glass", "chime_volume": "1", "chime_style": "random", "chime_events": "Stop", "color": "default"}
-EOF
-  # Any state-writing action should migrate it.
-  _configure layout >/dev/null 2>&1
-  assert_equals "default migrated to default" "$(_state_field "theme")" "default"
   _teardown
 }
 
@@ -1799,10 +1790,10 @@ EOF
 # verbs, and its data folder. Other settings stay.
 test_config_uninstall_removes_nerdflair() {
   _setup
-  _configure install >/dev/null 2>&1 || true
-  _configure spinner-verbs enable >/dev/null 2>&1 || true
+  _configure install >/dev/null
+  _configure spinner-verbs enable >/dev/null
   jq '.theme = "dark"' "$FAKE_HOME/.claude/settings.json" > "$TMPDIR_ROOT/s.json" && mv "$TMPDIR_ROOT/s.json" "$FAKE_HOME/.claude/settings.json"
-  _configure uninstall >/dev/null 2>&1
+  _configure uninstall >/dev/null
   local settings="$FAKE_HOME/.claude/settings.json"
   assert_equals "statusLine removed" "$(jq -r 'has("statusLine")' "$settings")" "false"
   assert_equals "spinner verbs removed" "$(jq -r 'has("spinnerVerbs")' "$settings")" "false"
@@ -1815,7 +1806,7 @@ test_config_uninstall_removes_nerdflair() {
 test_config_uninstall_keeps_foreign_statusline() {
   _setup
   jq -n '{statusLine: {type: "command", command: "bash ~/bin/my-statusline.sh"}}' > "$FAKE_HOME/.claude/settings.json"
-  _configure uninstall >/dev/null 2>&1
+  _configure uninstall >/dev/null
   assert_equals "foreign statusLine kept" "$(jq -r '.statusLine.command' "$FAKE_HOME/.claude/settings.json")" "bash ~/bin/my-statusline.sh"
   _teardown
 }
@@ -1824,14 +1815,14 @@ test_config_chime_session_sets_style() {
   _setup
   echo '{"mode": "full", "chime_volume": "0", "chime_style": "random", "last_session": "sess-1"}' > "$FAKE_HOME/.claude/nerdflair/state.json"
   local session="$FAKE_HOME/.claude/nerdflair/sessions/sess-1" first
-  _configure chime-session vibraphone >/dev/null 2>&1
+  _configure chime-session vibraphone >/dev/null
   assert_equals "set by name" "$(jq -r '.chime' "$session")" "Vibraphone"
   first=$(find "$PLUGIN_ROOT/assets/audio" -mindepth 1 -maxdepth 1 -type d | sort | head -1)
-  _configure chime-session 1 >/dev/null 2>&1
+  _configure chime-session 1 >/dev/null
   assert_equals "set by number" "$(jq -r '.chime' "$session")" "$(basename "$first")"
   assert_equals "global style unchanged" "$(_state_field chime_style)" "random"
   assert_contains "lists styles" "$(_configure chime-session 2>&1 | _strip_ansi)" "Vibraphone"
-  _configure chime-session 999 >/dev/null 2>&1
+  _configure chime-session 999 >/dev/null
   assert_equals "bad number rejected" "$?" "1"
   _teardown
 }
@@ -2002,7 +1993,7 @@ _wait_for_plays() {
 
 _bell() {
   local event="$1" session="$2"
-  printf '{"session_id":"%s"}' "$session" | HOME="$FAKE_HOME" bash "$BELL" "$event" >/dev/null 2>&1 || true
+  printf '{"session_id":"%s"}' "$session" | HOME="$FAKE_HOME" bash "$BELL" "$event" >/dev/null
 }
 
 _long_turn_state() {
@@ -2116,17 +2107,17 @@ test_bell_plays_stop_chime_when_turn_start_unknown() {
 
 test_config_chime_long_turn() {
   _setup
-  _configure layout full >/dev/null 2>&1
+  _configure layout full >/dev/null
   assert_equals "30 seconds by default" "$(_state_field chime_long_turn)" "30"
-  _configure chime-long-turn 45 >/dev/null 2>&1
+  _configure chime-long-turn 45 >/dev/null
   assert_equals "set in seconds" "$(_state_field chime_long_turn)" "45"
-  _configure layout compact >/dev/null 2>&1
+  _configure layout compact >/dev/null
   assert_equals "kept through other settings" "$(_state_field chime_long_turn)" "45"
   assert_contains "info shows it" "$(_configure info 2>&1 | _strip_ansi)" "chime-long-turn: 45s"
-  _configure chime-long-turn off >/dev/null 2>&1
+  _configure chime-long-turn off >/dev/null
   assert_equals "off clears it" "$(_state_field chime_long_turn)" "0"
   assert_contains "info shows off" "$(_configure info 2>&1 | _strip_ansi)" "chime-long-turn: off"
-  _configure layout full >/dev/null 2>&1
+  _configure layout full >/dev/null
   assert_equals "off survives a rewrite of state" "$(_state_field chime_long_turn)" "0"
   local rc=0
   _configure chime-long-turn soon >/dev/null 2>&1 || rc=$?
@@ -2224,14 +2215,14 @@ EOF
 
 test_config_chime_context() {
   _setup
-  _configure layout full >/dev/null 2>&1
+  _configure layout full >/dev/null
   assert_equals "80 by default" "$(_state_field chime_context)" "80"
-  _configure chime-context 90 >/dev/null 2>&1
+  _configure chime-context 90 >/dev/null
   assert_equals "set as a percentage" "$(_state_field chime_context)" "90"
-  _configure layout compact >/dev/null 2>&1
+  _configure layout compact >/dev/null
   assert_equals "kept through other settings" "$(_state_field chime_context)" "90"
   assert_contains "info shows it" "$(_configure info 2>&1 | _strip_ansi)" "chime-context: 90%"
-  _configure chime-context off >/dev/null 2>&1
+  _configure chime-context off >/dev/null
   assert_equals "off clears it" "$(_state_field chime_context)" "0"
   assert_contains "info shows off" "$(_configure info 2>&1 | _strip_ansi)" "chime-context: off"
   local rc=0
@@ -2347,7 +2338,7 @@ test_state_migrates_color_to_theme() {
   _setup
   echo '{"mode": "full", "width": "auto", "color": "mono"}' > "$FAKE_HOME/.claude/nerdflair/state.json"
   assert_contains "info shows the migrated theme" "$(_configure info 2>&1 | _strip_ansi)" "theme: mono"
-  _configure layout compact >/dev/null 2>&1
+  _configure layout compact >/dev/null
   assert_equals "written as theme" "$(_state_field theme)" "mono"
   assert_equals "color is no longer written" "$(jq 'has("color")' "$FAKE_HOME/.claude/nerdflair/state.json")" "false"
   _teardown
@@ -2355,16 +2346,16 @@ test_state_migrates_color_to_theme() {
 
 test_configure_theme_sets_theme() {
   _setup
-  _configure theme muted >/dev/null 2>&1
+  _configure theme muted >/dev/null
   assert_equals "theme set" "$(_state_field theme)" "muted"
-  _configure theme random >/dev/null 2>&1
+  _configure theme random >/dev/null
   assert_equals "random set" "$(_state_field theme)" "random"
   _teardown
 }
 
 test_configure_theme_rejects_unknown() {
   _setup
-  _configure theme muted >/dev/null 2>&1
+  _configure theme muted >/dev/null
   local rc=0 out
   out=$(_configure theme nope 2>&1) || rc=$?
   assert_exit_code "unknown theme exits nonzero" "1" "$rc"
@@ -2378,7 +2369,7 @@ test_configure_theme_rejects_unknown() {
 
 test_configure_theme_lists_themes() {
   _setup
-  _configure theme mono >/dev/null 2>&1
+  _configure theme mono >/dev/null
   local out
   out=$(_configure theme 2>&1 | _strip_ansi)
   assert_contains "shows names" "$out" "Default"
@@ -2391,9 +2382,9 @@ test_configure_theme_lists_themes() {
 
 test_configure_color_palette_alias() {
   _setup
-  _configure color-palette mono >/dev/null 2>&1
+  _configure color-palette mono >/dev/null
   assert_equals "color-palette sets theme" "$(_state_field theme)" "mono"
-  _configure color muted >/dev/null 2>&1
+  _configure color muted >/dev/null
   assert_equals "color sets theme" "$(_state_field theme)" "muted"
   assert_contains "no argument lists" "$(_configure color-palette 2>&1 | _strip_ansi)" "Default"
   assert_equals "listing changes nothing" "$(_state_field theme)" "muted"
@@ -2402,11 +2393,11 @@ test_configure_color_palette_alias() {
 
 test_configure_background() {
   _setup
-  _configure background light >/dev/null 2>&1
+  _configure background light >/dev/null
   assert_equals "light" "$(_state_field background)" "light"
-  _configure background dark >/dev/null 2>&1
+  _configure background dark >/dev/null
   assert_equals "dark" "$(_state_field background)" "dark"
-  _configure background auto >/dev/null 2>&1
+  _configure background auto >/dev/null
   assert_equals "auto" "$(_state_field background)" "auto"
   local rc=0
   _configure background purple >/dev/null 2>&1 || rc=$?
@@ -2417,11 +2408,11 @@ test_configure_background() {
 
 test_configure_theme_session() {
   _setup
-  _configure theme default >/dev/null 2>&1
+  _configure theme default >/dev/null
   jq '.last_session = "s-theme"' "$FAKE_HOME/.claude/nerdflair/state.json" > "$TMPDIR_ROOT/s.json" && mv "$TMPDIR_ROOT/s.json" "$FAKE_HOME/.claude/nerdflair/state.json"
   mkdir -p "$FAKE_HOME/.claude/nerdflair/sessions"
   printf '{"chime":"BalladPiano"}' > "$FAKE_HOME/.claude/nerdflair/sessions/s-theme"
-  _configure theme-session mono >/dev/null 2>&1
+  _configure theme-session mono >/dev/null
   assert_equals "session theme written" "$(jq -r '.theme' "$FAKE_HOME/.claude/nerdflair/sessions/s-theme")" "mono"
   assert_equals "chime kept" "$(jq -r '.chime' "$FAKE_HOME/.claude/nerdflair/sessions/s-theme")" "BalladPiano"
   assert_equals "global unchanged" "$(_state_field theme)" "default"
@@ -2540,7 +2531,7 @@ test_configure_theme_applies_to_current_session() {
   local file="$FAKE_HOME/.claude/nerdflair/sessions/test-session-001"
   echo '{"chime":"BalladPiano","theme":"muted"}' > "$file"
   echo '{"mode": "full", "width": "auto", "theme": "random", "last_session": "test-session-001"}' > "$FAKE_HOME/.claude/nerdflair/state.json"
-  _configure theme mono >/dev/null 2>&1
+  _configure theme mono >/dev/null
   assert_equals "session theme cleared" "$(jq -r 'has("theme")' "$file")" "false"
   assert_equals "chime kept" "$(jq -r '.chime' "$file")" "BalladPiano"
   local row1
@@ -2671,16 +2662,16 @@ test_theme_bad_bar_list_falls_back() {
 
 test_configure_footer_style() {
   _setup
-  _configure footer-style fade >/dev/null 2>&1
+  _configure footer-style fade >/dev/null
   assert_equals "fade" "$(_state_field footer_style)" "fade"
-  _configure footer-style default >/dev/null 2>&1
+  _configure footer-style default >/dev/null
   assert_equals "default" "$(_state_field footer_style)" "default"
-  _configure footer-style fade >/dev/null 2>&1
-  _configure footer-style none >/dev/null 2>&1
+  _configure footer-style fade >/dev/null
+  _configure footer-style none >/dev/null
   assert_equals "none, the old name, sets default" "$(_state_field footer_style)" "default"
-  _configure footer-style disabled >/dev/null 2>&1
+  _configure footer-style disabled >/dev/null
   assert_equals "disabled" "$(_state_field footer_style)" "disabled"
-  _configure footer-style default >/dev/null 2>&1
+  _configure footer-style default >/dev/null
   local rc=0
   _configure footer-style sparkly >/dev/null 2>&1 || rc=$?
   assert_exit_code "unknown style exits nonzero" "1" "$rc"
@@ -2706,19 +2697,19 @@ test_configure_footer_style_lists_styles() {
 test_footer_style_defaults_to_default_and_survives_other_writes() {
   _setup
   rm -f "$FAKE_HOME/.claude/nerdflair/state.json"
-  _configure layout compact >/dev/null 2>&1
+  _configure layout compact >/dev/null
   assert_equals "default written" "$(_state_field footer_style)" "default"
-  _configure footer-style stripe >/dev/null 2>&1
-  _configure layout full >/dev/null 2>&1
+  _configure footer-style stripe >/dev/null
+  _configure layout full >/dev/null
   assert_equals "kept by another write" "$(_state_field footer_style)" "stripe"
   local rc=0
   _configure footer-style split >/dev/null 2>&1 || rc=$?
   assert_exit_code "split is no longer a style" "1" "$rc"
   echo '{"footer_style": "bogus"}' > "$FAKE_HOME/.claude/nerdflair/state.json"
-  _configure layout full >/dev/null 2>&1
+  _configure layout full >/dev/null
   assert_equals "a bad value is reset" "$(_state_field footer_style)" "default"
   echo '{"footer_style": "none"}' > "$FAKE_HOME/.claude/nerdflair/state.json"
-  _configure layout full >/dev/null 2>&1
+  _configure layout full >/dev/null
   assert_equals "a saved none becomes default" "$(_state_field footer_style)" "default"
   _teardown
 }
@@ -2726,11 +2717,11 @@ test_footer_style_defaults_to_default_and_survives_other_writes() {
 test_configure_footer_align() {
   _setup
   rm -f "$FAKE_HOME/.claude/nerdflair/state.json"
-  _configure layout full >/dev/null 2>&1
+  _configure layout full >/dev/null
   assert_equals "defaults to left" "$(_state_field footer_align)" "left"
-  _configure footer-align right >/dev/null 2>&1
+  _configure footer-align right >/dev/null
   assert_equals "right" "$(_state_field footer_align)" "right"
-  _configure layout compact >/dev/null 2>&1
+  _configure layout compact >/dev/null
   assert_equals "kept by another write" "$(_state_field footer_align)" "right"
   local rc=0
   _configure footer-align middle >/dev/null 2>&1 || rc=$?
@@ -2739,72 +2730,357 @@ test_configure_footer_align() {
   assert_contains "info shows it" "$(_configure info 2>&1 | _strip_ansi)" "footer-align: right"
   assert_contains "no argument names the choices" "$(_configure footer-align 2>&1 | _strip_ansi)" "left, center or right"
   echo '{"footer_align": "bogus"}' > "$FAKE_HOME/.claude/nerdflair/state.json"
-  _configure layout full >/dev/null 2>&1
+  _configure layout full >/dev/null
   assert_equals "a bad value is reset" "$(_state_field footer_align)" "left"
+  _teardown
+}
+
+# A fixed width is the whole row, end caps included, so "width 100" fits 100 columns.
+test_renderer_fixed_width_is_the_row_width() {
+  _setup
+  local w state widths
+  for w in 50 100 150; do
+    state="{\"mode\": \"full\", \"width\": \"$w\"}"
+    widths=$(_render "$state" "$(_make_input 42 5.00)" | _row_widths)
+    assert_equals "rows at width $w" "$widths" "$w $w $w "
+  done
+  _teardown
+}
+
+# The compaction marker takes the first cell past the bar's reachable part, so
+# a cost that only just fits must not start there and lose its "$".
+test_renderer_compact_cost_keeps_dollar_sign() {
+  _setup
+  local volume columns input bar
+  input=$(jq '.context_window.context_window_size = 1000000 | .context_window.total_input_tokens = 330000' <<< "$(_make_input 33 12.83)")
+  for volume in 0.6 0; do
+    echo "{\"mode\": \"compact\", \"width\": \"auto\", \"chime_volume\": \"$volume\"}" > "$FAKE_HOME/.claude/nerdflair/state.json"
+    for columns in 70 74 78 80 82 84 90 114 118 122 126 130; do
+      bar=$(COLUMNS=$columns HOME="$FAKE_HOME" bash "$RENDERER" <<< "$input" | _strip_ansi | tail -1)
+      assert_not_contains "no clipped cost at $columns columns, volume $volume" "${bar//\$12.83/}" "2.83"
+    done
+  done
+  echo '{"mode": "compact", "width": "auto", "chime_volume": "0.6"}' > "$FAKE_HOME/.claude/nerdflair/state.json"
+  bar=$(COLUMNS=80 HOME="$FAKE_HOME" bash "$RENDERER" <<< "$input" | _strip_ansi | tail -1)
+  assert_contains "cost shown on an 80-column terminal" "$bar" '$12.83'
+  _teardown
+}
+
+test_renderer_shows_lines_added_and_removed() {
+  _setup
+  (
+    cd "$FAKE_CWD"
+    printf 'one\ntwo\nthree\n' > file.txt
+    git -c user.name=nerdflair -c user.email=tests@example.invalid commit -qam "three lines"
+    printf 'one\nnew\n' > file.txt
+  )
+  local row
+  row=$(_render '{"mode": "full", "width": "120"}' "$(_make_input)" | _strip_ansi | head -1)
+  assert_contains "one line added, two removed" "$row" "[+1 -2]"
+  _teardown
+}
+
+test_renderer_formats_api_duration() {
+  _setup
+  local case row
+  for case in 5000:5s 3540000:59m 3600000:1h 5400000:1.5h 7170000:2h 3603600000:1,001h; do
+    row=$(_render '{"mode": "full", "width": "120"}' "$(jq --argjson ms "${case%%:*}" '.cost.total_api_duration_ms = $ms' <<< "$(_make_input 42 5.00)")" | _strip_ansi | tail -1)
+    assert_contains "${case%%:*} ms" "$row " " ${case#*:} "
+  done
+  _teardown
+}
+
+# Makes a folder of repos, one per "name:branch" argument, and prints its path.
+_multi_repo_folder() {
+  local wrap="$TMPDIR_ROOT/workspace/wrap" r
+  for r in "$@"; do
+    mkdir -p "$wrap/${r%%:*}"
+    (
+      cd "$wrap/${r%%:*}"
+      git init -q && git checkout -q -b "${r#*:}"
+      git -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m init
+    )
+  done
+  echo "$wrap"
+}
+
+# As the row narrows, long branches are shortened, then the list becomes a count.
+test_renderer_multi_repo_list_fits_the_row() {
+  _setup
+  local wrap input w row out
+  wrap=$(_multi_repo_folder alpha-service:feature/long-branch-name beta-frontend:feature/another-long-branch gamma:fix-x)
+  input=$(jq --arg w "$wrap" '.workspace = {current_dir: $w, project_dir: $w}' <<< "$(_make_input 42 5.00)")
+  for w in 52 62 72 82 92 112 132 150; do
+    out=$(_render "{\"mode\": \"compact\", \"width\": \"$w\"}" "$input")
+    assert_equals "rows stay equal at width $w" "$(_row_widths <<< "$out" | tr ' ' '\n' | sort -u | grep -c .)" "1"
+    row=$(_strip_ansi <<< "$out" | head -1)
+    case "$w" in
+      52)  assert_contains "a count when nothing fits" "$row" "3 branches" ;;
+      92)  assert_contains "shortened entries" "$row" "…, gamma:fix-x" ;;
+      150) assert_contains "whole entries when they fit" "$row" "alpha-service:feature/long-branch-name, beta-frontend:feature/another-long-branch, gamma:fix-x" ;;
+    esac
+  done
+  _teardown
+}
+
+test_renderer_multi_repo_all_on_main_shows_count() {
+  _setup
+  local wrap input
+  wrap=$(_multi_repo_folder alpha:main beta:master)
+  input=$(jq --arg w "$wrap" '.workspace = {current_dir: $w, project_dir: $w}' <<< "$(_make_input 42 5.00)")
+  assert_contains "repo count" "$(_render '{"mode": "full", "width": "120"}' "$input" | _strip_ansi | head -1)" "2 repos"
+  _teardown
+}
+
+# Without jq nothing can be read, so say what to install. The PATH here is the
+# system's own tools with jq (which newer macOS ships) taken out.
+test_missing_jq_says_how_to_install() {
+  _setup
+  local bin="$TMPDIR_ROOT/bin" script out rc
+  mkdir "$bin"
+  ln -s /usr/bin/* "$bin" 2>/dev/null
+  ln -s /bin/* "$bin" 2>/dev/null
+  rm -f "$bin/jq"
+  for script in "$RENDERER" "$CONFIGURATOR" "$BELL"; do
+    rc=0
+    out=$(echo '{}' | PATH="$bin" HOME="$FAKE_HOME" /bin/bash "$script" 2>&1) || rc=$?
+    assert_exit_code "$(basename "$script") fails" "1" "$rc"
+    assert_contains "$(basename "$script") names jq" "$out" "nerdflair requires jq"
+  done
+  _teardown
+}
+
+# settings.json belongs to the user: install may only add statusLine.
+test_config_install_keeps_other_settings() {
+  _setup
+  local settings="$FAKE_HOME/.claude/settings.json"
+  echo '{"theme": "dark", "permissions": {"allow": ["Bash(ls)"]}, "spinnerVerbs": {"mode": "append", "verbs": ["Mine"]}}' > "$settings"
+  _configure install >/dev/null
+  assert_equals "everything but statusLine is unchanged" "$(jq -cS 'del(.statusLine)' "$settings")" \
+    '{"permissions":{"allow":["Bash(ls)"]},"spinnerVerbs":{"mode":"append","verbs":["Mine"]},"theme":"dark"}'
+  assert_equals "statusLine added" "$(jq -r '.statusLine.type' "$settings")" "command"
+  _teardown
+}
+
+test_config_install_leaves_invalid_settings_alone() {
+  _setup
+  local settings="$FAKE_HOME/.claude/settings.json" rc=0
+  echo '{not json' > "$settings"
+  _configure install >/dev/null 2>&1 || rc=$?
+  assert_exit_code "install fails" "1" "$([[ "$rc" != 0 ]] && echo 1 || echo 0)"
+  assert_equals "file untouched" "$(cat "$settings")" "{not json"
+  _teardown
+}
+
+_own_verbs='{"mode":"append","verbs":["Mine"]}'
+
+test_config_spinner_verbs_disable_restores_own_verbs() {
+  _setup
+  local settings="$FAKE_HOME/.claude/settings.json"
+  echo "{\"spinnerVerbs\": $_own_verbs}" > "$settings"
+  _configure spinner-verbs enable >/dev/null
+  assert_equals "nerdflair's verbs in place" "$(jq -r '.spinnerVerbs.mode' "$settings")" "replace"
+  _configure install >/dev/null
+  _configure spinner-verbs disable >/dev/null
+  assert_equals "own verbs restored" "$(jq -c '.spinnerVerbs' "$settings")" "$_own_verbs"
+  _teardown
+}
+
+test_config_uninstall_restores_own_verbs() {
+  _setup
+  local settings="$FAKE_HOME/.claude/settings.json"
+  echo "{\"spinnerVerbs\": $_own_verbs}" > "$settings"
+  _configure spinner-verbs enable >/dev/null
+  _configure uninstall >/dev/null
+  assert_equals "own verbs restored" "$(jq -c '.spinnerVerbs' "$settings")" "$_own_verbs"
+  _teardown
+}
+
+test_config_chime_style_cycles() {
+  _setup
+  echo '{"chime_style": "BalladPiano"}' > "$FAKE_HOME/.claude/nerdflair/state.json"
+  _configure chime-style >/dev/null
+  assert_equals "next style" "$(_state_field chime_style)" "DelicateBells"
+  _configure chime-style WoodenKeys >/dev/null
+  _configure chime-style >/dev/null
+  assert_equals "wraps after the last style" "$(_state_field chime_style)" "random"
+  _teardown
+}
+
+# Settings written before 1.0 used bell and audio_* fields.
+test_state_migrates_bell_and_audio_fields() {
+  _setup
+  local case
+  for case in both:on:0.3 visual:on:0 audio:off:0.3 off:off:0; do
+    echo "{\"bell\": \"${case%%:*}\", \"audio_style\": \"Vibraphone\", \"audio_events\": \"Stop\", \"bell_volume\": \"0.3\"}" > "$FAKE_HOME/.claude/nerdflair/state.json"
+    _configure layout compact >/dev/null
+    assert_equals "bell ${case%%:*}" "$(_state_field terminal_bell):$(_state_field chime_volume)" "${case#*:}"
+  done
+  assert_equals "style and events carried over" "$(_state_field chime_style) $(_state_field chime_events)" "Vibraphone Stop"
+  _teardown
+}
+
+# The bell goes to the terminal of the process that started the hook, found by
+# walking up with ps. This ps reports a file as that terminal: the name is
+# joined to /dev/, so it climbs back out.
+test_bell_rings_terminal_on_attention_events() {
+  _setup
+  local tty="$TMPDIR_ROOT/tty" bin="$TMPDIR_ROOT/bin" event rang=""
+  mkdir "$bin"
+  printf '#!/bin/sh\necho "..%s"\n' "$tty" > "$bin/ps"
+  chmod +x "$bin/ps"
+  echo '{"terminal_bell": "on", "chime_volume": "0"}' > "$FAKE_HOME/.claude/nerdflair/state.json"
+  for event in Notification PermissionRequest PreCompact SessionStart SessionEnd Stop UserPromptSubmit; do
+    : > "$tty"
+    PATH="$bin:$PATH" _bell "$event" ring1
+    [[ "$(cat "$tty")" == $'\a' ]] && rang+="$event "
+  done
+  assert_equals "events that ring" "$rang" "Notification PermissionRequest Stop "
+  echo '{"terminal_bell": "off", "chime_volume": "0.5"}' > "$FAKE_HOME/.claude/nerdflair/state.json"
+  : > "$tty"
+  PATH="$bin:$PATH" _bell Notification ring1
+  assert_equals "silent when off" "$(cat "$tty")" ""
+  _teardown
+}
+
+test_bell_plays_each_events_own_chime_at_the_set_volume() {
+  _setup
+  _capture_plays
+  local event n=0 all="Notification PermissionRequest PreCompact SessionStart SessionEnd Stop UserPromptSubmit"
+  echo "{\"terminal_bell\": \"off\", \"chime_volume\": \"0.35\", \"chime_style\": \"BalladPiano\", \"chime_events\": \"${all// /,}\", \"chime_long_turn\": \"0\"}" \
+    > "$FAKE_HOME/.claude/nerdflair/state.json"
+  for event in $all; do
+    _bell "$event" "own-$event"
+    n=$((n + 1))
+    _wait_for_plays "$n" >/dev/null
+    assert_equals "$event" "$(tail -1 "$PLAY_LOG")" "--volume 0.35 $PLUGIN_ROOT/assets/audio/BalladPiano/BalladPiano-$event.mp3"
+  done
+  _teardown
+}
+
+# Linux has no afplay; paplay takes a volume from 0 to 65536.
+test_play_audio_uses_paplay_without_afplay() {
+  _setup
+  _capture_plays
+  local bin="$TMPDIR_ROOT/bin" tool
+  mkdir "$bin"
+  for tool in awk nohup; do ln -s "$(command -v "$tool")" "$bin/$tool"; done
+  cp "$_AUDIO_STUBS/paplay" "$bin/paplay"
+  : > "$TMPDIR_ROOT/chime.mp3"
+  (
+    source "$PLUGIN_ROOT/scripts/lib.sh"
+    PATH="$bin"
+    _nf_play_audio "$TMPDIR_ROOT/chime.mp3" 0.5
+  )
+  _wait_for_plays 1 >/dev/null
+  assert_equals "volume scaled for paplay" "$(cat "$PLAY_LOG")" "--volume=32768 $TMPDIR_ROOT/chime.mp3"
+  _teardown
+}
+
+# With every style but one recently used, the pick can only be that one.
+test_bell_random_style_avoids_recent() {
+  _setup
+  local styles
+  styles=$(find "$PLUGIN_ROOT/assets/audio" -mindepth 1 -maxdepth 1 -type d -exec basename {} \; | grep -v '^Vibraphone$' | jq -R . | jq -sc .)
+  echo "{\"terminal_bell\": \"off\", \"chime_volume\": \"0\", \"chime_style\": \"random\", \"chime_recent_styles\": $styles}" > "$FAKE_HOME/.claude/nerdflair/state.json"
+  _bell SessionStart recent1
+  assert_equals "picks the style not used lately" "$(jq -r '.chime' "$FAKE_HOME/.claude/nerdflair/sessions/recent1")" "Vibraphone"
+  assert_equals "remembers the last 10" "$(jq -c '[(.chime_recent_styles | length), .chime_recent_styles[-1]]' "$FAKE_HOME/.claude/nerdflair/state.json")" '[10,"Vibraphone"]'
   _teardown
 }
 
 _tests=()
 while IFS= read -r fn; do
+  if (( $# > 0 )); then
+    _wanted=false
+    for _pattern in "$@"; do [[ "$fn" == *"$_pattern"* ]] && _wanted=true; done
+    [[ "$_wanted" == "true" ]] || continue
+  fi
   _tests+=("$fn")
 done < <(declare -F | awk '{print $3}' | grep '^test_' | sort)
+if (( ${#_tests[@]} == 0 )); then
+  echo "No test name contains: $*" >&2
+  exit 1
+fi
 
-# Collect results in temp files so the summary survives a test that exits.
+_jobs="${JOBS:-}"
+if [[ ! "$_jobs" =~ ^[1-9][0-9]*$ ]]; then
+  _jobs=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
+  (( _jobs > 8 )) && _jobs=8
+fi
+
 _results_dir=$(mktemp -d)
-# Also remove the fixture dir of a test that crashed before its own _teardown.
-trap 'rm -rf "$_results_dir" "${TMPDIR_ROOT:-}" "$_AUDIO_STUBS"' EXIT
+trap 'rm -rf "$_results_dir" "$_AUDIO_STUBS"' EXIT
+# Background workers ignore Ctrl-C, so stop them here.
+trap 'kill $(jobs -p) 2>/dev/null; exit 130' INT TERM
 
-echo "Running ${#_tests[@]} tests..."
-echo ""
-
-for t in "${_tests[@]}"; do
-  printf "  %-60s" "$t"
-  # stderr is captured rather than discarded: with errexit
-  # suspended inside the if, a failing command would otherwise vanish silently,
-  # so any stderr output counts as a failure and is shown in the summary.
+# Runs one test in a subshell, so a test that exits ends only itself. Writes
+# "<passed> <failed>" to <test>.count and the failure messages to <test>.errors.
+_run_test() (
+  t="$1"
+  # Also remove the fixture dir of a test that crashed before its own _teardown.
+  trap 'rm -rf "${TMPDIR_ROOT:-}"' EXIT
+  _err_file="$_results_dir/$t.err"
   _pass=0
   _fail=0
   _errors=()
-  _err_file="$_results_dir/$t.err"
-  if "$t" 2>"$_err_file"; then
-    if [[ -s "$_err_file" ]]; then
-      (( _fail++ ))
-      _errors+=("FAIL: $t wrote to stderr: $(head -3 "$_err_file" | tr '\n' '|')")
-    fi
-    if (( _fail > 0 )); then
-      echo "FAIL"
-      echo "$_fail" >> "$_results_dir/fails"
-      for e in "${_errors[@]}"; do
-        echo "$e" >> "$_results_dir/errors"
-      done
-    else
-      echo "ok"
-      echo "$_pass" >> "$_results_dir/passes"
-    fi
-  else
-    echo "FAIL (crashed)"
-    echo "1" >> "$_results_dir/fails"
-    echo "FAIL: $t -- crashed or exited nonzero: $(tail -1 "$_err_file" 2>/dev/null)" >> "$_results_dir/errors"
+  # stderr is captured rather than discarded: with errexit suspended inside the
+  # if, a failing command would otherwise vanish silently, so any stderr output
+  # counts as a failure and is shown in the summary.
+  if ! "$t" 2>"$_err_file" && (( _fail == 0 )); then
+    (( _fail++ ))
+    _errors+=("FAIL: $t -- returned nonzero")
+  elif (( _pass + _fail == 0 )); then
+    (( _fail++ ))
+    _errors+=("FAIL: $t made no assertions")
   fi
-done
+  if [[ -s "$_err_file" ]]; then
+    (( _fail++ ))
+    _errors+=("FAIL: $t wrote to stderr: $(head -3 "$_err_file" | tr '\n' '|')")
+  fi
+  (( _fail > 0 )) && printf '%s\n' "${_errors[@]}" > "$_results_dir/$t.errors"
+  echo "$_pass $_fail" > "$_results_dir/$t.count"
+)
+
+# Each worker walks the whole list and runs the tests no other has claimed.
+_worker() {
+  local t status
+  for t in "${_tests[@]}"; do
+    mkdir "$_results_dir/$t.claim" 2>/dev/null || continue
+    _run_test "$t" || true
+    status="ok"
+    if [[ ! -f "$_results_dir/$t.count" ]]; then
+      status="FAIL (crashed)"
+      echo "0 1" > "$_results_dir/$t.count"
+      echo "FAIL: $t -- exited early: $(tail -1 "$_results_dir/$t.err" 2>/dev/null)" > "$_results_dir/$t.errors"
+    elif [[ -f "$_results_dir/$t.errors" ]]; then
+      status="FAIL"
+    fi
+    printf '  %-76s%s\n' "$t" "$status"
+  done
+}
+
+echo "Running ${#_tests[@]} tests, $_jobs at a time..."
+echo ""
+for (( _w = 0; _w < _jobs; _w++ )); do _worker & done
+wait
 
 _total_pass=0
 _total_fail=0
-if [[ -f "$_results_dir/passes" ]]; then
-  while read -r n; do (( _total_pass += n )); done < "$_results_dir/passes"
-fi
-if [[ -f "$_results_dir/fails" ]]; then
-  while read -r n; do (( _total_fail += n )); done < "$_results_dir/fails"
-fi
+for t in "${_tests[@]}"; do
+  read -r _p _f < "$_results_dir/$t.count"
+  _total_pass=$(( _total_pass + _p ))
+  _total_fail=$(( _total_fail + _f ))
+done
 
 echo ""
 echo "Results: $_total_pass passed, $_total_fail failed"
 
-if [[ -f "$_results_dir/errors" ]]; then
+if (( _total_fail > 0 )); then
   echo ""
-  while IFS= read -r e; do
-    echo "  $e"
-  done < "$_results_dir/errors"
+  for t in "${_tests[@]}"; do
+    [[ -f "$_results_dir/$t.errors" ]] && sed 's/^/  /' "$_results_dir/$t.errors"
+  done
   exit 1
 fi
 

@@ -11,7 +11,7 @@ bash tests/test-nerdflair.sh
 claude plugin test .
 ```
 
-The first covers the bash scripts. The second runs the function hooks in `hooks/register.tsx` against Claude Code's test kit (`tests/*.test.ts`); `claude plugin validate .` also type-checks them.
+The first covers the bash scripts. It runs several tests at a time; pass part of a name to run only matching tests (`bash tests/test-nerdflair.sh bell theme`), or set `JOBS=1` to run them one by one. The second runs the function hooks in `hooks/register.tsx` against Claude Code's test kit (`tests/*.test.ts`); `claude plugin validate .` also type-checks them.
 
 Add user-facing changes to `CHANGELOG.md` under `## Unreleased`.
 

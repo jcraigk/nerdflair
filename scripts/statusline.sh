@@ -1246,6 +1246,7 @@ if [[ "$_SL_WIDTH" != "auto" && "$_SL_WIDTH" =~ ^[0-9]+$ ]]; then
   MAX_BAR=$_SL_WIDTH
   (( MAX_BAR < 50 )) && MAX_BAR=50
   (( MAX_BAR > 150 )) && MAX_BAR=150
+  MAX_BAR=$(( MAX_BAR - 2 ))  # the width is the whole row; the bar's end caps take 2
 else
   # Claude Code keeps 2 columns each side of the status line, plus the
   # statusLine padding setting each side, and cuts a longer row off with "…".
@@ -1323,11 +1324,12 @@ _think_icon=$'\xf3\xb0\x9f\x83'  # U+F07C3 nf-md-dots_horizontal_circle (thinkin
 _fast_icon=$'\xf3\xb0\xa0\xa0'   # U+F0820 nf-md-lightning_bolt_circle (fast)
 modes_words="$effort_level"      # e.g. "xhigh~think~fast"
 modes_icons="$effort_level"      # e.g. "xhigh <think-icon> <fast-icon>"
-# Opus 5.5 and the Fable and Mythos models cannot turn thinking off, so
-# "think" would always show and say nothing; it is left out for them.
+# Opus 5.5, Opus 5.6, Sonnet 5.6 and the Fable and Mythos models cannot turn
+# thinking off, so "think" would always show and say nothing; it is left out.
 _thinking_always_on=false
 shopt -s nocasematch
-if [[ "$model" == "Opus 5.5" || "$model" == Fable* || "$raw_model" == *mythos* ]]; then
+if [[ "$model" == "Opus 5.5" || "$model" == "Opus 5.6" || "$model" == "Sonnet 5.6" \
+  || "$model" == Fable* || "$raw_model" == *mythos* ]]; then
   _thinking_always_on=true
 fi
 shopt -u nocasematch
@@ -2032,11 +2034,11 @@ if [[ "$_SL_MODE" != "minimal" ]]; then
 
   _bar_right_label=""
   # Calculate available space in the dark zone for right-aligned content
-  # Dark zone = bar_area * (100 - compact_mark%) / 100, minus 1 for the right cap
+  # Dark zone = bar_area past the compact mark, minus the cell the mark is drawn in
   _bar_area_est=$(( bar_width - 2 ))
   (( _bar_area_est > MAX_BAR )) && _bar_area_est=$MAX_BAR
   (( _bar_area_est < 20 )) && _bar_area_est=20
-  _dark_zone=$(( _bar_area_est - _bar_area_est * ${compact_mark:-100} / 100 ))
+  _dark_zone=$(( _bar_area_est - _bar_area_est * ${compact_mark:-100} / 100 - 1 ))
 
   # Build compact mode right label: time  cost + bell, dropping time then cost if too wide
   _compact_time=""
@@ -2052,6 +2054,9 @@ if [[ "$_SL_MODE" != "minimal" ]]; then
     _try="${_compact_time}${_compact_cost}${_bell_icon}"
     if (( ${#_try} > _dark_zone )); then
       _try="${_compact_cost}${_bell_icon}"
+    fi
+    if (( ${#_try} > _dark_zone )) && [[ -z "$_bell_icon" ]]; then
+      _try="${_compact_cost% }"  # the space before the cap is the first thing to give up
     fi
     if (( ${#_try} > _dark_zone )); then
       _try="${_bell_icon}"
