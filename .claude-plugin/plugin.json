@@ -5,6 +5,9 @@
   "author": {
     "name": "Justin Craig-Kuhn"
   },
+  "homepage": "https://github.com/jcraigk/nerdflair",
+  "repository": "https://github.com/jcraigk/nerdflair",
+  "license": "MIT",
   "keywords": [
     "statusline",
     "status",

@@ -5,10 +5,12 @@
 ### Added
 - A plugin icon, with a matching logo in the README
 - A Privacy and Permissions section in the README: what NerdFlair runs, reads, changes and stores
+- Examples, troubleshooting and credits in the README
 
 ### Changed
 - `/nerdflair install` no longer runs Homebrew or apt for you. If `jq` or a Nerd Font is missing, it points you to the install commands in the README
 - NerdFlair no longer reads the session transcript. The list of active claude.ai connectors now comes from Claude Code itself
+- `/nerdflair` can run only its own script without asking, where before it could run any shell command and edit any file
 
 ## 1.13.2 — 2026-12-22
 

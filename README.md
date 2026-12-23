@@ -44,7 +44,7 @@ Restart Claude Code after install for the changes to take effect.
 - **Custom spinner verbs:** 150 themed thinking/working phrases
 - **Turn stats:** each turn closes with its tokens in and out, generation speed, duration and cost (see [Turn Stats](#turn-stats))
 - **Terminal bell:** a tab indicator on Notification, PermissionRequest and Stop events
-- **Audio chimes:** 20 styles, configurable per event, with adjustable volume. The Stop chime and bell wait for turns of 30 seconds or more, and a heads-up chime plays once as context nears auto-compact. Linux needs `paplay` (see [Prerequisites](#prerequisites))
+- **Audio chimes:** 20 original styles, configurable per event, with adjustable volume. The Stop chime and bell wait for turns of 30 seconds or more, and a heads-up chime plays once as context nears auto-compact. Linux needs `paplay` (see [Prerequisites](#prerequisites))
 - **Project folder display:** always shows the launch directory, not the current subdirectory or worktree Claude may have moved to
 - **Git status:** branch, files edited, and lines added and removed
 - **Multi-repo folders and worktrees:** launched in a folder that wraps several repos, the branch segment shows each repo that is off `main` as `repo:branch`. In a linked worktree the branch gets a tree icon
@@ -131,7 +131,47 @@ Installing only puts the font files on disk; your terminal won't use it until yo
 
 ## Usage
 
-Run `/nerdflair` on its own to see your current settings and every command, or pass a command to change a setting, such as `/nerdflair layout compact`.
+Run `/nerdflair` on its own to see your current settings and every command, or pass a command to change a setting. Settings are saved for every session.
+
+### Examples
+
+**Match a light terminal, with a new look each session**
+
+```
+/nerdflair background light
+/nerdflair theme random
+```
+
+Each new session picks one of the 8 light themes and keeps it until it ends. To settle on one, name it: `/nerdflair theme sepia`.
+
+**Only hear about long turns**
+
+```
+/nerdflair chime-long-turn 120
+/nerdflair chime-volume 40
+```
+
+The Stop chime and terminal bell now wait for turns of two minutes or more, and chimes play at 40% volume. `/nerdflair chime-volume 0` mutes them all.
+
+**Save space on a small screen**
+
+```
+/nerdflair layout compact
+/nerdflair footer-style pills
+```
+
+The status line drops to two rows, with the cost inside the context bar. The turn stats become a row of tinted pills, from the next turn.
+
+**Tidy the MCP list**
+
+```
+/nerdflair mcp-alias Expedia Trips
+/nerdflair mcp-hide Chrome
+```
+
+The Expedia server shows as "Trips" and Chrome is left out. This changes only what the status line shows, not the servers themselves. `/nerdflair mcp-show Chrome` brings it back.
+
+### All commands
 
 <details>
 <summary><strong>Command reference</strong></summary>
@@ -192,6 +232,21 @@ NerdFlair collects no data and makes no network requests. Everything it does sta
 `/nerdflair uninstall` removes both entries, restores backed-up spinner verbs and deletes that folder. Questions or security concerns: [open an issue](https://github.com/jcraigk/nerdflair/issues).
 
 
+## Troubleshooting
+
+| Problem | What to do |
+|---------|------------|
+| **The status line doesn't appear** | Restart Claude Code. If it's still missing, check that `jq --version` works, then run `/nerdflair install` again; it keeps your settings |
+| **Icons show as boxes or question marks** | Select a Nerd Font in your terminal's settings; installing the font isn't enough. See [Prerequisites](#prerequisites) |
+| **Icons look too big or overlap** | Use the Mono variant of the font, such as `JetBrainsMono Nerd Font Mono` |
+| **No chimes** | Run `/nerdflair info` and check that the volume isn't 0. The Stop chime skips turns under 30 seconds; `/nerdflair chime-long-turn off` plays it every time. Linux needs `paplay` |
+| **Colors are hard to read** | Pick a theme made for your background with `/nerdflair theme`. If `random` picks the wrong kind, set `/nerdflair background light` or `dark` |
+| **No turn stats** | Check that `/nerdflair footer-style` isn't `disabled`. They need a Claude Code build that loads plugin hooks modules, so update Claude Code if it's old |
+| **The MCP list shows connectors you removed** | Send a message: the list corrects itself after the session's first request. On builds without hooks modules, hide them with `/nerdflair mcp-hide <name>` |
+
+Still stuck? [Open an issue](https://github.com/jcraigk/nerdflair/issues) with your terminal, your operating system and the output of `/nerdflair info`.
+
+
 ## Update
 
 ```
@@ -213,3 +268,8 @@ Coming from 1.3.0 or earlier? Run `/nerdflair install` once after updating. Thos
 ```
 
 `/nerdflair uninstall` removes nerdflair's statusline, spinner verbs, and data from `~/.claude/`. `/plugin uninstall` removes the plugin itself. Restart Claude Code after uninstalling.
+
+
+## Credits
+
+All 20 chime styles were made by [Justin Craig-Kuhn](https://github.com/jcraigk). NerdFlair, chimes included, is released under the [MIT License](LICENSE).
