@@ -183,8 +183,10 @@ All settings persist in `~/.claude/nerdflair/state.json`. Each color theme is a 
 ## Update
 
 ```
-/plugin update nerdflair
+/plugin marketplace update nerdflair
 ```
+
+This fetches the latest release and updates the installed plugin. From a shell it takes two commands: `claude plugin marketplace update nerdflair`, then `claude plugin update nerdflair@nerdflair`.
 
 Restart Claude Code after updating. The statusline picks up the new version on its own.
 

@@ -4,6 +4,7 @@
 
 ### Fixed
 - Starting two sessions at the same moment no longer fails with "SessionStart:startup hook failed"
+- The README gives the update command that works, `/plugin marketplace update nerdflair`
 
 ## 1.13.1 — 2026-12-22
 
