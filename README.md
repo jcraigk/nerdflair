@@ -25,6 +25,8 @@
 
 ## Quick Start
 
+NerdFlair needs [`jq`](https://jqlang.github.io/jq/) and a terminal set to a [Nerd Font](https://www.nerdfonts.com/). The installer checks for both and offers to install what is missing; see [Prerequisites](#prerequisites) for the details.
+
 ```
 /plugin marketplace add jcraigk/nerdflair
 /plugin install nerdflair@nerdflair
@@ -36,20 +38,20 @@ Restart Claude Code after install for the changes to take effect.
 
 ## Features
 
-- **3 layout modes:** full (3 rows), compact (2 rows), minimal (1 row)
-- **Context bar:** its color deepens as context fills, from green to orange in the default theme. The bar spans the auto-compact window (400K on 1M models by default, or whatever `/autocompact`, `autoCompactWindow` or `CLAUDE_CODE_AUTO_COMPACT_WINDOW` set), with a marker where compaction fires; with auto-compaction off it spans the full context and the marker hides
-- **24 color themes:** 16 for dark terminals and 8 for light ones, each coloring the whole status line and the turn stats, or `random` for a new one each session (see [Color Themes](#color-themes))
+- **3 layouts:** full (3 rows), compact (2 rows), minimal (1 row)
+- **Context bar:** its color deepens as context fills, with a marker where auto-compaction fires. It spans the auto-compact window (400K on 1M models by default, or your own setting), or the full context with auto-compaction off
+- **24 color themes:** 16 for dark terminals and 8 for light ones, or `random` for a new one each session (see [Color Themes](#color-themes))
 - **Custom spinner verbs:** 150 themed thinking/working phrases
-- **Turn stats:** the line that closes each turn shows its tokens in and out, generation speed, how long it ran and its cost, with the status line's icons, in the theme's colors, on Claude Code's own prompt background. By default the stats sit at the left with no background; six more footer styles (a bar, a stripe, a fade, one pill, a pill per stat, or solid pills), left, center or right alignment, and `disabled` (Claude Code's own turn line instead) change that (terminal only, on Claude Code builds that load plugin hooks modules)
-- **Terminal bell**: (tab indicator) on Notification, PermissionRequest, and Stop events
-- **Audio chimes (macOS, Linux)**: 20 styles, configurable per-event, adjustable volume. The Stop chime and bell wait for turns of 30 seconds or more, and a heads-up chime plays once as context nears auto-compact
+- **Turn stats:** each turn closes with its tokens in and out, generation speed, duration and cost (see [Turn Stats](#turn-stats))
+- **Terminal bell:** a tab indicator on Notification, PermissionRequest and Stop events
+- **Audio chimes:** 20 styles, configurable per event, with adjustable volume. The Stop chime and bell wait for turns of 30 seconds or more, and a heads-up chime plays once as context nears auto-compact. Linux needs `paplay` (see [Prerequisites](#prerequisites))
 - **Project folder display:** always shows the launch directory, not the current subdirectory or worktree Claude may have moved to
-- Git branch, files edited, and lines added/removed
-- **Multi-repo folders and worktrees:** launched in a folder that wraps several repos, the branch segment shows each repo that is off `main` as `repo:branch` (collapsing to "N branches", or "N repos" when all are on `main`); in a linked worktree the branch gets a tree icon
-- Model name, followed by reasoning effort, extended thinking and fast mode (`xhigh~think~fast`) and the output style behind a speech bubble icon (`Explain`), which condense to icons and then hide on narrow terminals
-- Active MCP servers in one list, with connectors waiting on authentication dimmed at the end, or grouped by source with a glyph each (local, plugin, claude.ai connector, built-in) via `mcp-list grouped`
-- Session cost and API duration
-- Chime style label (shown for the random style before any cost is incurred)
+- **Git status:** branch, files edited, and lines added and removed
+- **Multi-repo folders and worktrees:** launched in a folder that wraps several repos, the branch segment shows each repo that is off `main` as `repo:branch`. In a linked worktree the branch gets a tree icon
+- **Model and modes:** model name, reasoning effort, extended thinking and fast mode (`xhigh~think~fast`), then the output style. `think` is left out on models that always think, such as Opus 5.6. On narrow terminals these condense to icons, then hide
+- **MCP servers:** active servers in one list, with connectors waiting on authentication dimmed at the end, or grouped by source with `mcp-list grouped`
+- **Session totals:** cost and API duration
+- **Chime style label:** names the session's chime when the style is random, until any cost is incurred
 
 
 ## Color Themes
@@ -63,9 +65,31 @@ The default is **NerdFlair Default**, the look nerdflair has always had. Some th
 | **Single color** | `ocean` (blues), `ember` (reds and oranges), `forest` (greens) | `sepia` (browns), `arctic` (icy blues) |
 | **Bold** | `synthwave` (neon pink and cyan), `high-contrast` (pure colors, white text) | |
 
-Set one with `/nerdflair theme <name>`. With `/nerdflair theme random`, each new session picks a theme for your terminal's background and keeps it until the session ends.
+Run `/nerdflair theme` to see the list and `/nerdflair theme <name>` to switch. With `/nerdflair theme random`, each new session picks a theme for your terminal's background and keeps it until the session ends.
+
+Random works out your terminal's background from Claude Code's own theme setting or, failing that, from the terminal. If it hands you dark themes on a light terminal, run `/nerdflair background light` (or `dark` for the reverse).
 
 ![nerdflair themes](assets/images/preview-themes.png)
+
+
+## Turn Stats
+
+The line that closes each turn uses the status line's icons and your theme's colors. By default the stats sit at the left with no background. Set another look with `/nerdflair footer-style <style>`:
+
+| Style | Look |
+|-------|------|
+| `default` | The stats with no background |
+| `bar` | A full-width bar with rounded ends, like the context bar |
+| `stripe` | A full-width stripe |
+| `fade` | A stripe that fades out to the right |
+| `pill` | One rounded pill around the stats |
+| `pills` | A tinted pill for each stat |
+| `solid` | A solid pill for each stat, with dark text |
+| `disabled` | No NerdFlair stats: Claude Code's own turn line |
+
+`/nerdflair footer-align` places the stats left, center or right (`fade` always draws left).
+
+Turn stats show in the terminal only, on Claude Code builds that load plugin hooks modules.
 
 
 ## Prerequisites
@@ -84,6 +108,8 @@ Install via Homebrew or download from [nerdfonts.com](https://www.nerdfonts.com/
 ```bash
 brew install --cask font-jetbrains-mono-nerd-font
 ```
+
+**Chimes on Linux need `paplay`**, which comes with PulseAudio's tools (`sudo apt install pulseaudio-utils` on Debian/Ubuntu) and also works with PipeWire. Without it chimes stay silent; everything else works. macOS needs nothing extra.
 
 <details>
 <summary><strong>Terminal font configuration</strong></summary>
@@ -105,9 +131,7 @@ Installing only puts the font files on disk; your terminal won't use it until yo
 
 ## Usage
 
-Use the `/nerdflair` command to configure the statusline:
-
-Try `/nerdflair theme` to see the color themes, then `/nerdflair theme nord` (or any other) to switch, `/nerdflair theme default` to go back, or `/nerdflair theme random` for a different one each session. Random picks themes for your terminal's background, working it out from Claude Code's own theme setting or, failing that, from the terminal; if it hands you dark themes on a light terminal, run `/nerdflair background light` (or `dark` for the reverse).
+Run `/nerdflair` on its own to see your current settings and every command, or pass a command to change a setting, such as `/nerdflair layout compact`.
 
 <details>
 <summary><strong>Command reference</strong></summary>

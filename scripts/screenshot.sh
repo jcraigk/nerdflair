@@ -7,7 +7,7 @@
 #   default theme. "screenshot.sh themes [dark|light] [ids...]" renders the
 #   theme gallery instead.
 #
-# The model is Opus 5.5 at high effort (thinking is always on there, so it
+# The model is Opus 5.6 at high effort (thinking is always on there, so it
 # is not shown) with the explanatory style, and the MCP row shows one server
 # from each source: a local server, a plugin server, claude.ai connectors
 # and Claude in Chrome.
@@ -29,7 +29,7 @@ RENDERER="$SCRIPT_DIR/statusline.sh"
 FOLDER="todos-app"
 BRANCH="feature/reminders"
 # Use a current frontier model so the previews look up to date.
-MODEL_ID="us.anthropic.claude-opus-5-5-v1"
+MODEL_ID="us.anthropic.claude-opus-5-6-v1"
 EFFORT="high"
 OUTPUT_STYLE="explanatory"
 SESSION_ID="screenshot-session-fixed-id-0001"
@@ -99,7 +99,7 @@ render_variation() {
   local label="$4"
 
   if [[ -n "$label" ]]; then
-    local LABEL_COLOR="${SHOT_LABEL_COLOR:-\033[1;38;2;35;38;42m}"
+    local LABEL_COLOR='\033[1;38;2;120;120;120m'  # readable on black or white
     local HEADER_RESET='\033[0m'
     local cols
     cols=${COLUMNS:-$(tput cols 2>/dev/null || echo 80)}
@@ -242,7 +242,6 @@ if [[ "${1:-}" == "themes" ]]; then
   source "$SCRIPT_DIR/theme.sh"
   _shot_bg="${2:-dark}"
   SHOT_GAP='\n'  # one blank line between themes (the footer ends its line)
-  SHOT_LABEL_COLOR='\033[1;38;2;120;120;120m'  # theme names, readable on black or white
   _shot_ids="${*:3}"  # optional: only these themes
   for _shot_id in ${_shot_ids:-$(_nf_theme_ids "$_shot_bg")}; do
     render_variation "full" "$_shot_id" "" "$(_nf_theme_name "$_shot_id")"
